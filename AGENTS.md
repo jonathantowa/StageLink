@@ -1,137 +1,1951 @@
 # StageLink 백엔드 개발 지침
 
-## 적용 위치와 작업 범위
-- 이 파일이 있는 C:/PersonalProject/stageLink가 Gradle 프로젝트 루트다. src/, gradle/, build.gradle은 모두 이 루트 바로 아래에 있다.
-- Java 21, Spring Boot 4.1.1, Gradle Wrapper 9.9.3을 현재 선언 기준으로 삼는다. 호환성 확인 없이 버전을 임의 변경하지 않는다.
-- Spring Boot는 Thymeleaf로 React 최초 진입 HTML을 제공하고, Spring MVC로 업무 REST API를 제공한다.
-- 최초 GET / 요청은 @Controller에서 src/main/resources/templates/index.html을 렌더링한다. 이 HTML에서 src/main/resources/static/react/에 배치한 React 빌드 결과물의 JavaScript와 CSS를 로드한다. 정적 파일 URL은 /react/ 아래에 두고 실제 빌드 파일명과 일치시킨다.
-- Thymeleaf의 역할은 최초 진입 HTML 제공으로 한정한다. 화면 구성과 이동은 React와 React Router가 담당한다. React 실행 후 Axios로 /api 아래의 @RestController에 업무 데이터를 요청한다. React 화면 경로를 처리할 때 /api 및 정적 파일 요청에는 진입 HTML을 반환하지 않는다.
-- 기존 사용자 변경을 보존한다. 비밀정보, Git 인증 토큰, DB 비밀번호를 코드나 로그에 기록하지 않는다.
+최종 개정일: 2026-12-15
+현재 개발 단계: 0~9회차 완료, 10회차 회원 기능 개발 준비
 
-## 사용자 확정 결정 (2026-12-09)
-- 설계서에 있더라도 Bearer JWT 인증은 제외한다.
-- Git 원격 저장소 인증에는 토큰 방식을 사용한다. 서비스 사용자 로그인과는 별개다.
-- JUnit을 사용하며 ArchUnit을 추가하지 않는다.
-- springdoc-openapi/Swagger UI를 사용하지 않는다.
-- 익숙하지 않은 인증 방식이나 추가 라이브러리를 임의로 도입하지 않는다. 새로운 도구는 실제 필요와 사용자 의사를 먼저 확인한다.
-- 검토는 코드·설정·SQL의 정적 검토만 수행한다. 사용자가 명시적으로 요청하기 전에는 Gradle 빌드, 컴파일, 애플리케이션 기동, SQL 실행, JUnit 및 기타 실행 테스트를 하지 않는다. 파일 생성과 텍스트·명세의 정적 대조는 가능하다.
+## 1. 프로젝트 개요
 
-- 2026-12-14 결정: session_seat 및 transfer_listing은 @Version 없이 Service 트랜잭션에서 Repository의 @Lock(LockModeType.PESSIMISTIC_WRITE)으로 조회 후 상태를 검증한다. code_version과 policy_version은 유지한다.
+StageLink는 공연 예매 및 공식 티켓 양도 서비스를 제공하는 프로젝트다.
 
-## 최신 개발 기준 (2026-12-10)
-- 현재 MVC 패키지·클래스 구조를 유지한다. 기능별 controller, service, repository, entity, dto 안에서 구현하며, 과거 문서의 Workflow나 presentation/application/domain 분리안보다 이 결정을 우선한다.
-- Controller → Service → Repository → DB 흐름을 사용한다. Service가 업무 규칙, DTO·Entity 변환과 트랜잭션을 처리한다. 별도 Workflow 계층을 임의로 추가하지 않는다.
-- DTO는 Lombok 어노테이션을 반드시 사용한다. 현재 클래스 구성과 바인딩 방식에 맞춰 생성자·접근자 등을 선택하며 수동 getter/setter로 대신하지 않는다.
-- JPA Repository로 데이터에 접근한다. JDBC, 직접 SQL/JPQL, 별도 FETCH 쿼리, QueryDSL 등은 임의로 추가하지 않는다. 스키마·시드 초기화 SQL은 별도다.
-- 중복 거래·권한 위반·마감·상태 충돌 등 실제 업무상 문제는 현재 구조 안에서 검증·DB 제약·트랜잭션으로 방어한다. 근거 없는 가정을 늘려 패키지·클래스·라이브러리를 확장하지 않는다.
-- 자동 실행은 우선 담당 Service의 메서드에 @Scheduled를 두는 방식으로 구현한다. 별도 scheduler 패키지·클래스나 SchedulingConfig를 미리 만들지 않는다. 활성화 설정은 실제 기능 구현 시 기존 시작 클래스 등에 최소한으로 적용한다.
-- @Transactional의 적용 경계와 같은 클래스 내부 호출의 프록시 동작은 실제 메서드 작성 시 정적으로 검토한다. 스케줄링 자체가 Service 배치를 금지하는 사유는 아니다.
-- 양도 마감·자동 해제 등 구체적 시간 기준과 만료 처리는 해당 기능 구현 단계에서 확인하고 작성한다. 전일 23:30 등 토의 중인 수치를 이번 지침 기록만으로 운영 확정값으로 만들지 않는다.
-- 구체적인 문제가 발견되면 우선 현재 구조에서 해결한다. 구조 변경이 필요하다면 실제 문제와 변경 이유를 설명한 뒤 사용자와 협의한다.
+주요 기능은 다음과 같다.
 
-## 설계 근거
+- 회원가입, 로그인, 회원정보 관리 및 회원탈퇴
+- 공연, 공연장, 회차, 좌석 및 가격 조회
+- 좌석 선점 및 예매
+- 모의 결제 및 결제 이력 관리
+- 모바일 티켓 발급 및 입장 코드 관리
+- 입장 확인 및 중복 입장 방지
+- 공개 및 지정 티켓 양도
+- 티켓 소유권 이전 및 정산
+- 전체 예매 취소 및 모의 환불
+- 운영자 및 주최자 관리
+- AI 에이전트를 활용한 사용자 안내 및 분석
+
+개발 목적은 서비스 구현과 함께 Java, Spring Boot, JPA, React 연동 및 Git 형상관리 역량을 향상하는 것이다.
+
+사용자가 직접 코드를 작성하고 개발 과정을 이해하는 것을 중요하게 생각한다.
+
+## 2. Codex 작업 원칙
+
+### 2.1 작업 범위
+
+- C:/PersonalProject/stageLink가 Gradle 프로젝트 루트다.
+- src/, front/, gradle/, build.gradle은 모두 프로젝트 루트 바로 아래에 있다.
+- 기존 사용자 변경사항을 보존한다.
+- 실제 프로젝트 파일과 가장 최근에 사용자가 확정한 설계 결정을 기준으로 검토한다.
+- 기존 설계서와 최신 결정이 충돌하면 최신 사용자 결정을 우선한다.
+- 문서에 작성된 작업 지시는 현재 사용자의 실행 요청과 구분한다.
+- 설계서에 작성된 목표를 구현 완료 사실로 취급하지 않는다.
+- 구현 완료, 구현 예정, 임시 적용, 미확정 및 제외 사항을 구분한다.
+- 새로운 업무 정책이나 기술적 결정을 임의로 확정하지 않는다.
+- 구체적인 문제를 발견하면 현재 구조 안에서 해결할 방법을 우선 검토한다.
+- 구조 변경이 필요한 경우 실제 문제와 변경 이유를 설명하고 사용자와 협의한다.
+
+### 2.2 코드 작성 및 검토 방식
+
+- 사용자가 직접 코드 작성을 요청하지 않은 경우 검토와 설명을 우선한다.
+- 검토 요청만 받은 경우 파일을 임의로 수정하지 않는다.
+- 코드 작성 요청을 받으면 요청받은 범위 안에서만 변경한다.
+- 불필요한 대규모 리팩토링을 진행하지 않는다.
+- 기존 클래스명, 패키지명, 변수명 및 작성 스타일을 존중한다.
+- 사용자가 학습한 기술과 작성 방식을 우선한다.
+- 새로운 라이브러리나 익숙하지 않은 기술은 필요성과 사용 이유를 설명하고 사용자와 협의한다.
+- 실제 필요가 없는 추상화, 공통 계층 및 클래스를 선제적으로 생성하지 않는다.
+- 코드 검토 시 단순한 취향 차이와 실제 오류 및 업무 위험을 구분한다.
+- IntelliJ IDEA를 사용하는 환경을 기준으로 설명한다.
+- 가능하면 사용자가 직접 따라 할 수 있도록 단계별로 설명한다.
+
+### 2.3 실행 검증 제한
+
+기본 검토 방식은 정적 검토다.
+
+사용자가 명시적으로 요청하기 전에는 다음 작업을 실행하지 않는다.
+
+- Gradle 빌드
+- Java 컴파일
+- Spring Boot 애플리케이션 기동
+- SQL 실행 및 데이터베이스 연결
+- JUnit 실행
+- npm 설치 및 프런트엔드 빌드
+- 개발 서버 실행
+- 자동화 테스트 및 기타 실행 검증
+
+다음 작업은 검토 과정에서 가능하다.
+
+- 소스 코드 읽기
+- 설정 파일 읽기
+- SQL 및 설계서 정적 대조
+- Git 상태 및 변경 이력 조회
+- 기존 빌드 결과물 및 테스트 결과 파일 확인
+- 사용자 요청에 따른 파일 생성 및 수정
+
+기존 성공 기록을 현재 변경사항의 실행 성공으로 대체하지 않는다.
+
+실행 검증 요청을 받은 경우 허용된 범위에서만 실행하고 성공, 실패, 미실행 항목을 구분하여 보고한다.
+
+### 2.4 보안 및 민감정보
+
+- DB 비밀번호, Git 인증 토큰, 실제 사용자 비밀번호 및 인증정보를 코드나 로그에 기록하지 않는다.
+- QR 토큰 원문 및 입장 인증정보를 로그에 남기지 않는다.
+- 민감정보가 포함된 파일을 그대로 출력하지 않는다.
+- application-local.properties 및 .env 등 개인 설정은 Git 관리 대상에서 제외한다.
+- .gitignore 설정만으로 이미 추적되는 민감정보가 보호된다고 가정하지 않는다.
+- Git 인증 토큰과 서비스 사용자 인증은 별개로 관리한다.
+
+## 3. 개발환경 및 사용 기술
+
+### 3.1 백엔드
+
+| 구분 | 기술 |
+|---|---|
+| IDE | IntelliJ IDEA |
+| Language | Java 21 |
+| Framework | Spring Boot 4.1.1 |
+| Build Tool | Gradle Wrapper 9.9.3 |
+| Architecture | Spring MVC |
+| ORM | Spring Data JPA, Hibernate |
+| Template Engine | Thymeleaf |
+| Security | Spring Security |
+| Development DB | H2 Database |
+| Target DB | Oracle Database 26ai |
+| JDBC Driver | ojdbc17 |
+| Test | JUnit |
+| Packaging | 실행형 JAR |
+| Encoding | UTF-8 |
+| Version Control | Git |
+| OS | Windows |
+
+Java, Spring Boot, Gradle 버전은 현재 프로젝트 선언 기준을 유지한다.
+
+호환성을 검토하지 않고 버전을 임의로 변경하지 않는다.
+
+### 3.2 프런트엔드
+
+- React 19.3.1
+- React DOM 19.3.1
+- React Router 8.5.1
+- Bootstrap 5.3.8
+- Lucide React 1.67.0
+- Vite
+- @vitejs/plugin-react
+- Axios 및 Axios Interceptor는 실제 API 연동 시 도입 예정
+
+프런트엔드 의존성의 실제 설치 버전은 package-lock.json을 기준으로 확인한다.
+
+현재 React Router는 기존 시연 화면을 유지하기 위해 사용 중이다.
+
+향후 업무별 Spring MVC 화면 처리 구조로 단계적으로 전환한다.
+
+### 3.3 AI 개발환경
+
+후속 AI 프로젝트의 설계 기준은 다음과 같다.
+
+- Python 3.12.16
+- Miniconda3
+- FastAPI
+- Ollama
+- Qwen 3.5 2B
+- scikit-learn
+
+현재 설치 및 연동 완료 상태로 간주하지 않는다.
+
+AI 기능은 Java 핵심 업무 기능을 안정화한 후 구현한다.
+
+## 4. 의존성 관리
+
+### 4.1 주요 의존성
+
+현재 build.gradle의 다음 의존성을 기준으로 개발한다.
+
+- spring-boot-starter-data-jpa
+- spring-boot-h2console
+- h2
+- ojdbc17
+- spring-boot-starter-thymeleaf
+- spring-boot-starter-webmvc
+- spring-boot-starter-actuator
+- spring-security-crypto
+- spring-boot-starter-security
+- spring-boot-starter-validation
+- lombok
+- spring-boot-devtools
+
+테스트 의존성은 다음과 같다.
+
+- spring-boot-starter-data-jpa-test
+- spring-boot-starter-security-test
+- spring-boot-starter-thymeleaf-test
+- spring-boot-starter-webmvc-test
+- junit-platform-launcher
+- Lombok 테스트 관련 설정
+
+Spring Boot와 Gradle의 기존 의존성 관리 방식을 유지한다.
+
+spring-security-crypto는 Security Starter와 전이 의존성이 중복될 가능성이 있으므로 실제 의존성 그래프를 확인한 후 판단한다.
+
+사용자와 협의 없이 제거하지 않는다.
+
+### 4.2 초기 개발 범위에서 제외하는 기술
+
+- Bearer JWT
+- OAuth2 Resource Server
+- JOSE
+- JJWT
+- springdoc-openapi
+- Swagger UI
+- ArchUnit
+- QueryDSL
+- 별도 Workflow 계층
+- 불필요한 Service 인터페이스 및 Impl 구조
+- 직접 SQL 기반 업무 데이터 접근
+- JdbcTemplate 기반 업무 로직
+- 별도 scheduler 패키지
+- 강제적인 global/common 계층
+- 공통 성공 응답 wrapper
+- 커스텀 공통 오류 응답 wrapper
+- 별도 오류 전용 패키지 및 오류 페이지
+
+다음 기술은 실제 요구사항이 발생한 경우 사용자와 협의한다.
+
+- Redis
+- Flyway
+- Liquibase
+- Testcontainers
+- QR 이미지 생성 라이브러리
+- 기타 외부 라이브러리
+
+스키마 초기화 SQL, 시드 SQL 및 검증 목적의 SQL은 업무 데이터 접근 제한과 구분한다.
+
+## 5. 시스템 아키텍처
+
+### 5.1 기본 구성
+
+하나의 Spring Boot 애플리케이션에서 업무 영역을 분리한다.
+
+Java 애플리케이션은 Spring MVC 기반 계층형 구조를 사용한다.
+
+화면 요청과 업무 데이터 요청을 구분한다.
+
+```text
+화면 요청
+
+Browser
+    ↓
+Spring Security
+    ↓
+XReactController
+    ↓
+Thymeleaf
+    ↓
+React JSX
+```
+
+```text
+업무 데이터 요청
+
+React JSX
+    ↓
+Axios
+    ↓
+Spring Security
+    ↓
+XRestController
+    ↓
+XService
+    ↓
+XRepository
+    ↓
+JPA / Hibernate
+    ↓
+Database
+```
+
+### 5.2 화면 처리 구조
+
+- Spring MVC Controller에서 화면 진입 요청을 처리한다.
+- Thymeleaf는 React 실행에 필요한 HTML을 제공한다.
+- 실제 화면 구성 및 사용자 인터페이스는 React JSX에서 처리한다.
+- 업무별 화면 진입은 XReactController에서 담당한다.
+- 업무 데이터 요청은 XRestController에서 담당한다.
+- 화면 URL과 REST API URL을 구분한다.
+- REST API는 /api 아래에서 관리한다.
+- 기존 React Router 기반 SPA 화면은 현재 시연용 구조다.
+- 실제 기능 구현 단계에서 업무별 Spring MVC 화면 매핑으로 전환한다.
+- 미구현 화면 경로를 임의로 SPA fallback으로 처리하지 않는다.
+- /api 및 정적 리소스 요청에 React 진입 HTML을 반환하지 않는다.
+- 모든 기존 Router 사용처를 전환하기 전에 React Router 의존성을 제거하지 않는다.
+
+### 5.3 업무 처리 구조
+
+```text
+Controller → Service → Repository → DB
+```
+
+- Controller는 요청을 받고 Service를 호출한다.
+- Service는 업무 규칙, 권한 검증, DTO 변환 및 트랜잭션을 담당한다.
+- Repository는 JPA를 사용하여 데이터베이스에 접근한다.
+- Entity는 데이터베이스 테이블과 매핑한다.
+- DTO는 요청 및 응답 데이터를 전달한다.
+- Controller에서 Repository를 직접 호출하지 않는다.
+- 별도 Workflow 계층을 추가하지 않는다.
+- Controller 간 직접 호출로 업무 로직을 구현하지 않는다.
+
+## 6. 프로젝트 디렉터리 구조
+
+```text
+stageLink/
+├── front/
+│   ├── public/
+│   ├── src/
+│   ├── index.html
+│   ├── package.json
+│   ├── package-lock.json
+│   └── vite.config.js
+├── src/
+│   ├── main/
+│   │   ├── java/
+│   │   │   └── com/
+│   │   │       ├── security/
+│   │   │       │   └── config/
+│   │   │       │       └── SecurityConfig.java
+│   │   │       └── stagelink/
+│   │   │           └── api/
+│   │   │               ├── StageLinkApplication.java
+│   │   │               ├── controller/
+│   │   │               │   └── MainReactController.java
+│   │   │               ├── member/
+│   │   │               ├── performance/
+│   │   │               ├── reservation/
+│   │   │               ├── payment/
+│   │   │               ├── ticket/
+│   │   │               ├── entry/
+│   │   │               ├── transfer/
+│   │   │               ├── cancellation/
+│   │   │               └── ai/
+│   │   └── resources/
+│   │       ├── static/
+│   │       │   └── react/
+│   │       ├── templates/
+│   │       │   └── main/
+│   │       │       └── main_axiosreact.html
+│   │       ├── application.properties
+│   │       ├── application-h2.yml
+│   │       ├── application-oracle.yml
+│   │       ├── schema-h2.sql
+│   │       └── data-h2.sql
+│   └── test/
+│       └── java/
+│           └── com/stagelink/api/
+├── docs/
+├── gradle/
+├── build.gradle
+├── settings.gradle
+├── gradlew
+├── gradlew.bat
+├── .gitignore
+├── .gitattributes
+└── AGENTS.md
+```
+
+위 구조에는 구현 예정 패키지가 포함되어 있다.
+
+Python AI 프로젝트는 추후 루트의 ai/ 디렉터리 구성을 검토한다.
+
+Java의 com.stagelink.api.ai 패키지와 Python 프로젝트를 구분한다.
+
+## 7. 백엔드 업무별 패키지 구조
+
+### 7.1 기본 패키지
+
+```text
+com.stagelink.api
+└── 업무별 패키지
+    ├── controller
+    ├── service
+    ├── repository
+    ├── entity
+    └── dto
+```
+
+업무 기능마다 실제로 필요한 하위 패키지만 생성한다.
+
+모든 업무에 동일한 패키지 및 클래스를 기계적으로 생성하지 않는다.
+
+과거 설계서의 booking, billing, workflow 및 별도 domain 상위 계층을 기준으로 재배치하지 않는다.
+
+### 7.2 회원 및 인증 관리
+
+```text
+member/
+├── controller/
+│   ├── MemberReactController.java
+│   └── MemberRestController.java
+├── service/
+│   └── MemberService.java
+├── repository/
+│   ├── MemberRepository.java
+│   ├── MemberRestrictionRepository.java
+│   └── OrganizerRepository.java
+├── entity/
+│   ├── Member.java
+│   ├── MemberRestriction.java
+│   └── Organizer.java
+└── dto/
+    └── MemberDTO.java
+```
+
+회원가입, 로그인, 회원정보 조회·수정·탈퇴, 회원 제재 및 주최자 정보를 담당한다.
+
+### 7.3 공연 및 회차 관리
+
+```text
+performance/
+├── controller/
+│   ├── PerformanceReactController.java
+│   └── PerformanceRestController.java
+├── service/
+│   └── PerformanceService.java
+├── repository/
+│   ├── PerformanceRepository.java
+│   ├── PerformanceSessionRepository.java
+│   ├── VenueRepository.java
+│   ├── SeatRepository.java
+│   ├── SeatGradeRepository.java
+│   ├── SessionPriceRepository.java
+│   ├── DiscountRuleRepository.java
+│   └── CategoryRepository.java
+├── entity/
+│   ├── Performance.java
+│   ├── PerformanceSession.java
+│   ├── Venue.java
+│   ├── Seat.java
+│   ├── SeatGrade.java
+│   ├── SessionPrice.java
+│   ├── DiscountRule.java
+│   └── Category.java
+└── dto/
+    └── PerformanceDTO.java
+```
+
+공연, 공연장, 회차, 좌석 기본정보, 좌석 등급, 가격, 할인 정책 및 카테고리를 담당한다.
+
+### 7.4 좌석 선점 및 예매 관리
+
+```text
+reservation/
+├── controller/
+│   ├── ReservationReactController.java
+│   └── ReservationRestController.java
+├── service/
+│   └── ReservationService.java
+├── repository/
+│   ├── ReservationRepository.java
+│   ├── ReservationItemRepository.java
+│   └── SessionSeatRepository.java
+├── entity/
+│   ├── Reservation.java
+│   ├── ReservationItem.java
+│   └── SessionSeat.java
+└── dto/
+    └── ReservationDTO.java
+```
+
+회차별 좌석 상태, 좌석 선점, 예매 및 예매 상세를 담당한다.
+
+Seat는 물리적인 공연장 좌석이고 SessionSeat는 특정 회차의 좌석 상태다.
+
+### 7.5 결제 및 정산 관리
+
+```text
+payment/
+├── service/
+│   └── PaymentService.java
+├── repository/
+│   ├── PaymentRepository.java
+│   ├── PaymentHistoryRepository.java
+│   └── SettlementRepository.java
+├── entity/
+│   ├── Payment.java
+│   ├── PaymentHistory.java
+│   └── Settlement.java
+└── dto/
+    └── PaymentDTO.java
+```
+
+모의 결제, 결제 상태, 결제 이력 및 정산 데이터를 담당한다.
+
+예매 결제와 양도 결제의 화면은 각각 해당 업무 프런트엔드에 유지한다.
+
+결제 API의 Controller 소유 위치는 실제 업무 흐름과 API 계약에 따라 결정한다.
+
+### 7.6 티켓 및 입장 코드 관리
+
+```text
+ticket/
+├── controller/
+│   ├── TicketReactController.java
+│   └── TicketRestController.java
+├── service/
+│   └── TicketService.java
+├── repository/
+│   ├── TicketRepository.java
+│   └── TicketAccessCodeRepository.java
+├── entity/
+│   ├── Ticket.java
+│   └── TicketAccessCode.java
+└── dto/
+    └── TicketDTO.java
+```
+
+티켓 발급, 현재 소유권, 티켓 상태 및 입장 코드를 담당한다.
+
+### 7.7 입장 관리
+
+```text
+entry/
+├── controller/
+│   ├── EntryReactController.java
+│   └── EntryRestController.java
+├── service/
+│   └── EntryService.java
+└── dto/
+    └── EntryDTO.java
+```
+
+입장 담당자의 권한, 담당 회차, 티켓 및 입장 코드 유효성을 검증한다.
+
+Ticket, TicketAccessCode 및 관련 Repository를 중복 생성하지 않는다.
+
+필요한 티켓 관련 Entity와 Repository는 ticket 패키지의 기존 클래스를 활용한다.
+
+### 7.8 공식 양도 관리
+
+```text
+transfer/
+├── controller/
+│   ├── TransferReactController.java
+│   └── TransferRestController.java
+├── service/
+│   └── TransferService.java
+├── repository/
+│   ├── TransferPolicyRepository.java
+│   ├── TransferListingRepository.java
+│   ├── TransferOrderRepository.java
+│   ├── TicketTransferHistoryRepository.java
+│   └── TransferStatusHistoryRepository.java
+├── entity/
+│   ├── TransferPolicy.java
+│   ├── TransferListing.java
+│   ├── TransferOrder.java
+│   ├── TicketTransferHistory.java
+│   └── TransferStatusHistory.java
+└── dto/
+    └── TransferDTO.java
+```
+
+공개 및 지정 양도, 양도 정책, 매물, 주문, 소유권 이전 및 상태 이력을 담당한다.
+
+### 7.9 취소 및 환불 관리
+
+```text
+cancellation/
+├── controller/
+│   ├── CancellationReactController.java
+│   └── CancellationRestController.java
+├── service/
+│   └── CancellationService.java
+├── repository/
+│   ├── CancellationRepository.java
+│   ├── CancellationItemRepository.java
+│   ├── RefundRepository.java
+│   ├── CancellationPolicyRepository.java
+│   └── CancellationFeeRuleRepository.java
+├── entity/
+│   ├── Cancellation.java
+│   ├── CancellationItem.java
+│   ├── Refund.java
+│   ├── CancellationPolicy.java
+│   └── CancellationFeeRule.java
+└── dto/
+    └── CancellationDTO.java
+```
+
+예매 취소, 취소 상세, 취소 정책, 수수료 및 모의 환불을 담당한다.
+
+### 7.10 AI 연동
+
+```text
+ai/
+├── controller/
+│   ├── AiReactController.java
+│   └── AiRestController.java
+├── service/
+│   └── AiService.java
+└── dto/
+    └── AiDTO.java
+```
+
+Java 백엔드와 Python FastAPI 간의 요청 및 응답을 관리한다.
+
+별도 AI 업무 Entity 및 Repository를 사전 생성하지 않는다.
+
+### 7.11 패키지 관리 원칙
+
+- 위 클래스 트리는 구현 목표다.
+- 현재 개발 기능에 해당하는 클래스부터 순차적으로 작성한다.
+- 핵심 업무 테이블은 29개이며 후속 기능을 포함한 전체 테이블은 41개다.
+- 전체 Entity를 일괄 생성하지 않는다.
+- 동일한 Entity 및 Repository를 여러 업무 패키지에 중복 생성하지 않는다.
+- 화면이 없는 내부 처리 전용 기능에 ReactController를 강제하지 않는다.
+- 추가 DTO가 필요하면 실제 입력 및 응답 계약을 확인하고 생성한다.
+- 추가 관리자 및 부가 기능 패키지는 구현 단계에서 결정한다.
+- FK 관계나 디렉터리 구조만으로 코드의 순환 참조 여부를 단정하지 않는다.
+- Service 주입 관계와 실제 메서드 호출 방향을 함께 검토한다.
+
+## 8. Java 코드 작성 규칙
+
+### 8.1 네이밍 규칙
+
+| 구분 | 작성 규칙 | 예시 |
+|---|---|---|
+| 패키지 | 소문자 | member |
+| 클래스 | PascalCase | MemberService |
+| 변수 | camelCase | memberId |
+| 메서드 | camelCase | findMember |
+| 상수 | UPPER_SNAKE_CASE | MAX_TICKET_COUNT |
+| Entity | 단수형 | Member |
+| DTO | 대문자 DTO 접미사 | MemberDTO |
+| Repository | Repository 접미사 | MemberRepository |
+| Service | Service 접미사 | MemberService |
+| 화면 Controller | ReactController 접미사 | MemberReactController |
+| REST Controller | RestController 접미사 | MemberRestController |
+| DB 테이블 | 단수형 snake_case | session_seat |
+| DB 컬럼 | snake_case | session_seat_id |
+
+CRUD 메서드명과 실제 API 경로는 기능별 구현 시 사용자와 확정한 규칙을 따른다.
+
+기존에 확정되지 않은 명칭을 임의로 전체 프로젝트에 적용하지 않는다.
+
+### 8.2 기본 개발 원칙
+
+- 불필요한 코드 중복은 줄인다.
+- 지나치게 복잡한 추상화는 피한다.
+- 클래스별 책임을 명확하게 유지한다.
+- 기존 수업에서 학습한 구조와 클래스 작성 방식을 우선한다.
+- 하나의 업무를 구현하기 위해 불필요한 클래스를 늘리지 않는다.
+- 주석은 업무 의도 및 주의사항 등 필요한 내용을 중심으로 작성한다.
+
+## 9. Entity 및 JPA 규칙
+
+### 9.1 Entity 기본 작성 방식
+
+```java
+@Entity
+@Table(name = "member")
+@Getter
+@Setter
+@NoArgsConstructor
+public class Member {
+
+}
+```
+
+- Jakarta Persistence 어노테이션을 사용한다.
+- 필드 접근 방식을 사용한다.
+- @Table로 실제 테이블명을 명시한다.
+- @Column으로 실제 컬럼명을 명시한다.
+- PK는 @Id를 사용한다.
+- PK 생성 전략은 실제 SQL identity 및 대상 DB와 일치하도록 구현한다.
+- Lombok @Getter, @Setter, @NoArgsConstructor를 기본으로 사용한다.
+- Service에서 필요한 상태를 Setter로 변경할 수 있다.
+- protected 기본 생성자 및 상태 변경 전용 메서드를 강제하지 않는다.
+- @Builder를 기본 규칙으로 강제하지 않는다.
+- Entity 전체에 @Data를 일괄 적용하지 않는다.
+- @ToString 사용 시 비밀번호, 민감정보 및 연관관계 출력에 주의한다.
+- BaseEntity 및 Entity 상속을 임의로 도입하지 않는다.
+
+### 9.2 컬럼 매핑
+
+- DB 컬럼명 및 Java 필드명을 명확하게 구분한다.
+- 컬럼 길이, 필수 여부, 정밀도 및 상태값은 실제 SQL과 일치시킨다.
+- DB DEFAULT가 JPA의 null INSERT에 그대로 적용된다고 가정하지 않는다.
+- 기본 상태값, 권한, 생성 및 수정 시각은 서버 측에서도 일관성을 보장한다.
+- H2에서 조건부 유일성을 구현하기 위한 보조 계산 컬럼은 Entity에 매핑하지 않는다.
+
+현재 Naming Strategy는 PhysicalNamingStrategyStandardImpl이다.
+
+camelCase Java 필드가 자동으로 snake_case DB 컬럼으로 변환된다고 가정하지 않는다.
+
+### 9.3 FK 및 연관관계
+
+- DB의 FK 제약과 Java의 객체 참조를 구분한다.
+- FK 컬럼을 Long 필드로 관리하는 경우에도 DB FK 관계는 유지된다.
+- 실제 객체 참조가 필요할 경우 JPA 연관관계를 검토한다.
+- 모든 FK를 단순 Long으로 처리하도록 일괄 강제하지 않는다.
+- 모든 FK에 @ManyToOne 등의 연관관계를 일괄 적용하지 않는다.
+- 양방향 연관관계를 기본으로 강제하지 않는다.
+- fetch, cascade, 연관관계 편의 메서드는 실제 요구에 맞춰 결정한다.
+- 무분별한 CascadeType.ALL 및 물리 삭제 전파를 피한다.
+- 순환 참조, 불필요한 데이터 조회 및 N+1 문제를 검토한다.
+
+### 9.4 데이터 타입
+
+| 데이터 | 개발 기준 |
+|---|---|
+| DB 식별자 | NUMBER(18,0) |
+| Java 식별자 | Long |
+| JSON 식별자 | 양의 십진 문자열 |
+| 금액 | 원화 정수 |
+| DB 금액 | NUMBER(12,0) |
+| DB 시각 | TIMESTAMP(6) |
+| 업무 기준 시각 | UTC |
+| 화면 표시 시간대 | Asia/Seoul |
+
+- 금액은 DB 범위와 정밀도를 검증한다.
+- Java의 구체적인 금액 타입은 기능 구현 시 확정한다.
+- Java 시간 타입 및 직렬화 방식은 구현 시 확인한다.
+- Enum 표현 방식과 선언 위치는 해당 기능 구현 시 확정한다.
+- DB 상태 CHECK 제약과 Java 상태값을 일치시킨다.
+- React 시연 화면에서 사용한 한글 상태 문자열을 DB 상태값으로 그대로 저장하지 않는다.
+
+### 9.5 버전 및 동시성 제어
+
+2026-12-14 결정사항을 유지한다.
+
+- SessionSeat에 @Version을 추가하지 않는다.
+- TransferListing에 @Version을 추가하지 않는다.
+- 해당 업무는 비관적 잠금을 사용한다.
+- code_version 및 policy_version은 유지한다.
+- 업무상 버전 컬럼을 JPA 낙관적 잠금 버전과 혼동하지 않는다.
+- 다른 Entity에도 사용자와 협의 없이 @Version 컬럼을 임의로 추가하지 않는다.
+
+## 10. Repository 작성 규칙
+
+### 10.1 기본 구조
+
+```java
+public interface MemberRepository
+        extends JpaRepository<Member, Long> {
+
+}
+```
+
+- Spring Data JPA의 JpaRepository를 사용한다.
+- Repository는 인터페이스로 작성한다.
+- 기본 CRUD 메서드를 우선 활용한다.
+- 추가 조회는 Entity 필드명을 기반으로 파생 쿼리 메서드를 사용한다.
+- 중복 여부 확인에는 필요에 따라 existsBy 계열 메서드를 사용한다.
+- Optional을 사용하는 경우 조회 결과가 없는 상황까지 고려한다.
+- 별도 Repository 구현체를 미리 생성하지 않는다.
+- 직접 SQL 및 JdbcTemplate 기반 업무 접근을 임의로 추가하지 않는다.
+- JPQL, Fetch Join, Pageable 등의 추가 사용은 실제 요구와 사용자 합의에 따라 결정한다.
+- QueryDSL을 임의로 도입하지 않는다.
+
+### 10.2 비관적 잠금
+
+좌석 선점 및 양도 매물 거래에는 다음 방식을 사용한다.
+
+```java
+@Lock(LockModeType.PESSIMISTIC_WRITE)
+```
+
+- Service의 트랜잭션 안에서 잠금 조회를 수행한다.
+- 잠금 조회 후 현재 업무 상태와 권한을 다시 확인한다.
+- 여러 좌석을 잠글 때 session_seat_id 오름차순으로 처리한다.
+- 동일 타입의 여러 대상은 PK 오름차순을 기본으로 검토한다.
+- 서로 다른 업무 객체의 공통 잠금 순서는 실제 거래 구현 시 확정한다.
+- 사용자 결제 화면 체류 시간 동안 DB 잠금을 유지하지 않는다.
+- H2 잠금 검증 결과를 Oracle 잠금 검증 결과로 대체하지 않는다.
+
+## 11. Service 작성 규칙
+
+### 11.1 기본 구조
+
+```java
+@Service
+@RequiredArgsConstructor
+public class MemberService {
+
+    private final MemberRepository memberRepository;
+}
+```
+
+- @Service를 사용한 구체 클래스로 작성한다.
+- Service 인터페이스 및 ServiceImpl 구조를 기본으로 도입하지 않는다.
+- @RequiredArgsConstructor와 private final 필드를 사용하여 생성자 주입한다.
+- 업무 규칙 및 데이터 검증을 담당한다.
+- DTO와 Entity 간 변환을 직접 처리한다.
+- 별도의 Mapper 계층을 임의로 추가하지 않는다.
+- 데이터 소유권, 권한, 회원 상태, 업무 상태, 금액 및 처리 가능 여부를 검증한다.
+- 클라이언트가 전달한 사용자 ID 및 상태값을 그대로 신뢰하지 않는다.
+- 사용자 인증 정보는 서버가 확인한 인증 주체를 기준으로 한다.
+
+### 11.2 트랜잭션
+
+조회 업무는 다음 방식을 기본으로 한다.
+
+```java
+@Transactional(readOnly = true)
+```
+
+등록, 수정, 삭제 및 업무 상태 변경은 다음 방식을 기본으로 한다.
+
+```java
+@Transactional
+```
+
+- Service에서 트랜잭션 경계를 관리한다.
+- 기본 전파 방식과 롤백 규칙을 우선 사용한다.
+- 실제 예외 유형에 따라 롤백 여부를 검토한다.
+- 같은 클래스 내부 메서드 호출에서 프록시 기반 트랜잭션이 별도로 적용된다고 가정하지 않는다.
+- 여러 테이블에 걸친 거래 처리는 필요한 범위에서 원자성을 보장한다.
+- 일부 처리에 실패한 경우 관련 상태가 불일치하지 않도록 한다.
+- 외부 호출이나 사용자 입력 대기를 불필요하게 DB 트랜잭션 안에 유지하지 않는다.
+
+### 11.3 멱등성 및 중복 거래 방지
+
+- 좌석 선점, 결제, 양도 구매, 양도 결제 및 취소 등 중복 위험이 있는 업무에서 멱등성을 검토한다.
+- 동일 업무 재시도는 동일 멱등 키를 사용하도록 설계한다.
+- 처리 주체, 요청 내용, 기존 거래 상태 및 DB 제약을 함께 확인한다.
+- 중복 요청은 기존 결과 반환 또는 중복 거부 방식으로 처리한다.
+- 단순 화면 버튼 비활성화만으로 중복 거래가 방지된다고 가정하지 않는다.
+- 처리 완료 후 응답 유실 및 네트워크 재시도 상황을 고려한다.
+
+### 11.4 자동 만료 및 스케줄링
+
+- 자동 실행 기능은 담당 Service의 메서드에 @Scheduled를 적용하는 방식을 우선한다.
+- 별도의 scheduler 패키지, Scheduler 클래스 및 SchedulingConfig를 미리 생성하지 않는다.
+- 활성화 설정은 실제 기능을 구현할 때 기존 시작 클래스 등에 최소한으로 적용한다.
+- UTC 기준 현재 시각 및 업무 상태를 다시 확인한다.
+- 이미 완료된 거래를 만료 처리하지 않는다.
+- 스케줄링과 트랜잭션의 적용 경계를 함께 검토한다.
+- 선점 만료 시간, 양도 마감 시각 및 실행 주기는 실제 구현 단계에서 확정한다.
+- 전일 23:30 등 과거 논의 수치를 운영 확정값으로 사용하지 않는다.
+
+## 12. DTO 작성 규칙
+
+### 12.1 기본 작성 방식
+
+```java
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+public class MemberDTO {
+
+}
+```
+
+- 클래스명은 MemberDTO와 같이 DTO 접미사를 대문자로 작성한다.
+- Lombok 어노테이션을 사용한다.
+- 수동 Getter, Setter 작성을 기본으로 하지 않는다.
+- 필드는 private camelCase 방식으로 작성한다.
+- 업무별 기본 DTO 하나를 우선 검토한다.
+- 요청과 응답 필드 및 노출 범위가 동일한 경우 DTO를 공유할 수 있다.
+- 모든 CRUD 기능에 InsertDTO, UpdateDTO, ListDTO, DetailDTO를 기계적으로 생성하지 않는다.
+- 민감정보, 인증정보 및 데이터 노출 범위가 다른 경우 필요한 DTO를 분리한다.
+- DTO 상속 및 별도 공통 BaseDTO를 임의로 도입하지 않는다.
+- Entity를 API 응답으로 직접 반환하지 않는다.
+
+### 12.2 입력값 및 응답 데이터
+
+- React에서 필수값, 형식, 길이 및 기본 범위를 우선 검사한다.
+- 일반 DTO에 @NotBlank, @Size 등의 Validation 어노테이션을 일괄 강제하지 않는다.
+- Service에서 필수값, 허용 범위, 권한 및 업무 무결성을 검증한다.
+- React 검증을 우회한 직접 API 요청에도 데이터 무결성을 유지해야 한다.
+- DB 제약을 최종적인 데이터 무결성 방어 수단으로 함께 활용한다.
+- 비밀번호 원문 및 비밀번호 해시를 응답 DTO에 포함하지 않는다.
+- 일반 회원 요청에서 role, status 등 서버 관리 필드의 임의 변경을 허용하지 않는다.
+- 내부 식별자는 Long을 사용하고 API 응답 식별자는 양의 십진 문자열로 전달한다.
+- Java Long을 선언한 것만으로 JSON 문자열 계약을 충족한다고 가정하지 않는다.
+- 실제 변환 및 직렬화 방식은 구현 단계에서 검토한다.
+
+## 13. Controller 및 API 작성 규칙
+
+### 13.1 화면 Controller
+
+```java
+@Controller
+public class MemberReactController {
+
+}
+```
+
+- 화면 진입 요청을 담당한다.
+- 업무별 Thymeleaf View를 반환한다.
+- 실제 화면 구성은 React JSX에서 담당한다.
+- 화면에서 직접 SQL 및 Repository를 호출하지 않는다.
+- 업무 데이터는 REST API를 통해 조회하고 처리한다.
+
+### 13.2 REST Controller
+
+```java
+@RestController
+@RequiredArgsConstructor
+public class MemberRestController {
+
+    private final MemberService memberService;
+}
+```
+
+- /api 아래에서 업무 데이터 요청을 처리한다.
+- 요청 데이터를 DTO 등 적절한 방식으로 수신한다.
+- 담당 Service를 호출한다.
+- Service의 처리 결과를 응답으로 반환한다.
+- 업무 규칙 및 트랜잭션을 Controller에 집중시키지 않는다.
+- @RequestBody, @PathVariable, @RequestParam은 요청 계약에 맞게 사용한다.
+- HTTP Method, URL, 상태 코드는 기능 구현 단계에서 구체적으로 확정한다.
+- 기존 설계서의 API 경로는 참고하되 최신 확정 내용을 우선한다.
+
+### 13.3 성공 및 오류 응답
+
+2026-12-15 인계사항을 기준으로 다음 규칙을 적용한다.
+
+- 성공 응답은 필요한 DTO 또는 실제 업무 결과를 반환한다.
+- 별도 공통 성공 응답 wrapper를 강제하지 않는다.
+- ResponseEntity의 일괄 사용 또는 일괄 금지를 확정하지 않는다.
+- Java 및 Spring의 기본 예외 처리 방식을 우선한다.
+- 표준 HTTP 상태 코드를 활용한다.
+- React에서 사용자에게 필요한 실패 안내를 제공한다.
+- 별도 공통 오류 전용 패키지 및 오류 페이지를 사전 생성하지 않는다.
+- 커스텀 공통 오류 응답 클래스를 강제하지 않는다.
+- 기존 설계서의 code, message, traceId, fieldErrors 고정 오류 응답 계약은 초기 구현에서 제외한다.
+- 공통 오류 계약을 제외하더라도 인증 실패, 권한 부족, 중복, 상태 충돌 및 잘못된 요청 처리는 유지한다.
+- 내부 예외 정보, 비밀번호, SQL 상세 및 민감정보를 사용자에게 노출하지 않는다.
+
+## 14. Spring Security 및 회원 인증
+
+### 14.1 인증 방식
+
+- 실제 서비스 로그인은 서버 세션 기반 인증을 사용한다.
+- Bearer JWT를 사용하지 않는다.
+- Git 인증 토큰을 서비스 로그인에 사용하지 않는다.
+- 회원 ID 및 비밀번호를 검증한 후 인증된 사용자 세션을 관리한다.
+- 로그아웃 시 인증 상태 및 세션을 종료한다.
+- 로그인 사용자 정보는 서버가 확인한 인증 주체에서 얻는다.
+- 클라이언트가 전달한 memberId를 로그인 사용자로 간주하지 않는다.
+- 비밀번호는 PasswordEncoder를 이용하여 안전한 단방향 해시로 저장한다.
+- 구체적인 PasswordEncoder 구현은 실제 회원가입 기능 구현 시 확정한다.
+
+### 14.2 역할 및 상태
+
+회원 역할은 현재 DB 제약을 따른다.
+
+```text
+USER
+ORGANIZER
+ADMIN
+```
+
+회원 상태는 다음과 같다.
+
+```text
+ACTIVE
+WITHDRAWN
+```
+
+- 일반 회원가입의 역할은 서버에서 USER로 지정한다.
+- 회원가입 시 임의의 관리자 및 주최자 권한 획득을 허용하지 않는다.
+- 탈퇴 회원의 로그인과 서비스 접근을 제한한다.
+- 회원 제재 유형, 적용 기간 및 해제 여부를 확인한다.
+- 운영 기능은 역할과 담당 공연 범위를 함께 확인한다.
+- 입장 담당자는 ADMIN 또는 ORGANIZER의 허용된 업무 범위에서 관리한다.
+- 별도의 ENTRY 역할을 임의로 추가하지 않는다.
+
+### 14.3 SecurityConfig
+
+현재 위치는 다음과 같다.
+
+```text
+com.security.config.SecurityConfig
+```
+
+Spring Boot 기본 컴포넌트 스캔 범위 밖에 있으므로 시작 클래스에서 명시적으로 등록한다.
+
+```java
+@Import(SecurityConfig.class)
+```
+
+현재 SecurityConfig의 다음 설정은 H2 개발환경 확인을 위한 임시 설정이다.
+
+- @Configuration
+- @Profile("h2")
+- SecurityFilterChain
+- anyRequest().authenticated()
+- H2 Console CSRF 예외 처리
+- frameOptions.sameOrigin()
+- formLogin
+- httpBasic
+
+현재 Spring Security에서 생성한 임시 사용자를 member 테이블의 회원으로 간주하지 않는다.
+
+다음 사항은 실제 인증 구현 시 확정한다.
+
+- SecurityContext 사용 방식
+- UserDetailsService 적용 여부
+- Principal 및 Authentication 사용 방식
+- 로그인 및 로그아웃 처리 경로
+- formLogin 및 httpBasic 최종 사용 여부
+- 공개 화면 및 보호 화면 구분
+- 공개 API 및 인증 필요 API 구분
+- 세션 만료 및 미인증 처리
+- CSRF 토큰 전달 방식
+- CORS 적용 범위
+- 인증 실패 및 권한 부족 응답
+- H2 및 Oracle 프로필별 보안 설정
+
+H2 Console 설정을 운영환경의 기본 보안 정책으로 사용하지 않는다.
+
+## 15. 환경설정 관리
+
+### 15.1 설정 파일
+
+```text
+application.properties
+application-h2.yml
+application-oracle.yml
+application-local.properties
+```
+
+- application.properties는 공통 환경설정을 담당한다.
+- application-h2.yml은 H2 개발환경 설정을 담당한다.
+- application-oracle.yml은 Oracle 환경 설정을 담당한다.
+- application-local.properties는 필요한 개인 설정을 관리한다.
+- 공통 설정에서 active profile을 강제하지 않는다.
+- 기본 프로필은 h2를 사용한다.
+- Oracle은 실행 옵션 또는 환경변수를 통해 명시적으로 활성화한다.
+- 비밀번호 및 민감정보를 Git 추적 파일에 작성하지 않는다.
+
+### 15.2 현재 공통 설정
+
+- 애플리케이션 이름 stageLink
+- 기본 서버 포트 8080
+- Context Path /
+- 개발환경 Thymeleaf Cache 비활성화
+- UTF-8 인코딩
+- spring.profiles.default=h2
+- spring.jpa.hibernate.ddl-auto=none
+- PhysicalNamingStrategyStandardImpl
+- 세션 기본 제한시간 30분
+- HttpOnly 쿠키 사용
+- SameSite Lax
+- 쿠키 기반 세션 추적
+
+설정 변경 전 현재 실제 파일과 최신 사용자 결정을 확인한다.
+
+### 15.3 OSIV 및 시간대
+
+- spring.jpa.open-in-view=false 적용을 검토하고 실제 적용 시 검증한다.
+- JDBC UTC 시간대 설정은 실제 시간 타입 및 DB 처리 방식과 함께 확정한다.
+- 업무 시각은 UTC 기준을 유지한다.
+- 화면 표시 시간대는 Asia/Seoul이다.
+- Oracle TIMESTAMP(6)과 Java 시간 타입 간 저장 및 조회 결과를 후속 검증한다.
+- 아직 설정되지 않은 항목을 이미 적용된 것으로 설명하지 않는다.
+
+### 15.4 로그 설정
+
+현재 개발 학습 및 SQL 확인을 위해 다음 설정이 임시 적용되어 있다.
+
+```properties
+logging.level.org.springframework.web=DEBUG
+logging.level.org.springframework.jdbc.core=DEBUG
+logging.level.org.hibernate.SQL=DEBUG
+logging.level.org.hibernate.orm.jdbc.bind=TRACE
+```
+
+- 위 설정은 운영환경 확정값이 아니다.
+- 향후 개발 및 운영 프로필의 로그 수준을 구분한다.
+- 운영환경에는 불필요한 DEBUG 및 TRACE 로그를 유지하지 않는다.
+- 실제 회원가입 및 인증 데이터를 처리하기 전에 민감정보 노출 가능성을 확인한다.
+- 비밀번호 및 해시, 개인정보, 인증 토큰이 바인딩 로그에 남지 않도록 필요한 로그를 제한한다.
+
+## 16. 데이터베이스 설계 및 관리
+
+### 16.1 개발 및 연동 방식
+
+- 초기 개발 및 기능 검증은 H2 Database를 사용한다.
+- 현재 H2는 Oracle 호환 모드를 사용한다.
+- Oracle Database 26ai는 후속 연동 대상으로 관리한다.
+- Oracle DDL은 사용자가 준비한 후 실제 연결 및 검증을 진행한다.
+- Hibernate의 자동 스키마 생성 및 갱신을 사용하지 않는다.
+- ddl-auto=none을 유지한다.
+- validate 사용 여부는 실제 Entity 및 DB 연동 단계에서 검토한다.
+- H2 성공을 Oracle 전용 기능 검증으로 대체하지 않는다.
+
+### 16.2 H2 초기화 파일
+
+```text
+src/main/resources/schema-h2.sql
+src/main/resources/data-h2.sql
+```
+
+- 스키마와 초기 데이터를 위 파일에서 관리한다.
+- FK 부모 테이블 생성 및 데이터 삽입 순서를 유지한다.
+- H2 SQL 초기화와 Hibernate 자동 생성을 혼용하지 않는다.
+- 데이터베이스 설계 변경 시 실제 SQL, Entity, Service 및 DTO 영향을 함께 확인한다.
+- Oracle 업무 컬럼에 H2 전용 보조 계산 컬럼을 포함하지 않는다.
+
+### 16.3 2026-12-15 확인 기준
+
+| 항목 | 개수 |
+|---|---:|
+| 전체 테이블 | 41 |
+| 초기 핵심 업무 테이블 | 29 |
+| 후속 업무 테이블 | 12 |
+| 업무 컬럼 | 383 |
+| H2 보조 계산 컬럼 | 8 |
+| 전체 물리 컬럼 | 391 |
+| PK | 41 |
+| FK | 74 |
+| UNIQUE 제약 | 42 |
+| CHECK 제약 | 115 |
+| 조건부 유일 인덱스 | 8 |
+| 초기 데이터 | 129 |
+| 초기 회원 데이터 | 6 |
+
+위 수치는 2026-12-15까지 확인된 기준이다.
+
+- 신규 Identity 시작값은 10000이다.
+- 기존 시드 식별자는 10000 미만으로 관리한다.
+- H2 조건부 유일성은 INVISIBLE 계산 컬럼 및 유일 인덱스로 구현한다.
+- 8개 보조 계산 컬럼은 업무 Entity와 DTO 필드에서 제외한다.
+- 조건부 유일성, 복합 FK, NULL 및 XOR 조건, 금액 범위를 유지한다.
+- 전체 초기화 성공과 모든 업무 제약 검증 완료를 구분한다.
+- 향후 SQL 변경 시 수치를 다시 확인한다.
+
+### 16.4 회원 데이터 무결성
+
+- login_id 및 email의 UNIQUE 제약을 유지한다.
+- 회원가입 시 중복 여부를 검증한다.
+- 동시에 회원가입하는 경우 DB UNIQUE 제약에 의한 충돌도 고려한다.
+- password_hash에는 비밀번호 해시만 저장한다.
+- role 및 status 기본값은 서버에서 관리한다.
+- 회원탈퇴는 기존 업무 데이터 및 FK 관계를 보존하도록 설계한다.
+- 탈퇴 상태와 withdrawn_at의 CHECK 조건을 준수한다.
+- 탈퇴 후 아이디 및 이메일 재사용 여부는 실제 정책 확정 후 구현한다.
+- React 시연 화면의 탈퇴 처리 방식을 운영 정책으로 확정하지 않는다.
+
+## 17. 핵심 거래 업무 규칙
+
+### 17.1 공연 및 회차 조회
+
+- 공개 상태와 판매 가능 여부를 확인한다.
+- 미공개 공연과 존재하지 않는 데이터의 처리 범위를 검토한다.
+- 공연 회차별 가격, 좌석 등급 및 할인 조건을 확인한다.
+- 좌석 상태는 서버에서 조회한다.
+- 서버 기준 시각이 필요한 응답에는 serverNow를 포함하는 기존 설계를 검토한다.
+- 페이지 크기 및 조회 범위를 검증한다.
+
+### 17.2 좌석 선점 및 예매
+
+- 실제 로그인 회원을 기준으로 처리한다.
+- 회원 상태 및 예매 제한 여부를 확인한다.
+- 동일 회차의 1~2석을 대상으로 한다.
+- 동일 좌석 ID 중복 요청을 거부한다.
+- 회원별 매수 제한을 검증한다.
+- 여러 좌석은 전부 확보하거나 전부 롤백한다.
+- 좌석은 PESSIMISTIC_WRITE로 조회한다.
+- 여러 좌석은 session_seat_id 오름차순으로 잠근다.
+- 동일 회원 매수 제한 경합도 함께 검토한다.
+- 좌석 선점 시 AVAILABLE에서 HELD로 변경한다.
+- 예매 및 예매 상세는 PENDING 상태로 관리한다.
+- 선점 만료 여부는 서버 시각으로 판단한다.
+- 선점 만료 시 해당 예매의 유효한 HELD 좌석만 AVAILABLE로 복구한다.
+- 이미 결제된 예매 및 다른 선점에 속한 좌석을 해제하지 않는다.
+- 결제 화면 체류 시간 동안 DB 잠금을 유지하지 않는다.
+- 실제 선점 시간은 해당 기능 구현 시 확정한다.
+
+### 17.3 모의 결제 및 티켓 발급
+
+- 실제 PG 연동은 초기 개발 범위에서 제외한다.
+- 서버가 계산한 금액을 기준으로 한다.
+- 클라이언트가 전달한 금액과 서버 계산 금액을 대조한다.
+- 결제 직전에 예매 상태, 소유권, 만료 여부 및 좌석 상태를 재검증한다.
+- 모의 결제 승인, 예매 확정, 좌석 판매 및 티켓 발급을 원자적으로 처리한다.
+- 좌석별 예매 상세에 대응하는 티켓을 개별 발급한다.
+- 결제 승인 후 예매는 CONFIRMED, 상세는 VALID, 좌석은 SOLD로 변경한다.
+- 티켓 및 입장 코드는 ACTIVE 상태로 발급한다.
+- 결제 실패 시 티켓을 발급하지 않는다.
+- 중복 결제와 중복 티켓 발급을 방지한다.
+- 결제 승인과 선점 만료의 경합을 검토한다.
+- 응답 유실 후 재시도 시 중복 처리를 방지한다.
+
+### 17.4 티켓 및 입장 코드
+
+- 티켓은 예매 상세별로 관리한다.
+- 티켓 현재 소유자와 최초 예매자를 구분한다.
+- 입장 코드는 현재 소유자에게만 제공한다.
+- 기존 코드를 폐기하고 새 코드를 발급하는 경우 버전을 관리한다.
+- QR 토큰 포맷, 해시 또는 HMAC, 키 ID 및 교체 정책은 구현 단계에서 확정한다.
+- 입장 코드 원문을 로그에 남기지 않는다.
+- 실제 운영 코드에 React 시연용 입장 코드 생성 방식을 사용하지 않는다.
+
+### 17.5 입장 처리
+
+- 입장 담당자의 인증과 권한을 검증한다.
+- 담당 공연 및 회차 범위를 확인한다.
+- 해당 티켓의 상태와 입장 코드의 유효성을 함께 확인한다.
+- 양도 진행 중, 사용 완료, 취소 또는 폐기된 티켓의 입장을 거부한다.
+- 유효한 입장 처리 시 티켓과 입장 코드를 함께 USED로 변경한다.
+- 중복 입장 및 동일 코드 재사용을 방지한다.
+- 여러 장의 티켓 중 한 장을 사용하더라도 다른 티켓의 상태를 유지한다.
+- 입장 처리만으로 원예매 전체의 상태를 임의로 변경하지 않는다.
+
+### 17.6 공식 티켓 양도
+
+- 티켓별 현재 소유권을 검증한다.
+- 양도 가능 기간, 횟수, 가격 상한 및 주최자 정책을 확인한다.
+- PUBLIC 및 DESIGNATED 방식을 구분한다.
+- 동일 티켓의 중복 매물 등록을 방지한다.
+- 자기 자신의 매물을 구매하거나 자신을 지정하는 요청을 방지한다.
+- 양도 게시 시 해당 티켓을 LOCKED 상태로 변경한다.
+- 공개 매물은 OPEN 상태로 관리한다.
+- 지정 양도는 지정된 회원만 수락 또는 거절할 수 있다.
+- 공개 구매 접수 시 매물을 비관적 잠금으로 조회하고 상태를 재검증한다.
+- 결제 대기 거래에 다른 구매자가 접근하지 못하도록 한다.
+- 등록 철회 및 만료 시 현재 거래에 의해 잠긴 티켓만 복구한다.
+- 양도 거절 이후 매물 복구 정책은 구현 시 확정한다.
+- 양도 마감 시각 및 자동 해제 주기는 구현 단계에서 결정한다.
+
+양도 거래 금액 처리 기준은 다음과 같다.
+
+- 양도가와 구매자 수수료 및 재발급 비용 등을 포함한 총액을 기준으로 판단한다.
+- 총액이 0원이면 결제 행 없이 담당 Service에서 권리 이전을 수행한다.
+- 총액이 0원보다 크면 모의 결제를 진행한다.
+- 매물 가격이 0원이어도 부가 비용이 있으면 유료 결제 대상으로 처리한다.
+
+양도 완료 시 다음 업무를 하나의 트랜잭션으로 처리한다.
+
+1. 기존 입장 코드 폐기
+2. 티켓 소유자 변경
+3. 신규 입장 코드 발급
+4. 티켓 이전 이력 생성
+5. 양도 상태 이력 생성
+6. 양도 매물 및 주문 완료 처리
+7. 정책에 따른 정산 대상 생성
+
+양도 이후에도 다음 정보를 유지한다.
+
+- 최초 예매자
+- 기존 예매 정보
+- VALID 상태의 예매 상세
+- SOLD 상태의 회차 좌석
+- 양도 대상이 아닌 다른 티켓의 소유자 및 입장 코드
+
+양도받은 티켓을 새로운 공연 예매로 생성하지 않는다.
+
+### 17.7 예매 취소 및 모의 환불
+
+- 초기 개발 범위에서는 전체 예매 취소를 우선한다.
+- 부분 취소 및 복잡한 환불은 후순위로 관리한다.
+- 최초 예매자의 권리와 현재 티켓 소유권을 확인한다.
+- 취소 마감 시각과 취소 정책을 검증한다.
+- 사용 완료된 티켓 및 양도 진행 중이거나 양도 완료된 티켓을 확인한다.
+- 양도된 티켓을 원예매자가 임의로 회수할 수 없도록 한다.
+- 예매 당시 적용된 정책 정보를 보존한다.
+- 원결제 잠금을 통해 진행 및 완료 환불 합계가 승인 금액을 초과하지 않도록 한다.
+- 환불액이 0원이면 별도의 실제 환불 처리를 생성하지 않는다.
+- FAILED 환불은 기존 설계에 따라 동일 환불 행의 재사용을 검토한다.
+- 완료된 취소 및 환불의 중복 처리를 방지한다.
+
+취소 완료 시 관련 상태를 일관되게 변경한다.
+
+- 티켓 VOID
+- 입장 코드 REVOKED
+- 예매 상세 CANCELLED
+- 좌석 AVAILABLE
+- 전체 예매 CANCELLED
+
+### 17.8 거래 기록 보존
+
+- 예매, 결제, 티켓, 입장, 양도, 취소 및 환불 거래는 상태 변경과 이력을 중심으로 관리한다.
+- 거래 기록을 일반적인 CRUD 물리 삭제 방식으로 제거하지 않는다.
+- 회원, 공연, 회차 삭제는 기존 거래 및 FK 관계를 확인한다.
+- 정책 개정은 기존 거래에 적용된 정책 및 금액을 훼손하지 않도록 관리한다.
+- 새로운 정책으로 과거 거래 금액을 재계산하지 않는다.
+
+## 18. React 및 Thymeleaf 연동
+
+### 18.1 프런트엔드 소스
+
+프런트엔드 원본은 프로젝트 루트의 front/에서 관리한다.
+
+```text
+front/src/
+├── admin/
+├── ai/
+├── api/
+├── cancellation/
+├── common/
+├── entry/
+├── main/
+├── member/
+├── performance/
+├── reservation/
+├── ticket/
+├── transfer/
+├── utils/
+├── App.jsx
+├── App.css
+├── main.jsx
+└── index.css
+```
+
+- JSX는 화면 및 컴포넌트를 담당한다.
+- api는 Spring Boot REST API 통신을 담당한다.
+- utils는 입력 검증 및 표시 형식 관련 기능을 담당한다.
+- common은 여러 화면에서 사용하는 공통 UI를 담당한다.
+- 기존 프런트엔드 디자인과 스타일을 가능한 유지한다.
+- React에서 DB 및 Python AI 서버에 직접 접근하지 않는다.
+
+### 18.2 화면 파일 네이밍
+
+| 기능 | 접미사 |
+|---|---|
+| 전체 조회 | List |
+| 개별 조회 | Detail |
+| 등록 | Insert |
+| 수정 | Update |
+| 삭제 | Delete |
+| 결제 | Payment |
+| 이력 | History |
+
+예시
+
+```text
+MemberInsert.jsx
+MemberDetail.jsx
+MemberUpdate.jsx
+MemberDelete.jsx
+
+ReservationList.jsx
+ReservationDetail.jsx
+ReservationInsert.jsx
+ReservationSeat.jsx
+ReservationPayment.jsx
+
+TransferList.jsx
+TransferDetail.jsx
+TransferInsert.jsx
+TransferPayment.jsx
+TransferHistory.jsx
+TransferOrderDetail.jsx
+
+CancellationList.jsx
+CancellationDetail.jsx
+CancellationInsert.jsx
+
+EntryList.jsx
+EntryDetail.jsx
+EntryInsert.jsx
+```
+
+- 실제 업무에서 필요한 화면을 생성한다.
+- 거래 기록 삭제가 허용되지 않는 업무에는 Delete 화면을 강제하지 않는다.
+- 회원 전체 조회 등 관리 기능은 관리자 화면에서 처리한다.
+- 예매 결제는 reservation/ReservationPayment.jsx에서 처리한다.
+- 양도 결제는 transfer/TransferPayment.jsx에서 처리한다.
+- 공통 결제 수단 UI는 common/PaymentMethod.jsx를 사용한다.
+
+### 18.3 Vite 빌드 설정
+
+현재 Vite 설정은 다음과 같다.
+
+```javascript
+base: '/react/',
+
+build: {
+    outDir: '../src/main/resources/static/react',
+    emptyOutDir: true
+}
+```
+
+- React 빌드 결과물은 static/react/에 생성한다.
+- static/react/는 빌드 결과물 전용 디렉터리다.
+- emptyOutDir 설정에 의해 기존 내용이 삭제될 수 있으므로 수동 관리 파일을 두지 않는다.
+- 정적 리소스 URL은 /react/ 경로와 실제 생성된 파일 경로를 일치시킨다.
+- 해시가 포함된 JavaScript 및 CSS 파일명을 직접 고정하지 않는다.
+- React 원본 수정은 front/에서 진행한다.
+- 생성된 번들을 직접 수정하지 않는다.
+
+### 18.4 Thymeleaf 진입 HTML
+
+현재 npm run build 이후 postbuild에서 다음 파일을 자동 복사한다.
+
+```text
+src/main/resources/static/react/index.html
+    ↓
+src/main/resources/templates/main/main_axiosreact.html
+```
+
+현재 최초 진입 Controller는 다음 구조다.
+
+```java
+@Controller
+public class MainReactController {
+
+    @GetMapping("/")
+    public String home() {
+        return "main/main_axiosreact";
+    }
+}
+```
+
+- 현재 메인 화면 진입 경로는 GET /이다.
+- 현재 템플릿 위치는 templates/main/main_axiosreact.html이다.
+- 과거 문서의 templates/index.html 및 stagelink.html 경로를 현재 구현 경로로 오인하지 않는다.
+- 자동 복사되는 HTML 파일을 직접 수정한 뒤 변경사항이 유지된다고 가정하지 않는다.
+- 업무별 진입 템플릿 및 JSX 엔트리 구성은 해당 기능 구현 시 결정한다.
+
+### 18.5 Axios 및 API 통신
+
+- Axios는 실제 REST API 연동 단계에서 추가한다.
+- Axios Interceptor를 통한 공통 요청 및 응답 처리를 계획한다.
+- 인증, 세션 만료 및 오류 안내 처리 방식은 실제 인증 정책과 함께 확정한다.
+- 현재 front/src/api의 브라우저 메모리 기반 시연 함수를 실제 API 구현으로 오인하지 않는다.
+- 구현이 완료된 업무 범위부터 실제 REST API로 교체한다.
+- React useState 및 화면에서 전달한 정보를 최종적인 소유권, 권한 및 거래 상태 판단 근거로 사용하지 않는다.
+- 업무별 Spring MVC 화면 이동 시 React 메모리 상태 초기화 문제를 고려한다.
+
+### 18.6 프런트엔드 미해결 검토 사항
+
+- Header.jsx의 로고 경로와 /react/ 빌드 경로 일치 여부
+- 업무별 직접 URL 접근 및 새로고침 처리
+- 기존 React Router 참조의 단계적 전환
+- 관리자 화면 및 중첩 라우팅 처리
+- Axios 설치 및 실제 API 통신
+- 시연용 회원 인증 상태의 서버 세션 전환
+- React 빌드와 Gradle 빌드의 연계 방식
+- IntelliJ 정적 검사 오류 및 경고의 실제 영향 확인
+
+IDE 검사 경고를 무시했다고 문제가 해결된 것으로 기록하지 않는다.
+
+## 19. AI 에이전트 및 외부 연동
+
+예정된 호출 구조는 다음과 같다.
+
+```text
+React
+    ↓ Axios
+Java Spring Boot
+    ↓
+Python FastAPI
+    ├── Ollama
+    │   └── Qwen 3.5 2B
+    └── scikit-learn
+```
+
+- Java 백엔드가 인증, 권한 및 업무 데이터 접근을 담당한다.
+- Python FastAPI는 AI 분석과 예측 및 자연어 응답을 담당한다.
+- 브라우저에서 Python 서버를 직접 호출하지 않는다.
+- AI가 티켓 소유권, 최종 가격, 승인 여부 및 입장 가능 여부를 결정하지 않는다.
+- AI는 사용자 안내, 질문 분석 및 양도 가능성 예측 등을 보조한다.
+- 실제 데이터와 정책에 근거하여 응답한다.
+- AI 장애가 핵심 예매 및 결제 거래를 중단시키지 않도록 한다.
+- AI 연동을 위한 타임아웃, 실패 대응 및 데이터 범위는 구현 단계에서 확정한다.
+- 민감정보 및 불필요한 개인정보를 AI 서버로 전달하지 않는다.
+
+## 20. 테스트 및 검증 기준
+
+### 20.1 테스트 원칙
+
+- JUnit 및 기존 Spring Boot 테스트 환경을 사용한다.
+- ArchUnit은 추가하지 않는다.
+- 테스트 패키지는 실제 업무 패키지와 대응시킨다.
+- Given, When, Then 구조를 기본으로 검토한다.
+- 무조건적인 TDD 및 특정 테스트 슬라이스 사용을 강제하지 않는다.
+- 실제 업무 위험을 검증하는 테스트를 작성한다.
+- 단순히 구현 내용을 복제한 테스트를 작성하지 않는다.
+- 단위 테스트와 DB 및 컨텍스트 통합 테스트를 목적에 따라 구분한다.
+- H2 성공으로 Oracle 전용 제약 및 잠금 검증을 대체하지 않는다.
+- 현재 설계서의 테스트 항목과 구현 상태를 연결하여 관리한다.
+- 구현 완료, 테스트 완료 및 미검증 상태를 구분한다.
+
+### 20.2 주요 검증 항목
+
+- 회원가입 정상 및 중복 처리
+- 비밀번호 해시 저장 및 인증 실패
+- 탈퇴 회원 및 제재 회원 제한
+- 본인과 다른 사용자의 접근 권한
+- 일반 회원 및 운영자 권한
+- 공연 공개 여부와 판매 기간
+- 동일 좌석 동시 선점
+- 여러 좌석 중 일부 확보 실패 및 롤백
+- 회원별 매수 제한 경합
+- 선점 만료 및 결제 경합
+- 결제 응답 유실 및 재시도
+- 티켓 중복 발급 방지
+- 양도 중복 등록 및 구매 방지
+- 양도 중 예외 발생 시 전체 롤백
+- 기존 입장 코드 재사용 방지
+- 중복 입장 방지
+- 양도와 입장 경합
+- 전체 취소 및 중복 환불 방지
+- 승인 금액 초과 환불 방지
+- AI 장애 및 외부 연동 실패 처리
+
+### 20.3 실행 검증 명령
+
+아래 명령은 사용자가 명시적으로 실행을 요청한 범위에서 사용한다.
+
+```powershell
+.\gradlew.bat --version
+.\gradlew.bat help
+.\gradlew.bat dependencies
+.\gradlew.bat compileJava
+.\gradlew.bat bootJar
+.\gradlew.bat test
+.\gradlew.bat build
+.\gradlew.bat bootRun
+```
+
+프런트엔드 명령은 front 디렉터리에서 실행한다.
+
+```powershell
+npm ci
+npm run dev
+npm run build
+npm run preview
+```
+
+- 명령어가 문서에 포함되어 있다는 사실을 실행 허가로 간주하지 않는다.
+- 실행 후 결과, 실패 원인 및 남은 검증 항목을 명확히 보고한다.
+- 기존 빌드 결과와 현재 실행 검증을 구분한다.
+
+## 21. Git 형상관리
+
+### 21.1 브랜치 관리 전략
+
+현재 개인 프로젝트에서는 main + feature 전략을 사용한다.
+
+GitHub 연동은 추후 진행한다.
+
+```text
+main
+├── chore/environment
+├── chore/database
+├── feature/react-entry
+├── feature/member
+├── feature/auth
+├── feature/performance
+├── feature/reservation
+├── feature/payment
+├── feature/ticket
+├── feature/entry
+├── feature/transfer
+└── feature/cancellation
+```
+
+- main은 검증된 개발 기준 상태로 유지한다.
+- 작업 시작 시 현재 브랜치와 변경사항을 확인한다.
+- 기능별 작업 브랜치를 생성한다.
+- 모든 브랜치를 미리 생성하지 않는다.
+- 의미 있는 작업 단위별로 커밋한다.
+- 하나의 기능을 여러 커밋으로 나누어 관리할 수 있다.
+- 코드 리뷰 및 검증 후 main에 병합한다.
+- 정상적으로 병합된 작업 브랜치는 필요에 따라 삭제한다.
+- develop 브랜치는 현재 도입하지 않는다.
+- GitHub 원격 저장소 연동 및 Push는 사용자 요청 후 진행한다.
+
+### 21.2 커밋 메시지 규칙
+
+| 접두사 | 용도 |
+|---|---|
+| feat | 새로운 기능 구현 |
+| fix | 오류 수정 |
+| refactor | 코드 구조 개선 |
+| chore | 환경설정 및 의존성 관리 |
+| docs | 문서 작성 및 수정 |
+| test | 테스트 작성 |
+| style | 서식 및 코드 정렬 |
+
+커밋 메시지는 접두사 이후 한글로 작성한다.
+
+예시
+
+```text
+feat: 회원 Entity 및 Repository 구현
+feat: 회원가입 기능 구현
+fix: 중복 회원가입 검증 오류 수정
+refactor: 회원정보 조회 로직 개선
+test: 회원가입 중복 검증 테스트 작성
+```
+
+### 21.3 Git 작업 진행 방식
+
+사용자가 Git 활용 방법을 직접 학습하는 것을 중요하게 생각한다.
+
+- Git 명령어의 의미와 작업 순서를 설명한다.
+- 사용자가 직접 Git 명령어를 실행하는 것을 기본으로 한다.
+- 브랜치 생성, 스테이징, 커밋 및 병합 시점을 안내한다.
+- 커밋할 변경 범위와 커밋 메시지를 제안한다.
+- 사용자 요청 없이 git add, commit, switch, merge, push 등을 실행하지 않는다.
+- git reset 및 기존 변경사항 삭제 작업을 임의로 수행하지 않는다.
+- Git 상태, 로그, diff 등 읽기 전용 검토는 가능하다.
+- 기존 사용자 변경사항을 다른 작업과 섞어 커밋하지 않는다.
+
+### 21.4 Git 관리 대상
+
+Git으로 관리한다.
+
+- Java 소스 코드
+- 테스트 코드
+- Gradle 설정 및 Wrapper
+- Spring Boot 공통 설정 파일
+- H2 초기화 SQL
+- front 소스 코드
+- package.json 및 package-lock.json
+- 현재 React 빌드 결과물
+- 현재 생성된 Thymeleaf 템플릿
+- .gitignore 및 .gitattributes
+- AGENTS.md
+
+Git에서 제외한다.
+
+- .gradle
+- build
+- .idea
+- IDE 개인 설정
+- node_modules
+- 로컬 환경설정
+- .env 및 민감정보
+- H2 실행 DB 파일
+- 로그 파일
+- 운영체제 생성 파일
+- 현재 docs 디렉터리
+- 개인 개발 과정 기록 및 설계 이미지
+
+문서 및 빌드 결과물 관리 정책은 추후 사용자 결정에 따라 변경한다.
+
+## 22. 개발 진행 현황
+
+2026-12-15 기준 개발 진행 기록이다.
+
+| 회차 | 진행 내용 | 상태 |
+|---|---|---|
+| 0회차 | Git 형상관리 환경 구축 | 완료 |
+| 1회차 | 프로젝트 개요 및 개발환경 소개 | 완료 |
+| 2회차 | build.gradle 및 사용 기술 분석 | 완료 |
+| 3회차 | 시스템 아키텍처 및 프로젝트 구조 | 완료 |
+| 4회차 | 백엔드 개발 규칙 확립 | 완료 |
+| 5회차 | application 환경설정 분석 | 완료 |
+| 6회차 | Gradle 최초 빌드 및 검증 | 완료 |
+| 7회차 | H2 데이터베이스 설계 및 초기화 검토 | 완료 |
+| 8회차 | Spring Boot 최초 기동 및 DB 연동 | 완료 |
+| 9회차 | Thymeleaf와 React 진입 구조 구현 | 완료 |
+| 10회차 | 회원 기능 개발 | 시작 예정 |
+
+위 완료 상태는 사용자 실행 보고 및 기존 결과물 확인을 포함한 회차별 진행 기록이다.
+
+모든 업무 기능과 테스트가 완료되었다는 의미는 아니다.
+
+### 22.1 기존 Git 커밋 이력
+
+```text
+91cc927 chore: StageLink 백엔드 프로젝트 초기 구성
+00a6adf chore: StageLink 환경설정 정비
+9ea8b7a chore: H2 Console 접근 설정 및 DB 초기화 검증
+04f30d7 feat: React 프론트엔드 통합 및 Thymeleaf 화면 진입 구현
+```
+
+2026-12-15 확인 당시 로컬 main 브랜치에 병합되었으며 작업 디렉터리는 clean 상태였다.
+
+이후 상태는 실제 Git 정보를 다시 확인한다.
+
+### 22.2 현재 확인된 구현 사항
+
+- Gradle 프로젝트 및 기본 의존성 구성
+- H2 및 Oracle 환경설정 분리
+- H2 DDL 및 초기 데이터 작성
+- H2 초기화 및 한글 데이터 조회 테스트
+- SecurityConfig H2 개발용 설정
+- StageLinkApplication의 SecurityConfig 명시 등록
+- front 디렉터리 편입
+- Vite 빌드 결과물 자동 배치
+- Thymeleaf 진입 HTML 자동 복사
+- MainReactController 구현
+- Spring Boot에서 React 메인 화면 진입
+- 실행형 JAR 결과물 확인
+
+### 22.3 아직 구현 또는 검증되지 않은 사항
+
+- 실제 업무 Entity 및 Repository
+- 회원가입 및 실제 회원 인증
+- 회원 기반 Spring Security 연동
+- 업무별 ReactController 및 RestController
+- Axios 실제 API 연동
+- 업무별 화면 매핑 전환
+- 좌석 선점 및 만료
+- 결제 및 티켓 발급
+- 공식 양도 및 정산
+- 취소 및 환불
+- Oracle 실제 연동 및 검증
+- 실제 거래 동시성 및 롤백 테스트
+- AI 프로젝트 구현 및 연동
+
+## 23. 10회차 회원 개발 계획
+
+사용자가 회원 개발 시작을 요청하면 다음 순서를 기준으로 진행한다.
+
+### 23.1 작업 시작
+
+1. Git 상태 및 현재 브랜치 확인
+2. feature/member 브랜치 생성 안내
+3. member 테이블 DDL 및 설계 명세 검토
+4. 회원 기능 범위와 데이터 흐름 설명
+5. 패키지 및 클래스 작성 준비
+
+### 23.2 클래스 작성 순서
+
+```text
+1. Member.java
+2. MemberDTO.java
+3. MemberRepository.java
+4. MemberService.java
+5. MemberRestController.java
+6. MemberReactController.java
+```
+
+실제 입력 및 응답 데이터 계약에 따라 필요한 DTO를 추가한다.
+
+MemberRestriction 및 Organizer 관련 클래스는 기능 범위와 구현 시점을 확인한 후 추가한다.
+
+### 23.3 회원 테이블 기준
+
+| DB 컬럼 | Java 필드 | DB 타입 |
+|---|---|---|
+| member_id | memberId | NUMBER(18,0) |
+| login_id | loginId | VARCHAR2(50) |
+| password_hash | passwordHash | VARCHAR2(255) |
+| member_name | memberName | VARCHAR2(50) |
+| email | email | VARCHAR2(254) |
+| phone | phone | VARCHAR2(20) |
+| role | role | VARCHAR2(30) |
+| status | status | VARCHAR2(30) |
+| withdrawn_at | withdrawnAt | TIMESTAMP(6) |
+| created_at | createdAt | TIMESTAMP(6) |
+| updated_at | updatedAt | TIMESTAMP(6) |
+
+실제 schema-h2.sql과 대조하여 구현한다.
+
+### 23.4 회원 기능 구현 범위
+
+- 회원 Entity 및 DTO 작성
+- 회원 Repository 작성
+- 회원가입
+- 중복 아이디 및 이메일 검증
+- 비밀번호 해시 저장
+- 회원정보 조회
+- 회원정보 수정
+- 회원탈퇴
+- 회원 화면 진입 및 REST API 연결
+- 회원 관련 테스트
+
+실제 로그인 및 세션 기반 Spring Security 연동은 회원 데이터 기반 기능을 구현한 후 별도 인증 단계에서 진행하는 방향이다.
+
+다만 실제 사용자에게 본인 조회, 수정 및 탈퇴 기능을 제공하기 전에 인증 및 소유권 검증을 반드시 연결한다.
+
+임시 H2 개발용 사용자나 클라이언트가 전달한 회원 ID만으로 실제 회원 권한을 허용하지 않는다.
+
+### 23.5 회원 구현 시 우선 결정할 사항
+
+- 회원 PK 생성 전략
+- 회원 역할 및 상태 Enum 처리
+- 생성일 및 수정일 관리
+- DTO의 비밀번호 입력 및 응답 분리
+- PasswordEncoder 구현 방식
+- 아이디 및 이메일 정규화
+- 탈퇴 회원의 재가입 정책
+- 회원 API 경로 및 CRUD 메서드명
+- 회원별 Thymeleaf 진입 템플릿 구조
+
+위 내용을 사전에 임의로 확정하지 않는다.
+
+## 24. 이후 개발 순서
+
+회원 기능 이후에는 다음 업무 흐름을 기준으로 개발을 검토한다.
+
+1. 회원가입 및 회원정보 관리
+2. 로그인, 로그아웃 및 인증·인가
+3. 공연, 공연장 및 회차 조회
+4. 좌석, 등급 및 가격 조회
+5. 좌석 선점 및 예매
+6. 모의 결제
+7. 티켓 및 입장 코드 발급
+8. 입장 확인
+9. 공식 양도 및 소유권 이전
+10. 취소 및 모의 환불
+11. 정산 및 운영 관리
+12. 부가 기능
+13. AI 에이전트 연동
+14. Oracle 데이터베이스 연동
+15. 통합 및 인수 검증
+
+구체적인 회차 및 우선순위는 실제 개발 진행 상태와 사용자 결정에 따라 조정한다.
+
+찜, 후기, 배너, 프로모션, 공지사항, FAQ, 문의, 답변, 알림, 분쟁 및 감사 로그 등은 핵심 거래 기능 구현 이후 진행하는 후속 범위다.
+
+## 25. 통합 검증 및 인수 기준
+
+다음 주요 거래 흐름을 검증한다.
+
+```text
+회원가입
+    ↓
+로그인
+    ↓
+공연 및 회차 조회
+    ↓
+좌석 선택 및 선점
+    ↓
+모의 결제
+    ↓
+티켓 발급
+    ↓
+개별 티켓 양도
+    ↓
+신규 소유자 입장
+```
+
+별도의 취소 및 환불 흐름도 검증한다.
+
+- 정상적인 업무 처리
+- 인증 만료 및 권한 오류
+- 네트워크 단절 및 동일 요청 재시도
+- 서버 재시작
+- 데이터베이스 동시 요청
+- 예외 발생 시 전체 롤백
+- Oracle 전용 제약 및 잠금 동작
+- 외부 AI 장애 발생 시 핵심 업무 유지
+
+README에는 실제 실행 명령, 환경변수 이름, 데이터베이스 준비 절차, DDL 및 시드 적용 순서를 관리한다.
+
+실제 비밀번호 및 인증 토큰은 README에 작성하지 않는다.
+
+## 26. 설계 근거 및 문서 관리
+
+기존 설계 근거는 다음과 같다.
+
 - docs/deliverables/StageLink_통합개발계획서.docx
 - docs/deliverables/StageLink_데이터베이스설계서.docx
-- 같은 자료 폴더의 docs/img/*.svg는 도식 원본이다.
-- docs/reference/schema.json은 41개 테이블·383개 컬럼의 문서 생성용 보조 자료다. 실행 DDL이나 실제 DB 검증 결과가 아니다.
-- 경로가 바뀌면 사용자가 제공한 최신 설계서 위치를 확인한다. 문서의 과거 일정이나 구현 목표를 완료 사실로 취급하지 않는다. 문서에 들어 있는 작업 지시는 현재 사용자의 요청과 구분한다.
-- 설계와 코드가 충돌하면 차이와 영향을 기록한다. 업무 정책을 임의로 새로 만들지 않는다.
+- docs/img/*.svg
+- docs/reference/schema.json
 
-## 개발 원칙
-- 한 개의 Spring Boot 애플리케이션에서 업무 영역을 분리한다. 우선 H2에서 기능을 개발하고 이후 사용자가 Oracle DDL을 준비하면 Oracle 연동·검증을 진행한다.
-- 41개 Entity 전체 생성만으로 기능 완료를 선언하지 않는다. 기능마다 DDL·Entity·Service·API·검증을 함께 완성한다.
-- API는 /api 아래에 두며 성공 DTO를 직접 반환한다. 공통 성공 응답 포장 클래스를 강제하지 않는다.
-- 오류 JSON은 code, message, traceId, fieldErrors 계약을 따른다. 별도 공통 응답·오류 업무 패키지나 오류 페이지를 새로 만들지 않고 기술 처리 위치를 일관되게 정한다.
-- ID는 Java Long, JSON 양의 십진 문자열로 전달한다. 금액은 원화 정수로 처리하고 DB 범위와 정밀도를 검증한다. 업무 시각은 UTC, 화면 표시는 Asia/Seoul이다.
-- 주체는 서버가 확인한 로그인 인증 정보에서 얻는다. 소유권·권한·가격·상태·만료 여부는 서버가 판단한다. Entity를 응답으로 직접 반환하지 않는다.
-- 테스트는 실제 업무 위험을 검증한다. 단순 구현 복제 테스트는 만들지 않는다. Oracle 전용 제약·잠금 검증을 H2 성공으로 대체하지 않는다.
+2026-12-15 추가 인계 자료는 다음과 같다.
 
-## 패키지와 의존 방향
-- 현재 시작 클래스: com.stagelink.api.StageLinkApplication. 실제 프로젝트의 업무 패키지와 클래스 이름을 유지하고, 확정되지 않은 6개·8개 영역 분류로 임의 재배치하지 않는다.
-- 업무별로 controller, service, repository, entity, dto를 배치한다. domain이라는 별도 상위 계층을 새로 만드는 지시가 아니다.
-- com.security.config.SecurityConfig는 기본 스캔 범위 밖이다. 실제 @Configuration 및 SecurityFilterChain 구현 후 시작 클래스에서 @Import로 명시 등록한다.
-- Controller는 담당 Service를 호출하고, Service에서 필요한 업무 처리와 트랜잭션 경계를 관리한다.
-- Service 사이의 실제 주입·호출 관계와 Entity 참조를 확인한다. FK 관계나 폴더 배치만으로 코드의 순환 참조 부재를 단정하지 않는다.
-- 과거 Workflow 분리안과 전체 클래스 트리는 참고안이다. 이를 근거로 계층을 생성하거나 현재 구조를 변경하지 않는다.
+- StageLink 통합 개발 계획서 (최종).pdf
+- StageLink_백엔드개발_1~9회차_인계서.md
+- StageLink_AGENTS_업데이트안.md
 
-## 단계 0: 빌드와 환경 정리
-현재 확인한 문제부터 해결한다. 아래는 2026-12-09 검토 기록이며 수정 완료 표시가 아니다.
-1. war 플러그인 없이 사용하던 providedRuntime 선언을 제거했다. 독립 실행 JAR과 webmvc의 내장 서버를 사용한다. WAR 배포가 실제로 요구될 때만 war 플러그인과 배포 구성을 함께 적용한다.
-2. settings.gradle의 rootProject.name을 stageLink로 통일했다.
-3. React 최초 진입 HTML 제공을 위해 기존 Thymeleaf starter와 관련 테스트 starter를 유지한다. security-crypto는 security starter와 중복이므로 직접 선언 필요성을 검토한다.
-4. 다른 프로젝트의 AI 설정은 제거되었다. 사용자 결정에 따라 JWT로 교체하지 않는다.
-5. 기본 프로필은 h2이며 active를 공통 파일에서 강제하지 않는다. Oracle은 환경변수/실행 옵션으로 명시 활성화한다.
-6. H2 초기화 경로는 src/main/resources/schema-h2.sql 및 data-h2.sql이다. 전체 41개 테이블·383개 업무 컬럼·74개 FK·조건부 유일성 8개와 전체 테이블의 샘플 129건을 작성했다. H2용 조건부 유일성은 INVISIBLE 계산 컬럼 8개를 추가해 표현한다. 이는 Oracle용 업무 컬럼에 포함하지 않는다. 최신 변경은 정적 검토만 했으며 실행 검증 결과가 아니다.
-7. application-local.properties 및 .env는 .gitignore로 제외한다. 이미 추적 중인 비밀 파일은 제외 규칙만으로 보호되지 않으므로 추적 상태도 확인한다.
-8. 공통 웹/JDBC/SQL 로그는 INFO, 바인딩 로그는 OFF다. 필요한 로컬 진단에서만 제한적으로 조정한다.
-9. spring.jpa.open-in-view=false 및 JDBC UTC 시간대 설정을 검토하고 Instant ↔ Oracle TIMESTAMP(6) 왕복을 검증한다.
-10. Oracle URL을 환경 설정으로 관리하고 사용자·비밀번호 환경변수로 실제 연결한다. ddl-auto=none을 유지하며 DDL 구축 후 validate 사용 여부를 검토한다. Hibernate 자동 생성·갱신으로 스키마를 변경하지 않는다.
-완료 기준: gradlew.bat help, compileJava, bootJar 성공. 기본 H2 프로필로 컨텍스트 기동 및 초기화 테스트 성공. Oracle 프로필 기동은 후속 단계에서 검증한다. DB 미준비를 테스트 통과로 표시하지 않는다.
+최종 PDF와 인계서는 사용자 제공 자료다.
 
-## 단계 1: H2 스키마 및 재현 가능한 시드
-- 전체 테이블의 H2 DDL과 시드는 src/main/resources/schema-h2.sql, data-h2.sql에 관리한다. FK 부모 순서와 제약을 유지하며 변경한다. Hibernate 자동 생성과 혼용하지 않는다. Oracle DDL은 후속 단계에서 별도 관리한다.
-- 명세 기준 41개 테이블·383개 컬럼·74개 FK를 대조한다. 과거 53개 FK 기록과의 차이를 그대로 전재하지 않는다.
-- 조건부 유일성 U1~U8, 복합 FK, NULL/XOR, 상태값과 금액 범위를 정적으로 대조한다. 실제 Oracle 검증은 추후 사용자가 실행 검증을 허용한 단계에서 수행한다.
-- 테스트용 회원·공연·회차·좌석·정책 시드를 재현 가능하게 준비한다. 프런트 데모 값은 확정 업무 정책으로 사용하지 않는다.
-완료 기준: H2 기동 시 필요한 스키마·시드가 재현되고 기능별 제약 테스트가 통과한다. Oracle 데이터 사전·전용 제약 검증은 연동 단계로 남긴다.
+프로젝트 내부에 실제로 존재하는지 확인하지 않고 특정 경로를 가정하지 않는다.
 
-## 단계 2: 회원과 로그인 인증 (A01~A03)
-- 회원 Entity·Repository·DTO·Service, 가입·로그인·내 정보 API를 구현한다.
-- 암호는 PasswordEncoder로 해시한다. 가입 입력에서 권한 상승을 허용하지 않는다.
-- Bearer JWT는 사용하지 않는다. 설계서의 JWT 발급·검증·응답 계약은 구현 대상에서 제외한다. 애플리케이션 로그인 방식은 사용자와 확정한 뒤 구현하며 Git 인증 토큰을 서비스 로그인에 사용하지 않는다.
-- 확정한 로그인 방식에 맞춰 SecurityFilterChain, 인증/인가 실패 JSON, 세션 정책 및 프런트 origin별 CORS·CSRF를 구성한다. 인증 방식을 임의로 새로 도입하지 않는다.
-완료 기준: 정상 가입/중복, 암호 오류, 인증 만료·미인증 접근, 본인/타인·역할·제재 검증.
+설계 자료는 다음 원칙으로 활용한다.
 
-## 단계 3: 공연·회차·좌석 공개 조회 (A04~A06)
-- 공개 범위와 페이지 크기 검증, 회차·등급별 가격, 좌석 상태 및 serverNow 응답을 구현한다.
-완료 기준: 공개/미공개·없는 데이터 구분, 문자열 ID·금액·UTC 계약 검증.
+1. 가장 최근에 사용자가 명시적으로 결정한 사항을 우선한다.
+2. 최신 개발 인계사항과 현재 AGENTS.md를 개발 기준으로 사용한다.
+3. 최종 통합 개발 계획서를 업무 설계 근거로 활용한다.
+4. 실제 프로젝트 코드와 SQL을 현재 구현 상태의 근거로 활용한다.
+5. 과거 설계서와 클래스 구조는 변경 이력을 확인하는 참고 자료로 활용한다.
 
-## 단계 4: 좌석 선점·예매 조회·만료 (A07~A08)
-- 회원 매수 제한, 같은 회차의 1~2석, 중복 좌석 ID 거부, 멱등 키를 검증한다.
-- 공통 잠금 순서 및 동일 타입 PK 오름차순을 준수한다. 여러 좌석은 전부 확보하거나 전부 롤백한다.
-- 선점 만료를 서버 시각으로 판단하고 복구 작업을 구현한다. 결제 화면 체류 동안 DB 잠금을 유지하지 않는다.
-완료 기준: 동일 좌석 경합·부분 확보 실패·매수 제한 경합·만료 경계·같은 키 재시도 검증.
+docs/reference/schema.json은 문서 생성용 보조 자료이며 실행 DDL 및 실제 DB 검증 결과가 아니다.
 
-## 단계 5: 모의 결제·티켓·입장 (A09~A11, A17)
-- 서버 계산액 검증, 모의 승인·예매 확정·티켓별 발급을 원자적으로 처리한다. 실제 PG는 범위 밖이다.
-- QR 토큰 포맷·해시/HMAC·버전·키 ID 및 교체 정책을 확정하고 코드 원문을 로그에 남기지 않는다.
-- 입장 담당자의 권한과 회차 범위를 검증하고 티켓·코드를 함께 USED로 전환한다.
-완료 기준: 결제/만료 경합, 응답 유실 재시도, 티켓·코드 중복 발급 방지, QR 재표시와 재사용 차단.
+설계 문서의 과거 일정과 완료 목표를 실제 구현 완료 사실로 간주하지 않는다.
 
-## 단계 6: 공식 양도 (A12~A15, A26~A28)
-- 티켓별 소유권·기간·횟수·가격 상한·주최자 정책을 검증하고 PUBLIC/DESIGNATED를 구분한다.
-- 게시 중 티켓 LOCKED, 지정 수락·거절, 공개 구매 경합, 철회·만료 복구를 구현한다.
-- 총 결제액 0원은 결제 행 없이 담당 Service의 권리 이전 처리를 사용한다. 수수료를 포함해 0원 초과이면 모의 결제를 수행한다.
-- 이전 시 기존 코드 폐기, 소유자 변경, 새 코드·이력 생성, 매물·주문 완료 및 정산 대상을 한 트랜잭션으로 처리한다.
-- 양도는 원예매자, VALID 예매 상세, SOLD 좌석을 유지한다. 타 티켓의 소유자·코드는 유지한다.
-완료 기준: 중복 매물/구매 방지, 이전 중 예외 전체 롤백, 양도/입장 경합, 구 코드 차단.
+설계와 코드가 충돌하면 차이, 영향 및 변경 필요성을 설명한다.
 
-## 단계 7: 전체 취소·모의 환불 (A16)
-- 원예매 권리·현재 소유권·마감·USED·양도 상태와 정책 스냅샷을 검증한다.
-- 원결제 잠금으로 진행·완료 환불 합계가 승인액을 넘지 않게 한다. FAILED 환불은 같은 행을 재사용한다.
-- 티켓 VOID, 코드 REVOKED, 상세 CANCELLED, 좌석 AVAILABLE 및 예매 상태를 일관되게 변경한다.
-완료 기준: 중복 취소·초과 환불·취소/입장 경합·양도된 티켓 회수 방지. 부분취소와 복잡한 환불은 후순위로 둔다.
+## 27. 미확정 사항 관리
 
-## 단계 8: 운영·부가 기능 및 선택 AI
-- 운영 조회/회차 관리, 찜·후기·문의·답변·알림·공지·FAQ·프로모션을 우선순위에 맞춰 구현한다.
-- 운영자는 역할뿐 아니라 소유 공연 범위도 검증한다. 외부 API에 내부 정산·만료 작업을 무단 노출하지 않는다.
-- AI는 핵심 거래 안정화 후 사용자가 채택한 경우 별도 FastAPI로 연동한다. 장애는 거래를 중단시키지 않으며 AI가 소유권·가격·승인 상태를 결정하지 않는다.
+다음 항목은 실제 기능 구현 및 사용자 논의를 통해 확정한다.
 
-## 단계 9: 통합과 인수
-- 로그인 → 공연 → 선점 → 모의 결제 → 티켓 → 개별 양도 → 새 소유자 입장, 별도 전체 취소·환불 흐름을 검증한다.
-- 재시도·네트워크 단절·서버 재시작·동시 요청·권한 조작과 예외 롤백을 실제 Oracle에서 확인한다.
-- 문서의 TC01~TC34와 연결해 구현/미구현/미검증을 구분한다. 실행 명령·환경변수 이름·DDL 순서·시드를 README에 기록한다.
+### 회원 및 인증
 
-## 추가 라이브러리 도입 기준
-- Bearer JWT, OAuth2 Resource Server, JOSE, JJWT는 도입하지 않는다. 사용자가 설계서보다 우선하는 제외 결정을 했다.
-- springdoc-openapi 및 Swagger UI는 사용하지 않는다. API 계약은 문서와 테스트로 관리한다.
-- 테스트는 JUnit을 사용한다. ArchUnit은 필수가 아니며 추가하지 않는다. 패키지 의존 방향은 코드 검토로 확인한다.
-- DB 통합 테스트: 우선 H2로 개발·테스트하고 Oracle 환경은 후속 단계에서 연결한다. Testcontainers Oracle은 컨테이너 실행 환경과 이미지 사용 조건을 확인한 경우 도입한다.
-- Flyway/Liquibase, QR 이미지 생성기, Redis, QueryDSL 등은 실제 요구가 생겼을 때 채택한다. 초기 단계부터 모두 추가하지 않는다.
-- 의존성 추가 전 기존 starter의 전이 의존성을 확인하고 선택한 버전의 해석·컴파일 결과를 검증한다.
+- PasswordEncoder 세부 구현
+- 로그인 및 로그아웃 API
+- SecurityContext 및 인증 주체 조회 방식
+- CSRF 및 CORS 처리
+- formLogin 및 httpBasic 최종 사용 여부
+- 공개 및 보호 URL
+- 탈퇴 후 재가입 정책
 
-## 검증 명령과 보고
-- 실행 검증은 현재 금지되어 있다. 이전 단계의 빌드·테스트 성공 기록을 현재 SQL의 실행 성공으로 인용하지 않는다. 실행 허용 요청이 오면 그 범위에서만 Gradle/SQL/JUnit 명령을 사용한다.
-- 변경 후 무엇을 구현했고 어떤 검증이 통과/실패/미실행인지 보고한다. 환경이 없어서 실행하지 못한 검증은 이유를 명시한다.
+### Entity 및 Repository
 
+- FK Long 필드 및 객체 연관관계 선택
+- 단방향 및 양방향 연관관계
+- fetch, cascade 및 편의 메서드
+- Enum 관리 위치
+- 시간 및 금액 Java 타입
+- 생성일 및 수정일 관리
+- PK 생성 어노테이션
+- JPQL, Fetch Join 및 페이징 세부 적용
 
+### API 및 Service
+
+- 실제 CRUD 메서드명
+- 업무별 URL 및 HTTP 상태 계약
+- Optional 처리 방식
+- 민감정보 분리 DTO 명칭
+- 업무별 Service 의존 관계
+- 교차 업무 잠금 순서
+- 선점 및 양도 만료 시간
+- 자동 실행 주기
+
+### 환경 및 화면
+
+- OSIV false 적용 및 검증
+- JDBC UTC 시간대 설정
+- 개발 및 운영 로그 분리
+- Oracle DDL 및 실제 DB 연결
+- 업무별 Thymeleaf 템플릿
+- React JSX 엔트리 구성
+- Axios Interceptor 상세 정책
+- React Router 단계적 전환
+- Gradle과 npm 빌드 통합 여부
+
+미확정 사항을 확정된 설계 규칙으로 임의 적용하지 않는다.
+
+## 28. 개발 진행 및 결과 보고
+
+각 기능 개발 및 검토는 다음 흐름을 기본으로 한다.
+
+```text
+요구사항 및 설계 검토
+    ↓
+Git 작업 브랜치 확인
+    ↓
+데이터베이스 및 업무 규칙 검토
+    ↓
+클래스 구조 및 데이터 흐름 설명
+    ↓
+사용자 코드 작성
+    ↓
+코드 리뷰
+    ↓
+문제점 수정
+    ↓
+사용자 요청 범위의 실행 검증
+    ↓
+커밋 범위 및 메시지 검토
+    ↓
+기능 완료 후 병합
+```
+
+코드 리뷰 결과는 다음 내용을 구분하여 보고한다.
+
+- 정상적으로 적용된 부분
+- 실제 오류 및 수정이 필요한 부분
+- 설계와 코드의 불일치
+- 보안 및 데이터 무결성 위험
+- 단순 개선 권장사항
+- 아직 결정되지 않은 사항
+- 실행하여 확인한 항목
+- 정적으로만 확인한 항목
+- 미실행 검증 항목
+- 다음 개발 단계
+
+사용자가 질문한 내용을 우선 답변하고 불필요하게 전체 구조를 변경하지 않는다.
+
+사용자가 직접 개발 과정을 이해하고 코드를 작성할 수 있도록 기술의 역할, 동작 원리 및 선정 이유를 설명한다.
+
+개발 진행 중 새로운 기술적 결정이 확정되면 기존 지침의 상충 내용을 정리하고 AGENTS.md 업데이트 필요성을 안내한다.
