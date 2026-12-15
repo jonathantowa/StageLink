@@ -1,0 +1,70 @@
+HELP.md
+.gradle
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+!**/src/main/**/bin/
+!**/src/test/**/bin/
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+### VS Code ###
+.vscode/
+
+# Personal configuration and credentials
+application-local.properties
+.env
+.env.*
+!.env.example
+
+### Documentation ###
+/docs/
+
+### Project Notes ###
+/[1-4]*.md
+/StageLink_문서작성_인계.md
+/StageLink_전체_ERD*.png
+
+### Log Files ###
+*.log
+logs/
+
+### Local Configuration ###
+application-local.yml
+application-local.yaml
+
+### H2 Database ###
+*.mv.db
+*.trace.db
+*.lock.db
+*.temp.db
+
+### Operating System ###
+.DS_Store
+Thumbs.db
+desktop.ini

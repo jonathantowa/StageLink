@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: "jdbc:oracle:thin:@//localhost:1521/FREEPDB1"
+    driver-class-name: oracle.jdbc.OracleDriver
+    username: "${ORACLE_USERNAME}"
+    password: "${ORACLE_PASSWORD}"
+
+  jpa:
+    database-platform: org.hibernate.dialect.OracleDialect
+
+  sql:
+    init:
+      mode: never

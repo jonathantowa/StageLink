@@ -1,0 +1,18 @@
+# Local development only. Each application process has its own in-memory DB.
+spring:
+  datasource:
+    url: "${H2_DB_URL:jdbc:h2:mem:stagelink;MODE=Oracle;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE}"
+    driver-class-name: org.h2.Driver
+    username: "${H2_DB_USERNAME:sa}"
+    password: "${H2_DB_PASSWORD:1234}"
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema-h2.sql
+      # Shared development samples are inserted after schema-h2.sql.
+      data-locations: classpath:data-h2.sql
+      encoding: UTF-8
+      continue-on-error: false
+
