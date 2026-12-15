@@ -1,0 +1,41 @@
+import { Link } from 'react-router'
+export function Poster({ show: s }) {
+  if (s.poster)
+    return (
+      <img
+        className="sl-poster sl-poster-compact"
+        style={{ objectFit: 'cover', width: '100%' }}
+        src={s.poster}
+        alt={s.title}
+      />
+    )
+  return (
+    <div
+      className="sl-poster sl-poster-compact"
+      style={{
+        background: 'linear-gradient(145deg,' + s.colors.join(',') + ')',
+      }}
+    >
+      <span className="sl-poster-eyebrow">{s.category}</span>
+      <span className="sl-poster-art">{s.artwork}</span>
+      <span className="sl-poster-subtitle">{s.subtitle}</span>
+      <span className="sl-poster-caption">{s.title}</span>
+      <span className="sl-poster-date">{s.period}</span>
+    </div>
+  )
+}
+export default function PerformanceCard({ show: s }) {
+  return (
+    <Link className="sl-performance-card" to={'/performances/' + s.id}>
+      <div className="sl-card-cover">
+        <Poster show={s} />
+      </div>
+      <div className="sl-card-text">
+        <span className="sl-card-tag">{s.tag}</span>
+        <h3>{s.title}</h3>
+        <p>{s.venue}</p>
+        <p>{s.period}</p>
+      </div>
+    </Link>
+  )
+}

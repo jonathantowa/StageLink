@@ -1,0 +1,255 @@
+import { useState, useEffect } from 'react'
+import { Routes, Route, Navigate, useLocation } from 'react-router'
+import Header from './common/Header'
+import Navigation from './common/Navigation'
+import AiChatbot from './ai/AiChatbot'
+import { initialShows as catalog, initialVenues } from './api/performanceApi'
+import { examples } from './api/memberApi'
+import { lazy, Suspense } from 'react'
+import Footer from './common/Footer'
+import Loading from './common/Loading'
+import MemberUpdate from './member/MemberUpdate'
+import MemberDelete from './member/MemberDelete'
+import { expireHolds } from './api/reservationApi'
+import { issuedTickets, ticketIdFor } from './api/ticketApi'
+import { isOpen } from './api/transferApi'
+import Main from './main/Main'
+import PerformanceList from './performance/PerformanceList'
+import PerformanceDetail from './performance/PerformanceDetail'
+import ReservationInsert from './reservation/ReservationInsert'
+import ReservationPayment from './reservation/ReservationPayment'
+import ReservationList from './reservation/ReservationList'
+import ReservationDetail from './reservation/ReservationDetail'
+import TicketList from './ticket/TicketList'
+import TicketDetail from './ticket/TicketDetail'
+import EntryInsert from './entry/EntryInsert'
+import EntryList from './entry/EntryList'
+import EntryDetail from './entry/EntryDetail'
+import TransferOrderDetail from './transfer/TransferOrderDetail'
+import Login from './member/Login'
+import MemberInsert from './member/MemberInsert'
+import MemberDetail from './member/MemberDetail'
+import TransferList from './transfer/TransferList'
+import TransferDetail from './transfer/TransferDetail'
+import TransferInsert from './transfer/TransferInsert'
+import TransferPayment from './transfer/TransferPayment'
+import TransferHistory from './transfer/TransferHistory'
+import CancellationInsert from './cancellation/CancellationInsert'
+import CancellationList from './cancellation/CancellationList'
+import CancellationDetail from './cancellation/CancellationDetail'
+const AiAnalysis = lazy(() => import('./ai/AiAnalysis'))
+const AdminMain = lazy(() => import('./admin/AdminMain'))
+
+// 판매 시연 매물도 원예매와 발급된 티켓을 참조한다.
+const samples = [catalog[1], catalog[3], catalog[4], catalog[1], catalog[5]].map(
+  (show, i) => {
+    const session = show.sessions[1]
+    const [date, time] = session.start.split('T')
+    const seat = 'C열 ' + (i + 1) + '번'
+    return {
+      id: String(101 + i),
+      memberId: i < 2 ? '1' : '99',
+      showId: show.id,
+      sessionId: session.id,
+      date, time, seat,
+      seats: [seat],
+      amount: session.price,
+      cancelAt: session.cancel,
+      status: '예약완료',
+    }
+  },
+)
+const publicListings = samples.slice(2).map((b) => ({
+  id: b.id,
+  ticketId: ticketIdFor(b, b.seat),
+  bookingId: b.id,
+  showId: b.showId,
+  date: b.date,
+  time: b.time,
+  seat: b.seat,
+  matchingType: 'PUBLIC',
+  status: '판매중',
+  price: b.amount - 5000,
+  total: b.amount - 5000,
+  sellerId: b.memberId,
+  sellerFee: 0,
+  count: 0,
+}))
+
+export default function App() {
+  const [members, setMembers] = useState(examples)
+  const [user, setUser] = useState(null)
+  const [venues, setVenues] = useState(initialVenues)
+  const [shows, setShows] = useState(catalog)
+  const [allBookings, saveBookings] = useState(samples)
+  const [rawListings, saveListings] = useState(publicListings)
+  useEffect(() => {
+    function expire() {
+      saveBookings(expireHolds)
+      saveListings((rows) => {
+        const due = (l) => l.status === '판매중' && !isOpen(l)
+        return rows.some(due)
+          ? rows.map((l) => due(l)
+            ? { ...l, status: '만료', orderStatus: l.transferOrderId ? 'EXPIRED' : null }
+            : l)
+          : rows
+      })
+    }
+    const timer = setInterval(expire, 1000)
+    window.addEventListener('focus', expire)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', expire)
+    }
+  }, [])
+  const listings = rawListings.map((l) => ({
+    ...l,
+    mine: !!user && l.sellerId === user.id,
+    purchased: !!user && l.buyerId === user.id,
+  }))
+  const bookings = allBookings.filter((b) => b.memberId === user?.id)
+  const tickets = user
+    ? issuedTickets(allBookings, listings).filter((t) => t.memberId === user.id)
+    : []
+  function setBookings(rows) {
+    saveBookings((previous) => [
+      ...rows,
+      ...previous.filter((b) => b.memberId !== user?.id),
+    ])
+  }
+  function setListings(rows) {
+    saveListings(rows.map(({ mine, purchased, ...item }) => item))
+  }
+  const props = {
+    shows,
+    setShows,
+    user,
+    setUser,
+    bookings,
+    tickets,
+    setBookings,
+    listings,
+    setListings,
+    members,
+    setMembers,
+    venues,
+    setVenues,
+    allBookings,
+  }
+  const published = shows.filter((s) => s.status === '공개')
+  const { pathname: p, search } = useLocation()
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [p])
+  const operatorPage = /^\/(admin|entry)(\/|$)/i.test(p)
+  const operator = ['관리자', '주최자'].includes(user?.role)
+  const gated =
+    !user &&
+    (operatorPage || /^\/(member|tickets|reservations|cancel|cancellations|transfer\/(new|history|orders))\b/i.test(
+      p,
+    ) ||
+      /\/payment\/?$/i.test(p))
+  return (
+    <div className="sl-site" data-view="auto">
+      <Header {...props} />
+      <main className="container sl-main">
+        {gated ? (
+          <Navigate
+            replace
+            to={'/login?next=' + encodeURIComponent(p + search)}
+          />
+        ) : operatorPage && !operator ? (
+          <p className="panel">주최자 또는 관리자 계정으로 이용할 수 있습니다.</p>
+        ) : (
+          <Suspense fallback={<Loading />}>
+            <Routes>
+              <Route path="/" element={<Main shows={published} />} />
+              <Route
+                path="/performances"
+                element={<PerformanceList shows={published} />}
+              />
+              <Route
+                path="/performances/:id"
+                element={<PerformanceDetail shows={published} />}
+              />
+              <Route
+                path="/seats/:id"
+                element={<ReservationInsert key={p + search} {...props} shows={published} />}
+              />
+              <Route
+                path="/payment"
+                element={<ReservationPayment {...props} shows={published} />}
+              />
+              <Route
+                path="/reservations"
+                element={<ReservationList {...props} />}
+              />
+              <Route
+                path="/reservations/:id"
+                element={<ReservationDetail {...props} />}
+              />
+              <Route path="/tickets" element={<TicketList {...props} />} />
+              <Route
+                path="/tickets/:id"
+                element={<TicketDetail {...props} />}
+              />
+              <Route
+                path="/entry"
+                element={
+                  <EntryInsert
+                    {...props}
+                    bookings={allBookings}
+                    setBookings={saveBookings}
+                  />
+                }
+              />
+              <Route path="/entry/history" element={<EntryList {...props} bookings={allBookings} />} />
+              <Route path="/entry/history/:id" element={<EntryDetail {...props} bookings={allBookings} />} />
+              <Route path="/login" element={<Login {...props} />} />
+              <Route path="/signup" element={<MemberInsert {...props} />} />
+              <Route path="/member" element={<MemberDetail {...props} />} />
+              <Route path="/transfer" element={<TransferList {...props} />} />
+              <Route
+                path="/transfer/:id"
+                element={<TransferDetail {...props} />}
+              />
+              <Route
+                path="/transfer/new"
+                element={<TransferInsert {...props} bookings={tickets} />}
+              />
+              <Route
+                path="/transfer/:id/payment"
+                element={<TransferPayment {...props} />}
+              />
+              <Route
+                path="/transfer/history"
+                element={<TransferHistory {...props} />}
+              />
+              <Route path="/transfer/orders/:id" element={<TransferOrderDetail {...props} />} />
+              <Route path="/cancel/:id" element={<CancellationInsert {...props} />} />
+              <Route path="/cancellations" element={<CancellationList {...props} />} />
+              <Route path="/cancellations/:id" element={<CancellationDetail {...props} />} />
+              <Route path="/ai" element={<AiAnalysis {...props} bookings={bookings.filter((b) => b.status === '예약완료')} />} />
+              <Route
+                path="/admin/*"
+                element={<AdminMain {...props} bookings={allBookings} />}
+              />
+              <Route
+                path="/member/edit"
+                element={<MemberUpdate {...props} />}
+              />
+              <Route
+                path="/member/delete"
+                element={<MemberDelete {...props} />}
+              />
+              <Route path="*" element={<Navigate to="/" />} />
+            </Routes>
+          </Suspense>
+        )}
+      </main>
+      <Footer operator={operator} />
+      <Navigation />
+      {!p.includes('/seats') && !p.endsWith('/payment') && <AiChatbot />}
+    </div>
+  )
+}
