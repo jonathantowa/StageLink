@@ -1,28 +1,9 @@
+import { Link } from 'react-router'
 import { useState } from 'react'
-import {
-  Link,
-  useNavigate,
-  useParams,
-  useSearchParams,
-  useLocation,
-} from 'react-router'
-import { money } from '../utils/format'
 import { Sparkles } from 'lucide-react'
 import { answer } from '../api/aiApi'
 
-export default function AiChatbot({
-  shows,
-  setShows,
-  user,
-  setUser,
-  bookings,
-  setBookings,
-  listings,
-  setListings,
-}) {
-  const go = useNavigate(),
-    { id } = useParams(),
-    [params] = useSearchParams()
+export default function AiChatbot() {
   const [open, toggle] = useState(false),
     [text, set] = useState(
       '예매, 취소, 양도, 입장 중 궁금한 내용을 선택하세요.',
@@ -58,7 +39,7 @@ export default function AiChatbot({
         </form>
       )}
       <button onClick={() => toggle(!open)}>
-        <Sparkles size={18} /> {open ? '닫기' : 'AI 이용 안내'}
+        <Sparkles size={18} /> {open ? '닫기' : '이용 안내'}
       </button>
     </aside>
   )

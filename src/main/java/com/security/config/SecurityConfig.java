@@ -35,6 +35,9 @@ public class SecurityConfig {
                         .requestMatchers("/", "/login", "/signup", "/react/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/members").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/members/csrf").permitAll()
+                        // 가입 전에도 중복확인이 가능하도록 가입용 GET 두 개만 공개한다. 수정용 조회는 인증이 필요하다.
+                        .requestMatchers(HttpMethod.GET, "/api/members/check-login-id",
+                                "/api/members/check-email").permitAll()
                         .requestMatchers(HttpMethod.DELETE, "/api/members/me").denyAll()
                         .requestMatchers("/admin/**", "/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
@@ -46,6 +49,7 @@ public class SecurityConfig {
                         .frameOptions(frame -> frame.sameOrigin())
                 )
                 .formLogin(login -> login
+                        .loginPage("/login")
                         .loginProcessingUrl("/api/members/login")
                         .usernameParameter("loginId")
                         .passwordParameter("password")

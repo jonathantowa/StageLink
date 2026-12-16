@@ -6,10 +6,11 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "postbuild": "node --input-type=commonjs -e \"require('node:fs').copyFileSync('../src/main/resources/static/react/index.html', '../src/main/resources/templates/main/main_axiosreact.html')\"",
+    "postbuild": "node --input-type=commonjs -e \"const fs = require('node:fs'); const src = '../src/main/resources/static/react/index.html'; ['main', 'member'].forEach(name => fs.copyFileSync(src, '../src/main/resources/templates/' + name + '/' + name + '_axiosreact.html'))\"",
     "preview": "vite preview"
   },
   "dependencies": {
+    "axios": "^1.22.0",
     "bootstrap": "^5.3.8",
     "lucide-react": "^1.67.0",
     "react": "^19.3.1",

@@ -1,8 +1,9 @@
-import { nextId } from '../utils/demoId'
+import api, { refreshCsrf } from './axiosInstance'
 import { inPeriod } from '../utils/commonValidation'
-export const examples = [
+// 미구현 운영·양도 화면에만 사용하는 기존 시연 데이터
+export const demoMembers = [
   {
-    id: '1',
+    id: 'demo-1',
     loginId: 'stage',
     name: '김하늘',
     email: 'stage@example.com',
@@ -10,7 +11,7 @@ export const examples = [
     role: '회원',
   },
   {
-    id: '2',
+    id: 'demo-2',
     loginId: 'link',
     name: '박지우',
     email: 'link@example.com',
@@ -18,7 +19,7 @@ export const examples = [
     role: '회원',
   },
   {
-    id: '3',
+    id: 'demo-3',
     loginId: 'theater',
     name: '이서연',
     email: 'theater@example.com',
@@ -30,7 +31,7 @@ export const examples = [
     contactEmail: 'theater@example.com',
   },
   {
-    id: '4',
+    id: 'demo-4',
     loginId: 'admin',
     name: '운영 관리자',
     email: 'admin@example.com',
@@ -46,13 +47,60 @@ export function restricted(member, action) {
       inPeriod(r.start, r.end),
   )
 }
-// 시연 계정만 메모리에 유지하며, 비밀번호를 회원 정보에 포함하지 않습니다.
-export function profile(data, original) {
-  const { password, passwordCheck, ...info } = data
+// 서버 DTO를 기존 JSX의 표시 형식으로 변환한다.
+function toMember(data) {
   return {
-    ...original,
-    ...info,
-    id: original?.id ?? nextId(),
-    role: original?.role ?? '회원',
+    ...data,
+    id: data.memberId,
+    name: data.memberName,
+    role: { USER: '회원', ORGANIZER: '주최자', ADMIN: '관리자' }[data.role],
   }
+}
+
+function toRequest(data) {
+  return {
+    loginId: data.loginId,
+    memberName: data.name,
+    email: data.email,
+    phone: data.phone,
+    password: data.password || undefined,
+  }
+}
+
+// 입력 형식은 React에서 검사하고, DB 등록 여부는 중복확인 API로 확인한다.
+export async function checkAvailability(name, value, editing) {
+  const path = name === 'loginId' ? '/members/check-login-id'
+    : editing ? '/members/me/check-email' : '/members/check-email'
+  const { data } = await api.get(path, { params: { [name]: value } })
+  if (typeof data !== 'boolean') throw new Error('Invalid availability response')
+  return data
+}
+
+export async function insertMember(data) {
+  const response = await api.post('/members', toRequest(data))
+  return toMember(response.data)
+}
+
+export async function selectMember() {
+  const response = await api.get('/members/me')
+  return toMember(response.data)
+}
+
+export async function updateMember(data) {
+  const response = await api.put('/members/me', toRequest(data))
+  return toMember(response.data)
+}
+
+export async function loginMember(loginId, password) {
+  await api.post('/members/login', new URLSearchParams({ loginId, password }), {
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+  })
+  // 인증 성공으로 기존 토큰이 폐기된다. 실패해도 다음 변경 요청에서 재조회한다.
+  await refreshCsrf().catch(() => null)
+  return selectMember()
+}
+
+export async function logoutMember() {
+  await api.post('/members/logout')
+  await refreshCsrf().catch(() => null)
 }

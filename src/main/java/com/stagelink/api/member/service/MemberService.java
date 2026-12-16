@@ -39,6 +39,22 @@ public class MemberService implements UserDetailsService {
                 .build();
     }
 
+    // 중복확인은 조회 시점의 안내용이다. 동시 요청을 포함한 최종 중복 저장 방지는 DB UNIQUE 제약이 담당한다.
+    @Transactional(readOnly = true)
+    public boolean isLoginIdAvailable(String loginId) {
+        return !memberRepository.existsByLoginId(loginId);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isEmailAvailable(String email) {
+        return !memberRepository.existsByEmail(email);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isEmailAvailableForUpdate(String email, String loginId) {
+        return !memberRepository.existsByEmailAndLoginIdNot(email, loginId);
+    }
+
     // 회원가입
     @Transactional
     public MemberDTO insertMember(MemberDTO dto) {

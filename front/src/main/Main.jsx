@@ -285,7 +285,7 @@ export default function Main({ shows }) {
             </Link>
             <Link to="/ai">
               <Sparkles />
-              AI 취소·양도 비교
+              AI 추천
               <ChevronRight />
             </Link>
           </nav>

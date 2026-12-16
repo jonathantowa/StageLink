@@ -1,0 +1,457 @@
+/* =========================================
+   StageLink 회원 인증 화면
+   ========================================= */
+
+/* 전체 레이아웃 */
+
+.sl-site.sl-auth-site {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 0;
+    background: #fff;
+    color: #222;
+    font-family: 'SUIT Variable', 'Malgun Gothic', sans-serif;
+}
+
+.sl-auth-site .sl-auth-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 56px 24px 48px;
+}
+
+/* 인증 화면 공통 */
+
+.sl-auth-page {
+    width: 100%;
+    max-width: 420px;
+    margin: 0 auto;
+    letter-spacing: -0.3px;
+}
+
+.sl-auth-page .sl-auth-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: fit-content;
+    margin: 0 auto 48px;
+    gap: 9px;
+    font-size: 32px;
+    font-weight: 850;
+    line-height: 1.2;
+    letter-spacing: -1.5px;
+    text-decoration: none;
+    color: var(--sl-ink);
+}
+
+.sl-auth-brand img {
+    display: block;
+    width: 38px;
+    height: 36px;
+    object-fit: contain;
+}
+
+.sl-auth-page h1 {
+    margin: 0 0 28px;
+    padding: 0;
+    font-size: 26px;
+    font-weight: 750;
+    line-height: 1.4;
+    letter-spacing: -0.8px;
+    text-align: left;
+    color: #191919;
+}
+
+/* 로그인 화면 */
+
+.sl-auth-login {
+    padding-top: clamp(20px, 7vh, 80px);
+}
+
+.sl-auth-login .sl-auth-brand {
+    margin-bottom: 56px;
+}
+
+/* 회원가입 화면 */
+
+.sl-auth-signup .sl-auth-brand {
+    margin-bottom: 40px;
+}
+
+/* 입력 폼 */
+
+.sl-auth-form {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+.sl-auth-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    width: 100%;
+}
+
+.sl-auth-fields label {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: #262626;
+}
+
+.sl-auth-fields input {
+    display: block;
+    width: 100%;
+    height: 50px;
+    margin: 0;
+    padding: 0 15px;
+    border: 1px solid #d7d9df;
+    border-radius: 8px;
+    background: #fff;
+    color: #222;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.5;
+    letter-spacing: -0.3px;
+    box-shadow: none;
+    transition: border-color 0.15s;
+}
+
+.sl-auth-fields input::placeholder {
+    color: #92959e;
+    font-size: 15px;
+    font-weight: 400;
+}
+
+.sl-auth-fields input:hover {
+    border-color: #a5a8b0;
+}
+
+.sl-auth-fields input:focus {
+    border-color: var(--sl-action-red);
+    outline: 2px solid rgb(158 38 56 / 10%);
+    outline-offset: 0;
+    box-shadow: none;
+}
+
+/* 비밀번호 입력 */
+
+.sl-auth-page .sl-password-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.sl-auth-page .sl-password-input {
+    position: relative;
+    width: 100%;
+}
+
+.sl-auth-page .sl-password-input input {
+    padding-right: 50px;
+}
+
+.sl-auth-page .sl-password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #777b85;
+    transform: translateY(-50%);
+}
+
+.sl-auth-page .sl-password-toggle:hover {
+    color: #222;
+}
+
+.sl-auth-page .sl-password-toggle:focus-visible {
+    outline: 2px solid var(--sl-action-red);
+}
+
+/* 회원가입 구분선 */
+
+.sl-auth-divider {
+    width: 100%;
+    margin: 4px 0;
+    border: 0;
+    border-top: 1px solid #e5e7eb;
+    opacity: 1;
+}
+
+/* 로그인 및 회원가입 버튼 */
+
+.sl-auth-page .sl-auth-submit {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 52px;
+    margin-top: 28px;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: var(--sl-action-red);
+    color: #fff;
+    font-family: inherit;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    transition: background-color 0.15s;
+}
+
+.sl-auth-page .sl-auth-submit:hover:not(:disabled) {
+    background: #882031;
+}
+
+.sl-auth-page .sl-auth-submit:active:not(:disabled) {
+    background: #741b2a;
+}
+
+.sl-auth-page .sl-auth-submit:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.sl-auth-page .sl-auth-submit:focus-visible {
+    outline: 2px solid var(--sl-action-red);
+    outline-offset: 3px;
+}
+
+/* 화면 이동 링크 */
+
+.sl-auth-switch {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 24px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #666;
+}
+
+.sl-auth-switch a {
+    color: #222;
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.sl-auth-switch a:hover {
+    color: var(--sl-action-red);
+}
+
+/* 성공 및 오류 안내 */
+
+.sl-auth-form .alert {
+    margin: 16px 0 0;
+    padding: 12px 14px;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
+}
+
+.sl-auth-form .alert:first-child {
+    margin: 0 0 20px;
+}
+
+.sl-auth-form .alert-danger {
+    background: #fff3f4;
+    color: #a52336;
+}
+
+.sl-auth-form .alert-success {
+    background: #eef8f2;
+    color: #24774b;
+}
+
+/* 하단 영역 */
+
+.sl-auth-site .sl-auth-footer {
+    padding: 24px 16px 32px;
+    background: #fff;
+    color: #858892;
+    font-size: 13px;
+    font-weight: 400;
+    text-align: center;
+}
+
+.sl-auth-fields input[aria-invalid="true"],
+.sl-form .sl-fields input[aria-invalid="true"] {
+    border-color: #b42336;
+}
+
+.sl-auth-fields .sl-field-error,
+.sl-form .sl-fields .sl-field-error {
+    color: #b42336;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+/* 회원가입 및 회원정보 수정 */
+.sl-check-field { min-width: 0; }
+.sl-check-line {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+}
+.sl-check-line input { min-width: 0; flex: 1; }
+.sl-check-line button {
+    flex: none;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--sl-ink);
+    border-radius: 8px;
+    background: white;
+    color: var(--sl-ink);
+    font-size: 14px;
+    font-weight: 650;
+}
+.sl-check-line button:hover:enabled { background: #f2f4f9; }
+.sl-check-field small:not(:empty) { display: block; margin-top: 6px; font-size: 13px; }
+.sl-check-field small:empty { display: none; }
+.sl-check-field small.sl-check-ok { color: #187247; }
+.page.sl-member-edit { max-width: 840px; }
+.sl-member-edit .sl-fields { align-items: start; row-gap: 20px; }
+.sl-member-edit .sl-fields input { margin: 8px 0 0; font-weight: 400; min-height: 46px; }
+.sl-member-edit .sl-check-line input { margin: 0; }
+.sl-member-edit input[readonly] { background: #f1f2f5; color: #60657b; }
+.sl-member-edit .row-actions { justify-content: flex-end; margin: 28px 0 0; gap: 22px; }
+.sl-member-edit .sl-withdraw { float: right; font-size: 14px; color: var(--sl-muted); text-decoration: underline; }
+
+/* 마이페이지 */
+.page.sl-my { max-width: 680px; margin-bottom: 120px; }
+.sl-my .sl-my-pass, .sl-my .sl-my-links {
+    background: white;
+    border: 1px solid var(--sl-line);
+    border-radius: 18px;
+    overflow: hidden;
+}
+.sl-my-profile {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 22px clamp(16px, 4vw, 28px);
+    background: var(--sl-ink);
+    color: white;
+}
+.sl-my-profile strong { font-size: 20px; overflow-wrap: anywhere; }
+.sl-my-profile a {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    gap: 4px;
+    padding: 8px 10px;
+    border: 1px solid #ffffff70;
+    border-radius: 8px;
+    font-size: 14px;
+    color: white;
+}
+.sl-my-profile a:hover { background: #ffffff20; }
+.sl-my-pass nav { display: grid; grid-template-columns: repeat(3, 1fr); padding: 18px 0; }
+.sl-my-pass nav a {
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    gap: 9px;
+    padding: 8px 0;
+    font-size: clamp(13px, 3.5vw, 16px);
+    font-weight: 650;
+    color: var(--sl-ink);
+}
+.sl-my-pass nav a + a { border-left: 1px solid var(--sl-line); }
+.sl-my-pass nav a:hover, .sl-my-pass nav svg { color: var(--sl-action-red); }
+.page.sl-my h2 { margin: 32px 0 12px; font-size: 18px; }
+.sl-my-links a {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 22px;
+    color: var(--sl-ink);
+    font-weight: 650;
+}
+.sl-my-links a + a { border-top: 1px solid var(--sl-line); }
+.sl-my-links a:hover { background: #f9fafc; }
+.sl-my-pass nav svg {
+    width: 25px;
+    height: 25px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.sl-my-links a > small { margin-left: auto; font-size: 13px; }
+.sl-my-links a:has(> small)::after { margin-left: 0; }
+.sl-my-links a::after {
+    content: '';
+    margin-left: auto;
+    width: 8px;
+    height: 8px;
+    border-top: 1.5px solid var(--sl-muted);
+    border-right: 1.5px solid var(--sl-muted);
+    transform: rotate(45deg);
+}
+.sl-my-links small { display: block; color: var(--sl-muted); font-weight: 400; }
+
+/* 모바일 화면 */
+
+@media (max-width: 576px) {
+    .sl-auth-site .sl-auth-main {
+        padding: 40px 24px 32px;
+    }
+
+    .sl-auth-page .sl-auth-brand {
+        margin-bottom: 36px;
+        font-size: 28px;
+    }
+
+    .sl-auth-brand img {
+        width: 34px;
+        height: 32px;
+    }
+
+    .sl-auth-page h1 {
+        margin-bottom: 24px;
+        font-size: 24px;
+    }
+
+    .sl-auth-login {
+        padding-top: 24px;
+    }
+
+    .sl-auth-fields {
+        gap: 18px;
+    }
+
+    .sl-auth-site .sl-auth-footer {
+        padding-bottom: 24px;
+    }
+}

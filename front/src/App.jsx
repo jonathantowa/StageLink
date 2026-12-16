@@ -4,12 +4,14 @@ import Header from './common/Header'
 import Navigation from './common/Navigation'
 import AiChatbot from './ai/AiChatbot'
 import { initialShows as catalog, initialVenues } from './api/performanceApi'
-import { examples } from './api/memberApi'
+import { demoMembers, selectMember } from './api/memberApi'
+import { refreshCsrf } from './api/axiosInstance'
 import { lazy, Suspense } from 'react'
 import Footer from './common/Footer'
 import Loading from './common/Loading'
 import MemberUpdate from './member/MemberUpdate'
 import MemberDelete from './member/MemberDelete'
+import './member/MemberAuth.css'
 import { expireHolds } from './api/reservationApi'
 import { issuedTickets, ticketIdFor } from './api/ticketApi'
 import { isOpen } from './api/transferApi'
@@ -26,9 +28,10 @@ import EntryInsert from './entry/EntryInsert'
 import EntryList from './entry/EntryList'
 import EntryDetail from './entry/EntryDetail'
 import TransferOrderDetail from './transfer/TransferOrderDetail'
+import MemberDetail from './member/MemberDetail'
+import ComingSoon, { pendingMenus } from './member/ComingSoon'
 import Login from './member/Login'
 import MemberInsert from './member/MemberInsert'
-import MemberDetail from './member/MemberDetail'
 import TransferList from './transfer/TransferList'
 import TransferDetail from './transfer/TransferDetail'
 import TransferInsert from './transfer/TransferInsert'
@@ -48,7 +51,7 @@ const samples = [catalog[1], catalog[3], catalog[4], catalog[1], catalog[5]].map
     const seat = 'C열 ' + (i + 1) + '번'
     return {
       id: String(101 + i),
-      memberId: i < 2 ? '1' : '99',
+      memberId: i < 2 ? 'demo-1' : 'demo-99',
       showId: show.id,
       sessionId: session.id,
       date, time, seat,
@@ -77,10 +80,39 @@ const publicListings = samples.slice(2).map((b) => ({
 }))
 
 export default function App() {
-  const [members, setMembers] = useState(examples)
+  const [members, setMembers] = useState(demoMembers)
   const [user, setUser] = useState(null)
+  const [authReady, setAuthReady] = useState(false)
+  const [authError, setAuthError] = useState('')
+
+  // 새로고침 및 MVC 화면 진입 시 실제 서버 세션을 확인한다.
+  useEffect(() => {
+    let active = true
+    function unauthorized() {
+      if (active) setUser(null)
+    }
+    async function restoreSession() {
+      try {
+        await refreshCsrf()
+        const member = await selectMember()
+        if (active) setUser(member)
+      } catch (error) {
+        if (active && error.response?.status !== 401) {
+          setAuthError('서버의 로그인 상태를 확인하지 못했습니다.')
+        }
+      } finally {
+        if (active) setAuthReady(true)
+      }
+    }
+    window.addEventListener('stagelink:unauthorized', unauthorized)
+    restoreSession()
+    return () => {
+      active = false
+      window.removeEventListener('stagelink:unauthorized', unauthorized)
+    }
+  }, [])
   const [venues, setVenues] = useState(initialVenues)
-  const [shows, setShows] = useState(catalog)
+  const [shows, setShows] = useState(() => catalog.map((s) => ({ ...s, organizer: 'demo-' + s.organizer })))
   const [allBookings, saveBookings] = useState(samples)
   const [rawListings, saveListings] = useState(publicListings)
   useEffect(() => {
@@ -143,6 +175,9 @@ export default function App() {
   }, [p])
   const operatorPage = /^\/(admin|entry)(\/|$)/i.test(p)
   const operator = ['관리자', '주최자'].includes(user?.role)
+  const admin = user?.role === '관리자'
+  const authPage = p === '/login' || p === '/signup'
+  const adminPage = /^\/admin(\/|$)/i.test(p)
   const gated =
     !user &&
     (operatorPage || /^\/(member|tickets|reservations|cancel|cancellations|transfer\/(new|history|orders))\b/i.test(
@@ -150,16 +185,35 @@ export default function App() {
     ) ||
       /\/payment\/?$/i.test(p))
   return (
-    <div className="sl-site" data-view="auto">
-      <Header {...props} />
-      <main className="container sl-main">
-        {gated ? (
+      <div
+          className={authPage ? 'sl-site sl-auth-site' : 'sl-site'}
+          data-view="auto"
+      >
+        {!authPage && <Header {...props} />}
+
+        <main
+            className={
+              authPage
+                  ? 'sl-auth-main'
+                  : 'container sl-main'
+            }
+        >
+        {!authReady ? (
+          <Loading>로그인 상태를 확인하고 있습니다.</Loading>
+        ) : authError ? (
+          <section className="panel">
+            <p role="alert">{authError}</p>
+            <button className="secondary" onClick={() => window.location.reload()}>다시 시도</button>
+          </section>
+        ) : user && authPage ? (
+          <Navigate replace to="/member" />
+        ) : gated ? (
           <Navigate
             replace
             to={'/login?next=' + encodeURIComponent(p + search)}
           />
-        ) : operatorPage && !operator ? (
-          <p className="panel">주최자 또는 관리자 계정으로 이용할 수 있습니다.</p>
+        ) : (adminPage && !admin) || (operatorPage && !operator) ? (
+          <p className="panel">해당 화면에 접근할 권한이 없습니다.</p>
         ) : (
           <Suspense fallback={<Loading />}>
             <Routes>
@@ -207,7 +261,10 @@ export default function App() {
               <Route path="/entry/history/:id" element={<EntryDetail {...props} bookings={allBookings} />} />
               <Route path="/login" element={<Login {...props} />} />
               <Route path="/signup" element={<MemberInsert {...props} />} />
-              <Route path="/member" element={<MemberDetail {...props} />} />
+              <Route path="/member" element={<MemberDetail user={user} />} />
+              {pendingMenus.map(({ path, title, description }) => (
+                <Route key={path} path={path} element={<ComingSoon title={title} description={description} />} />
+              ))}
               <Route path="/transfer" element={<TransferList {...props} />} />
               <Route
                 path="/transfer/:id"
@@ -246,10 +303,23 @@ export default function App() {
             </Routes>
           </Suspense>
         )}
-      </main>
-      <Footer operator={operator} />
-      <Navigation />
-      {!p.includes('/seats') && !p.endsWith('/payment') && <AiChatbot />}
-    </div>
+        </main>
+
+        {authPage ? (
+            <footer className="sl-auth-footer">
+              © StageLink
+            </footer>
+        ) : (
+            <>
+              <Footer operator={operator} admin={admin} />
+
+              <Navigation />
+
+              {!p.includes('/seats') && !p.endsWith('/payment') && (
+                  <AiChatbot />
+              )}
+            </>
+        )}
+      </div>
   )
 }

@@ -3,13 +3,14 @@ package com.stagelink.api.member.controller;
 import com.stagelink.api.member.dto.MemberDTO;
 import com.stagelink.api.member.service.MemberService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
-import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 
 @RestController
@@ -19,15 +20,27 @@ public class MemberRestController {
 
     private final MemberService memberService;
 
+    // 중복확인 API는 사용 가능하면 true, 이미 사용 중이면 false를 반환한다.
+    @GetMapping("/check-login-id")
+    public boolean checkLoginId(@RequestParam("loginId") @NotBlank @Size(max = 50) String loginId) {
+        return memberService.isLoginIdAvailable(loginId.trim());
+    }
+
+    @GetMapping("/check-email")
+    public boolean checkEmail(@RequestParam("email") @NotBlank @Email @Size(max = 254) String email) {
+        return memberService.isEmailAvailable(email);
+    }
+
+    // 수정 시 중복 조회에서 제외할 계정은 서버가 인증한 Principal로 결정한다.
+    @GetMapping("/me/check-email")
+    public boolean checkMyEmail(Principal principal,
+                                @RequestParam("email") @NotBlank @Email @Size(max = 254) String email) {
+        return memberService.isEmailAvailableForUpdate(email, principal.getName());
+    }
+
     // 회원가입
     @PostMapping
-    public MemberDTO insertMember(@Valid @RequestBody MemberDTO dto) {
-
-        if (dto.getLoginId() == null || dto.getLoginId().isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "아이디를 확인해 주세요.");
-        }
-
-        validatePassword(dto.getPassword());
+    public MemberDTO insertMember(@Validated(MemberDTO.Signup.class) @RequestBody MemberDTO dto) {
 
         return memberService.insertMember(dto);
     }
@@ -42,10 +55,6 @@ public class MemberRestController {
     // 회원정보 수정
     @PutMapping("/me")
     public MemberDTO updateMember(Principal principal, @Valid @RequestBody MemberDTO dto) {
-
-        if (dto.getPassword() != null && !dto.getPassword().isEmpty()) {
-            validatePassword(dto.getPassword());
-        }
 
         return memberService.updateMember(principal.getName(), dto);
     }
@@ -64,11 +73,4 @@ public class MemberRestController {
         return csrfToken;
     }
 
-    // 비밀번호 입력 검증
-    private void validatePassword(String password) {
-
-        if (password == null || password.isBlank() || password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "비밀번호를 확인해 주세요.");
-        }
-    }
 }
