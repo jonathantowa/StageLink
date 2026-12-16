@@ -5,7 +5,10 @@ import com.stagelink.api.member.entity.Member;
 import com.stagelink.api.member.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,10 +19,25 @@ import java.time.ZoneOffset;
 
 @Service
 @RequiredArgsConstructor
-public class MemberService {
+public class MemberService implements UserDetailsService {
 
     private final MemberRepository memberRepository;
-    private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+    private final PasswordEncoder passwordEncoder;
+
+    // 로그인 회원 정보 조회
+    @Override
+    @Transactional(readOnly = true)
+    public UserDetails loadUserByUsername(String loginId) {
+
+        Member member = memberRepository.findByLoginId(loginId)
+                .orElseThrow(() -> new UsernameNotFoundException("회원을 찾을 수 없습니다."));
+
+        return User.withUsername(member.getLoginId())
+                .password(member.getPasswordHash())
+                .roles(member.getRole())
+                .disabled(!"ACTIVE".equals(member.getStatus()))
+                .build();
+    }
 
     // 회원가입
     @Transactional

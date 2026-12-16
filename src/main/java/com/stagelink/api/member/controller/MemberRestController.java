@@ -5,6 +5,7 @@ import com.stagelink.api.member.service.MemberService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -54,6 +55,13 @@ public class MemberRestController {
     public void deleteMember(Principal principal) {
 
         memberService.deleteMember(principal.getName());
+    }
+
+    // CSRF 토큰 조회
+    @GetMapping("/csrf")
+    public CsrfToken csrf(CsrfToken csrfToken) {
+
+        return csrfToken;
     }
 
     // 비밀번호 입력 검증
