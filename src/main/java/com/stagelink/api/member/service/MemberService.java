@@ -4,7 +4,6 @@ import com.stagelink.api.member.dto.MemberDTO;
 import com.stagelink.api.member.entity.Member;
 import com.stagelink.api.member.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -12,10 +11,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.time.temporal.ChronoUnit;
 
 @Service
 @RequiredArgsConstructor
@@ -24,50 +21,81 @@ public class MemberService {
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
+    // 회원가입
     @Transactional
     public MemberDTO insertMember(MemberDTO dto) {
 
-        String loginId = dto.getLoginId();
-        String memberName = dto.getMemberName();
-        String email = dto.getEmail();
-        String phone = dto.getPhone();
-        String password = dto.getPassword();
-
-        if (password == null || password.isBlank() || password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "비밀번호를 확인해 주세요.");
-        }
-
-        if (memberRepository.existsByLoginId(loginId)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 사용 중인 아이디입니다.");
-        }
-
-        if (memberRepository.existsByEmail(email)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 등록된 이메일입니다.");
-        }
-
-        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
 
         Member member = new Member();
 
-        member.setLoginId(loginId);
-        member.setPasswordHash(passwordEncoder.encode(password));
-        member.setMemberName(memberName);
-        member.setEmail(email);
-        member.setPhone(phone);
+        toEntity(dto, member);
+
+        member.setLoginId(dto.getLoginId());
+        member.setPasswordHash(passwordEncoder.encode(dto.getPassword()));
         member.setRole("USER");
         member.setStatus("ACTIVE");
-        member.setWithdrawnAt(null);
         member.setCreatedAt(now);
         member.setUpdatedAt(now);
 
-        try {
-            Member savedMember = memberRepository.saveAndFlush(member);
-            return toDTO(savedMember);
-        } catch (DataIntegrityViolationException e) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "회원정보 등록 중 데이터 충돌이 발생했습니다.");
-        }
+        return toDTO(memberRepository.save(member));
     }
 
+    // 회원정보 조회
+    @Transactional(readOnly = true)
+    public MemberDTO selectMember(String loginId) {
+
+        return toDTO(findActiveMember(loginId));
+    }
+
+    // 회원정보 수정
+    @Transactional
+    public MemberDTO updateMember(String loginId, MemberDTO dto) {
+
+        Member member = findActiveMember(loginId);
+
+        toEntity(dto, member);
+
+        if (dto.getPassword() != null && !dto.getPassword().isEmpty()) {
+            member.setPasswordHash(passwordEncoder.encode(dto.getPassword()));
+        }
+
+        member.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
+
+        return toDTO(memberRepository.save(member));
+    }
+
+    // 회원탈퇴
+    @Transactional
+    public void deleteMember(String loginId) {
+
+        Member member = findActiveMember(loginId);
+
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+
+        member.setStatus("WITHDRAWN");
+        member.setWithdrawnAt(now);
+        member.setUpdatedAt(now);
+
+        memberRepository.save(member);
+    }
+
+    // 활성 회원 조회
+    private Member findActiveMember(String loginId) {
+
+        return memberRepository.findByLoginIdAndStatus(loginId, "ACTIVE")
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "이용할 수 없는 회원입니다."));
+    }
+
+    // DTO → Entity
+    private void toEntity(MemberDTO dto, Member member) {
+
+        member.setMemberName(dto.getMemberName());
+        member.setEmail(dto.getEmail());
+        member.setPhone(dto.getPhone());
+    }
+
+    // Entity → DTO
     private MemberDTO toDTO(Member member) {
 
         MemberDTO dto = new MemberDTO();
@@ -86,7 +114,9 @@ public class MemberService {
         return dto;
     }
 
+    // UTC 시각 변환
     private String toUtcString(LocalDateTime value) {
+
         return value == null ? null : value.toInstant(ZoneOffset.UTC).toString();
     }
 }

@@ -1,7 +1,15 @@
 # StageLink 백엔드 개발 지침
 
-최종 개정일: 2026-12-15
-현재 개발 단계: 0~9회차 완료, 10회차 회원 기능 개발 준비
+최종 개정일: 2026-12-16
+현재 개발 단계: 11회차 회원 관리 기본 로직 작성, 12회차 DB 회원 인증 준비
+
+## 모든 업무의 최우선 개발 원칙 (2026-12-16)
+
+- 과도한 코드를 작성하지 않는다. 같은 검사를 여러 계층에서 반복하거나 불필요한 if, else, try-catch, Mapper, Validator, DTO 및 클래스를 추가하지 않는다.
+- 권한, 소유권, 상태, 중복, 동시성 및 거래 무결성 검증은 유지한다. 새로운 기술과 복잡한 구조는 실제 필요성을 확인하고 협의한다.
+- React는 화면 구성, 입력 검사, Axios 통신을 담당한다. ReactController는 화면 경로를 매핑하고 RestController는 요청 수신, @Valid 검증, Service 호출 및 응답 반환을 맡는다.
+- DTO는 데이터 전달과 기본 입력 제약 선언, Service는 업무 로직과 트랜잭션 및 변환, Repository는 JPA 데이터 접근, Entity는 테이블 매핑을 담당한다.
+- Git 작업 안내는 IntelliJ IDEA 한국어판의 메뉴와 화면을 우선한다.
 
 ## 1. 프로젝트 개요
 
@@ -738,7 +746,7 @@ public interface MemberRepository
 - Optional을 사용하는 경우 조회 결과가 없는 상황까지 고려한다.
 - 별도 Repository 구현체를 미리 생성하지 않는다.
 - 직접 SQL 및 JdbcTemplate 기반 업무 접근을 임의로 추가하지 않는다.
-- JPQL, Fetch Join, Pageable 등의 추가 사용은 실제 요구와 사용자 합의에 따라 결정한다.
+- 업무 데이터 접근은 JpaRepository 기본 메서드와 메서드명 기반 파생 쿼리만 사용한다. @Query, JPQL, Native SQL, 직접 작성한 Fetch Join 및 QueryDSL은 사용하지 않는다.
 - QueryDSL을 임의로 도입하지 않는다.
 
 ### 10.2 비관적 잠금
@@ -850,8 +858,8 @@ public class MemberDTO {
 ### 12.2 입력값 및 응답 데이터
 
 - React에서 필수값, 형식, 길이 및 기본 범위를 우선 검사한다.
-- 일반 DTO에 @NotBlank, @Size 등의 Validation 어노테이션을 일괄 강제하지 않는다.
-- Service에서 필수값, 허용 범위, 권한 및 업무 무결성을 검증한다.
+- DTO에 필드 계약에 맞는 @NotBlank, @Size 등 기본 제약을 선언하고 RestController에서 @Valid로 적용한다. 가입과 수정에서 필수 여부가 다르면 해당 요청에 맞게 처리한다.
+- Service는 이미 검증된 입력 형식을 반복 검사하지 않는다. 업무상 허용 범위, 권한, 상태, 중복 및 무결성을 검증하며 필요한 경우 toDTO(), toEntity()를 재사용한다.
 - React 검증을 우회한 직접 API 요청에도 데이터 무결성을 유지해야 한다.
 - DB 제약을 최종적인 데이터 무결성 방어 수단으로 함께 활용한다.
 - 비밀번호 원문 및 비밀번호 해시를 응답 DTO에 포함하지 않는다.
@@ -925,7 +933,7 @@ public class MemberRestController {
 - 로그인 사용자 정보는 서버가 확인한 인증 주체에서 얻는다.
 - 클라이언트가 전달한 memberId를 로그인 사용자로 간주하지 않는다.
 - 비밀번호는 PasswordEncoder를 이용하여 안전한 단방향 해시로 저장한다.
-- 구체적인 PasswordEncoder 구현은 실제 회원가입 기능 구현 시 확정한다.
+- 현재 가입 및 비밀번호 변경에 BCryptPasswordEncoder를 사용한다. 12회차에 인증과 함께 사용할 PasswordEncoder 공통 Bean으로 전환한다.
 
 ### 14.2 역할 및 상태
 
@@ -971,7 +979,8 @@ Spring Boot 기본 컴포넌트 스캔 범위 밖에 있으므로 시작 클래�
 - @Configuration
 - @Profile("h2")
 - SecurityFilterChain
-- anyRequest().authenticated()
+- H2에서 /api/members/me 및 하위 경로는 임시 denyAll, 그 외 요청은 anyRequest().authenticated()
+- 본인 조회·수정·탈퇴는 GET/PUT/DELETE /api/members/me를 사용한다. 서버 인증 주체로 본인을 식별한다. DB 인증 연결 후에도 진행 중인 예매·티켓·양도 관련 탈퇴 제한 검증이 끝날 때까지 DELETE 접근을 차단한다.
 - H2 Console CSRF 예외 처리
 - frameOptions.sameOrigin()
 - formLogin
@@ -1044,13 +1053,13 @@ application-local.properties
 
 ### 15.4 로그 설정
 
-현재 개발 학습 및 SQL 확인을 위해 다음 설정이 임시 적용되어 있다.
+10회차부터 회원 데이터 보호를 위해 다음 설정을 적용한다.
 
 ```properties
-logging.level.org.springframework.web=DEBUG
-logging.level.org.springframework.jdbc.core=DEBUG
-logging.level.org.hibernate.SQL=DEBUG
-logging.level.org.hibernate.orm.jdbc.bind=TRACE
+logging.level.org.springframework.web=INFO
+logging.level.org.springframework.jdbc.core=INFO
+logging.level.org.hibernate.SQL=INFO
+logging.level.org.hibernate.orm.jdbc.bind=OFF
 ```
 
 - 위 설정은 운영환경 확정값이 아니다.
@@ -1619,7 +1628,7 @@ Git에서 제외한다.
 
 ## 22. 개발 진행 현황
 
-2026-12-15 기준 개발 진행 기록이다.
+2026-12-16 기준 개발 진행 기록이다.
 
 | 회차 | 진행 내용 | 상태 |
 |---|---|---|
@@ -1633,7 +1642,10 @@ Git에서 제외한다.
 | 7회차 | H2 데이터베이스 설계 및 초기화 검토 | 완료 |
 | 8회차 | Spring Boot 최초 기동 및 DB 연동 | 완료 |
 | 9회차 | Thymeleaf와 React 진입 구조 구현 | 완료 |
-| 10회차 | 회원 기능 개발 | 시작 예정 |
+| 10회차 | 회원 모델 및 회원가입 API | 커밋 35a1028 |
+| 11회차 | 본인 조회·수정·탈퇴 기본 로직과 화면 매핑 | 코드 작성, H2·API 검증 사용자 보고. 인증 연동 검증 별도 |
+| 12회차 | DB 회원 세션 인증 및 통합 검증 | 예정 |
+| 13회차 | React 및 Axios 회원 연동 | 예정 |
 
 위 완료 상태는 사용자 실행 보고 및 기존 결과물 확인을 포함한 회차별 진행 기록이다.
 
@@ -1669,10 +1681,10 @@ Git에서 제외한다.
 
 ### 22.3 아직 구현 또는 검증되지 않은 사항
 
-- 실제 업무 Entity 및 Repository
-- 회원가입 및 실제 회원 인증
+- Member 외 후속 업무 Entity 및 Repository
+- 실제 회원 인증과 연계한 본인 API 검증 및 탈퇴 제한 검증
 - 회원 기반 Spring Security 연동
-- 업무별 ReactController 및 RestController
+- 회원 외 업무별 ReactController 및 RestController
 - Axios 실제 API 연동
 - 업무별 화면 매핑 전환
 - 좌석 선점 및 만료
@@ -1683,9 +1695,9 @@ Git에서 제외한다.
 - 실제 거래 동시성 및 롤백 테스트
 - AI 프로젝트 구현 및 연동
 
-## 23. 10회차 회원 개발 계획
+## 23. 회원 개발 순서 및 설계 기준
 
-사용자가 회원 개발 시작을 요청하면 다음 순서를 기준으로 진행한다.
+10회차부터 진행한 회원 개발의 기준이다. 기존 브랜치와 작성한 클래스는 재사용한다.
 
 ### 23.1 작업 시작
 
@@ -1753,7 +1765,7 @@ MemberRestriction 및 Organizer 관련 클래스는 기능 범위와 구현 시�
 - 회원 역할 및 상태 Enum 처리
 - 생성일 및 수정일 관리
 - DTO의 비밀번호 입력 및 응답 분리
-- PasswordEncoder 구현 방식
+- PasswordEncoder 공통 Bean 연동
 - 아이디 및 이메일 정규화
 - 탈퇴 회원의 재가입 정책
 - 회원 API 경로 및 CRUD 메서드명
@@ -1861,7 +1873,7 @@ docs/reference/schema.json은 문서 생성용 보조 자료이며 실행 DDL �
 
 ### 회원 및 인증
 
-- PasswordEncoder 세부 구현
+- PasswordEncoder의 인증 연동 세부 설정
 - 로그인 및 로그아웃 API
 - SecurityContext 및 인증 주체 조회 방식
 - CSRF 및 CORS 처리
@@ -1878,7 +1890,7 @@ docs/reference/schema.json은 문서 생성용 보조 자료이며 실행 DDL �
 - 시간 및 금액 Java 타입
 - 생성일 및 수정일 관리
 - PK 생성 어노테이션
-- JPQL, Fetch Join 및 페이징 세부 적용
+- JpaRepository 기본 메서드와 파생 쿼리 범위 내 페이징 적용
 
 ### API 및 Service
 
