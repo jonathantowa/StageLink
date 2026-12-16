@@ -1,13 +1,13 @@
 # StageLink 백엔드 개발 지침
 
 최종 개정일: 2026-12-16
-현재 개발 단계: 11회차 회원 관리 기본 로직 작성, 12회차 DB 회원 인증 준비
+현재 개발 단계: 13회차 회원 기능 및 React 연동 구현, 최종 실행 확인 후 14회차 공연·공연장·회차 조회 진행
 
 ## 모든 업무의 최우선 개발 원칙 (2026-12-16)
 
 - 과도한 코드를 작성하지 않는다. 같은 검사를 여러 계층에서 반복하거나 불필요한 if, else, try-catch, Mapper, Validator, DTO 및 클래스를 추가하지 않는다.
 - 권한, 소유권, 상태, 중복, 동시성 및 거래 무결성 검증은 유지한다. 새로운 기술과 복잡한 구조는 실제 필요성을 확인하고 협의한다.
-- React는 화면 구성, 입력 검사, Axios 통신을 담당한다. ReactController는 화면 경로를 매핑하고 RestController는 요청 수신, @Valid 검증, Service 호출 및 응답 반환을 맡는다.
+- React는 화면 구성, 입력 검사, Axios 통신을 담당한다. React Router는 내부 화면 이동, ReactController는 최초 진입·직접 URL 접근·새로고침을 담당한다. RestController는 요청 수신, @Valid 또는 @Validated 검증, Service 호출 및 응답 반환을 맡는다.
 - DTO는 데이터 전달과 기본 입력 제약 선언, Service는 업무 로직과 트랜잭션 및 변환, Repository는 JPA 데이터 접근, Entity는 테이블 매핑을 담당한다.
 - Git 작업 안내는 IntelliJ IDEA 한국어판의 메뉴와 화면을 우선한다.
 
@@ -136,13 +136,11 @@ Java, Spring Boot, Gradle 버전은 현재 프로젝트 선언 기준을 유지�
 - Lucide React 1.67.0
 - Vite
 - @vitejs/plugin-react
-- Axios 및 Axios Interceptor는 실제 API 연동 시 도입 예정
+- Axios 및 요청·응답 인터셉터 적용 (회원 API)
 
 프런트엔드 의존성의 실제 설치 버전은 package-lock.json을 기준으로 확인한다.
 
-현재 React Router는 기존 시연 화면을 유지하기 위해 사용 중이다.
-
-향후 업무별 Spring MVC 화면 처리 구조로 단계적으로 전환한다.
+React Router를 내부 화면 이동에 유지하고 업무별 Spring MVC Controller는 최초 진입 및 새로고침을 처리한다.
 
 ### 3.3 AI 개발환경
 
@@ -235,7 +233,7 @@ Java 애플리케이션은 Spring MVC 기반 계층형 구조를 사용한다.
 화면 요청과 업무 데이터 요청을 구분한다.
 
 ```text
-화면 요청
+최초 접속·직접 URL 접근·새로고침
 
 Browser
     ↓
@@ -243,9 +241,9 @@ Spring Security
     ↓
 XReactController
     ↓
-Thymeleaf
+Thymeleaf 업무별 진입 HTML
     ↓
-React JSX
+React Router → React JSX
 ```
 
 ```text
@@ -270,18 +268,14 @@ Database
 
 ### 5.2 화면 처리 구조
 
-- Spring MVC Controller에서 화면 진입 요청을 처리한다.
-- Thymeleaf는 React 실행에 필요한 HTML을 제공한다.
-- 실제 화면 구성 및 사용자 인터페이스는 React JSX에서 처리한다.
-- 업무별 화면 진입은 XReactController에서 담당한다.
-- 업무 데이터 요청은 XRestController에서 담당한다.
-- 화면 URL과 REST API URL을 구분한다.
-- REST API는 /api 아래에서 관리한다.
-- 기존 React Router 기반 SPA 화면은 현재 시연용 구조다.
-- 실제 기능 구현 단계에서 업무별 Spring MVC 화면 매핑으로 전환한다.
-- 미구현 화면 경로를 임의로 SPA fallback으로 처리하지 않는다.
-- /api 및 정적 리소스 요청에 React 진입 HTML을 반환하지 않는다.
-- 모든 기존 Router 사용처를 전환하기 전에 React Router 의존성을 제거하지 않는다.
+13회차 확정 기준(2026-12-16): React SPA(CSR)와 React Router를 유지한다. 업무별 HTML은 동일한 React 앱의 진입점이며 화면 본문은 JSX로 구성한다.
+
+- 최초 진입, 주소 직접 입력, 새로고침은 Spring Security를 거쳐 업무별 ReactController가 처리한다. 동일 업무에서 같은 HTML을 반환하는 경로는 하나의 메서드에 @GetMapping 배열로 등록한다.
+- 내부 이동은 Link, NavLink, useNavigate, Navigate를 사용한다. React Router가 URL에 맞는 JSX를 표시하며 화면 이동만으로 HTML을 다시 요청하지 않는다. 새로고침 후 회원 상태는 서버 세션을 통해 복구한다.
+- /member는 MemberDetail.jsx가 담당한다. 나의 활동·알림 관리·고객센터의 준비 중 메뉴 8개는 ComingSoon.jsx의 pendingMenus를 App.jsx와 공유한다. 현재 이 메뉴는 내부 이동용이며, 직접 접근·새로고침은 해당 업무를 개발할 때 구현한다.
+- Axios는 필요한 업무 데이터를 /api 아래의 RestController에 요청한다. 화면 표시와 별개로 서버가 인증, 권한, 소유권을 검증한다.
+- 화면 경로와 API 경로를 분리한다. /api, 정적 리소스, 미등록 경로에 일괄 SPA fallback을 적용하지 않는다.
+- 사용자가 명시적으로 요청하지 않으면 백엔드 코드를 수정하지 않는다. 미구현 업무의 Controller와 패키지를 사전 생성하지 않는다.
 
 ### 5.3 업무 처리 구조
 
@@ -321,21 +315,15 @@ stageLink/
 │   │   │               ├── StageLinkApplication.java
 │   │   │               ├── controller/
 │   │   │               │   └── MainReactController.java
-│   │   │               ├── member/
-│   │   │               ├── performance/
-│   │   │               ├── reservation/
-│   │   │               ├── payment/
-│   │   │               ├── ticket/
-│   │   │               ├── entry/
-│   │   │               ├── transfer/
-│   │   │               ├── cancellation/
-│   │   │               └── ai/
+│   │   │               └── member/
 │   │   └── resources/
 │   │       ├── static/
 │   │       │   └── react/
 │   │       ├── templates/
-│   │       │   └── main/
-│   │       │       └── main_axiosreact.html
+│   │       │   ├── main/
+│   │       │   │   └── main_axiosreact.html
+│   │       │   └── member/
+│   │       │       └── member_axiosreact.html
 │   │       ├── application.properties
 │   │       ├── application-h2.yml
 │   │       ├── application-oracle.yml
@@ -355,7 +343,7 @@ stageLink/
 └── AGENTS.md
 ```
 
-위 구조에는 구현 예정 패키지가 포함되어 있다.
+위 트리는 13회차의 주요 경로다. 7절의 후속 업무 트리는 설계 참고용이며 해당 업무를 시작한 후 필요한 파일만 작성한다.
 
 Python AI 프로젝트는 추후 루트의 ai/ 디렉터리 구성을 검토한다.
 
@@ -599,7 +587,7 @@ Java 백엔드와 Python FastAPI 간의 요청 및 응답을 관리한다.
 
 ### 7.11 패키지 관리 원칙
 
-- 위 클래스 트리는 구현 목표다.
+- 클래스 트리는 업무별 구현 목표다. React 시연 화면이나 준비 중 메뉴가 있어도 미구현 업무의 패키지·Controller를 미리 만들지 않는다.
 - 현재 개발 기능에 해당하는 클래스부터 순차적으로 작성한다.
 - 핵심 업무 테이블은 29개이며 후속 기능을 포함한 전체 테이블은 41개다.
 - 전체 Entity를 일괄 생성하지 않는다.
@@ -858,7 +846,7 @@ public class MemberDTO {
 ### 12.2 입력값 및 응답 데이터
 
 - React에서 필수값, 형식, 길이 및 기본 범위를 우선 검사한다.
-- DTO에 필드 계약에 맞는 @NotBlank, @Size 등 기본 제약을 선언하고 RestController에서 @Valid로 적용한다. 가입과 수정에서 필수 여부가 다르면 해당 요청에 맞게 처리한다.
+- DTO에 필드 계약에 맞는 @NotBlank, @Size 등 기본 제약을 선언하고 RestController에서 @Valid로 적용한다. 같은 DTO에서 요청별로 검증 그룹을 지정해야 하면 @Validated를 사용할 수 있다.
 - Service는 이미 검증된 입력 형식을 반복 검사하지 않는다. 업무상 허용 범위, 권한, 상태, 중복 및 무결성을 검증하며 필요한 경우 toDTO(), toEntity()를 재사용한다.
 - React 검증을 우회한 직접 API 요청에도 데이터 무결성을 유지해야 한다.
 - DB 제약을 최종적인 데이터 무결성 방어 수단으로 함께 활용한다.
@@ -868,6 +856,14 @@ public class MemberDTO {
 - Java Long을 선언한 것만으로 JSON 문자열 계약을 충족한다고 가정하지 않는다.
 - 실제 변환 및 직렬화 방식은 구현 단계에서 검토한다.
 
+### 12.3 구현 결정 기록 — 13회차 회원 가입·수정 검증 (2026-12-16)
+
+- 요구사항과 선택 이유: 직접 API를 호출해도 가입 시 아이디와 비밀번호가 필수여야 한다. 수정 시에는 두 필드를 생략할 수 있다. 공통 입력이 많은 MemberDTO를 유지하고 Controller에 조건문을 반복하지 않도록 검증 그룹을 선택했다. DTO 분리도 가능하지만 이번 차이는 필수 여부만으로 표현할 수 있었다.
+- 적용 위치: MemberDTO.Signup은 Default를 상속한다. MemberRestController의 POST /api/members는 @Validated(MemberDTO.Signup.class)로 가입 전용 @NotBlank와 이름·이메일·전화번호 등 기본 제약을 함께 적용한다. PUT /api/members/me는 @Valid로 기본 제약만 적용한다. 수정 대상은 Principal로 결정한다.
+- 비밀번호 기준: @Size(min = 8, max = 24)는 UTF-16 코드 단위 수를 센다. 기존 최소 8을 유지하고, UTF-8 인코딩 시 코드 단위당 최대 3바이트이므로 24 × 3 = 72바이트 안에 들도록 상한을 정했다. 영문도 24로 제한되며 일부 이모지는 2단위로 센다. 이 기준은 가입·변경에 적용하고 기존 회원 로그인에는 적용하지 않는다.
+- 선택 입력 처리: @Size와 @Pattern은 null을 허용한다. @Pattern은 길이만 통과하는 공백 전용 비밀번호를 거부한다. MemberInsert.jsx의 공용 입력란, memberValidation.js, memberApi.js에서 같은 기준을 반영한다. 수정 화면에서 빈 비밀번호는 요청에서 제외하며 MemberService는 기존 해시를 유지한다. API에 빈 문자열을 명시하면 길이 검증에서 거부한다.
+- 검증 기준: 가입 시 아이디·비밀번호 또는 공통 필드 누락, 비밀번호 빈 문자열·공백 8개·길이 7·25는 HTTP 400을 기대한다. 다른 필드가 유효하면 길이 8·24와 한글 24자를 허용한다. 수정 시 비밀번호 생략·null은 기존 해시를 유지한다. 22.3절의 통합 검증 보고만으로 모든 경계값의 개별 실행을 단정하지 않는다.
+
 ## 13. Controller 및 API 작성 규칙
 
 ### 13.1 화면 Controller
@@ -876,11 +872,16 @@ public class MemberDTO {
 @Controller
 public class MemberReactController {
 
+    @GetMapping({"/login", "/signup", "/member", "/member/edit", "/member/delete"})
+    public String memberView() {
+        return "member/member_axiosreact";
+    }
 }
 ```
 
-- 화면 진입 요청을 담당한다.
-- 업무별 Thymeleaf View를 반환한다.
+- 최초 진입·직접 URL 접근·새로고침을 처리한다. 같은 업무별 HTML을 반환하는 URL은 하나의 @GetMapping 메서드로 묶는다.
+- 반환 View 이름은 {domain}/{domain}_axiosreact 형식이며 확장자를 붙이지 않는다. 메인은 GET /에서 main/main_axiosreact를 반환한다.
+- 위 회원 화면 메서드에서는 회원 조회나 Model 바인딩을 수행하지 않는다. 화면 URL을 묶어도 RestController의 기능별 메서드와 SecurityConfig의 경로별 접근 규칙은 유지한다.
 - 실제 화면 구성은 React JSX에서 담당한다.
 - 화면에서 직접 SQL 및 Repository를 호출하지 않는다.
 - 업무 데이터는 REST API를 통해 조회하고 처리한다.
@@ -933,7 +934,7 @@ public class MemberRestController {
 - 로그인 사용자 정보는 서버가 확인한 인증 주체에서 얻는다.
 - 클라이언트가 전달한 memberId를 로그인 사용자로 간주하지 않는다.
 - 비밀번호는 PasswordEncoder를 이용하여 안전한 단방향 해시로 저장한다.
-- 현재 가입 및 비밀번호 변경에 BCryptPasswordEncoder를 사용한다. 12회차에 인증과 함께 사용할 PasswordEncoder 공통 Bean으로 전환한다.
+- 회원가입·비밀번호 변경과 로그인은 SecurityConfig에 등록한 BCryptPasswordEncoder 공통 Bean을 사용한다.
 
 ### 14.2 역할 및 상태
 
@@ -974,34 +975,14 @@ Spring Boot 기본 컴포넌트 스캔 범위 밖에 있으므로 시작 클래�
 @Import(SecurityConfig.class)
 ```
 
-현재 SecurityConfig의 다음 설정은 H2 개발환경 확인을 위한 임시 설정이다.
+13회차의 SecurityFilterChain은 @Profile("h2")에 적용된다.
 
-- @Configuration
-- @Profile("h2")
-- SecurityFilterChain
-- H2에서 /api/members/me 및 하위 경로는 임시 denyAll, 그 외 요청은 anyRequest().authenticated()
-- 본인 조회·수정·탈퇴는 GET/PUT/DELETE /api/members/me를 사용한다. 서버 인증 주체로 본인을 식별한다. DB 인증 연결 후에도 진행 중인 예매·티켓·양도 관련 탈퇴 제한 검증이 끝날 때까지 DELETE 접근을 차단한다.
-- H2 Console CSRF 예외 처리
-- frameOptions.sameOrigin()
-- formLogin
-- httpBasic
-
-현재 Spring Security에서 생성한 임시 사용자를 member 테이블의 회원으로 간주하지 않는다.
-
-다음 사항은 실제 인증 구현 시 확정한다.
-
-- SecurityContext 사용 방식
-- UserDetailsService 적용 여부
-- Principal 및 Authentication 사용 방식
-- 로그인 및 로그아웃 처리 경로
-- formLogin 및 httpBasic 최종 사용 여부
-- 공개 화면 및 보호 화면 구분
-- 공개 API 및 인증 필요 API 구분
-- 세션 만료 및 미인증 처리
-- CSRF 토큰 전달 방식
-- CORS 적용 범위
-- 인증 실패 및 권한 부족 응답
-- H2 및 Oracle 프로필별 보안 설정
+- MemberService가 UserDetailsService를 구현해 DB 회원을 조회한다. ACTIVE가 아닌 계정의 로그인을 제한한다. 본인 API는 Principal의 로그인 아이디로 처리한다.
+- 공개 화면은 /, /login, /signup이며 /react/** 정적 리소스를 허용한다. 가입 POST /api/members, CSRF 조회 GET /api/members/csrf, 가입용 중복확인 GET 두 개(16.4절)를 공개한다.
+- formLogin은 POST /api/members/login에서 loginId와 password를 받고 성공 시 204, 실패 시 401을 반환한다. POST /api/members/logout은 세션을 무효화하고 JSESSIONID 쿠키를 삭제한 후 204를 반환한다.
+- GET·PUT /api/members/me 및 GET /api/members/me/check-email은 인증이 필요하다. 진행 중인 예매·티켓·양도 거래 제한을 구현하고 검증할 때까지 DELETE /api/members/me만 denyAll로 유지한다.
+- /admin/**, /api/admin/**, H2 Console은 ADMIN으로 제한한다. H2 Console은 CSRF 검사에서 제외하고 frameOptions.sameOrigin()을 적용한다. 나머지 요청은 기본적으로 인증을 요구하며 /api/** 미인증 진입점은 401로 설정한다.
+- 후속 업무의 공개 경로, 별도 출처 통신 시 CORS, Oracle 프로필의 보안 설정은 해당 환경에서 따로 검토한다.
 
 H2 Console 설정을 운영환경의 기본 보안 정책으로 사용하지 않는다.
 
@@ -1125,8 +1106,11 @@ src/main/resources/data-h2.sql
 ### 16.4 회원 데이터 무결성
 
 - login_id 및 email의 UNIQUE 제약을 유지한다.
-- 회원가입 시 중복 여부를 검증한다.
-- 동시에 회원가입하는 경우 DB UNIQUE 제약에 의한 충돌도 고려한다.
+- 13회차 회원 중복확인 결정(2026-12-16): 가입 시 아이디·이메일, 수정 시 바뀐 이메일만 화면에서 확인한다. 기존 이메일은 확인을 생략하고 수정용 조회는 Principal의 로그인 아이디를 제외한다. 입력 변경 시 이전 결과와 지연 응답은 무효다.
+- GET /api/members/check-login-id 및 GET /api/members/check-email은 공개, GET /api/members/me/check-email은 인증 전용이다. 읽기 전용 파생 쿼리로 사용 가능 여부만 반환한다(true 가능, false 중복). 공개 조회로 계정 존재가 드러나므로 운영 전 요청 빈도 제한과 이상 요청 감시, URL 쿼리의 이메일·아이디 로그 마스킹을 적용한다.
+- 중복확인은 사용자 편의 기능이며 저장을 보장하지 않는다. 가입·수정 Service에 별도 중복 조회를 넣지 않고 동시 요청의 최종 무결성은 DB UNIQUE 제약과 트랜잭션으로 보장한다. HTTP 500을 중복으로 단정하지 않는다.
+- 검증 시 중복·사용 가능·잘못된 형식·본인 이메일·변경 후 재확인·동시 저장을 구분한다. 기존 H2 중복 방어와 롤백은 사용자 확인 완료, 이번 신규 API 및 화면은 별도 실행 검증 대상이다.
+- 마이페이지 첫 화면에는 로그인 아이디, 연락처, 권한, 내부 운영 정보를 직접 표시하지 않는다. 개인정보 확인과 변경은 인증된 회원정보 수정 화면에서 처리한다.
 - password_hash에는 비밀번호 해시만 저장한다.
 - role 및 status 기본값은 서버에서 관리한다.
 - 회원탈퇴는 기존 업무 데이터 및 FK 관계를 보존하도록 설계한다.
@@ -1377,57 +1361,33 @@ build: {
 - React 원본 수정은 front/에서 진행한다.
 - 생성된 번들을 직접 수정하지 않는다.
 
-### 18.4 Thymeleaf 진입 HTML
+### 18.4 업무별 Thymeleaf 진입 HTML과 자동 갱신
 
-현재 npm run build 이후 postbuild에서 다음 파일을 자동 복사한다.
+- 경로 규칙은 src/main/resources/templates/{domain}/{domain}_axiosreact.html이다. 현재 main과 member가 같은 Vite 빌드의 React 앱을 실행한다. JSX 화면마다 별도 HTML을 생성하지 않는다.
+- front/에서 npm run build가 성공하면 front/package.json의 postbuild가 자동 실행된다. 현재 배열 ['main', 'member']를 순회하며 src/main/resources/static/react/index.html을 아래 두 경로에 복사한다.
 
 ```text
-src/main/resources/static/react/index.html
-    ↓
-src/main/resources/templates/main/main_axiosreact.html
+src/main/resources/templates/
+├── main/main_axiosreact.html
+└── member/member_axiosreact.html
 ```
 
-현재 최초 진입 Controller는 다음 구조다.
-
-```java
-@Controller
-public class MainReactController {
-
-    @GetMapping("/")
-    public String home() {
-        return "main/main_axiosreact";
-    }
-}
-```
-
-- 현재 메인 화면 진입 경로는 GET /이다.
-- 현재 템플릿 위치는 templates/main/main_axiosreact.html이다.
-- 과거 문서의 templates/index.html 및 stagelink.html 경로를 현재 구현 경로로 오인하지 않는다.
-- 자동 복사되는 HTML 파일을 직접 수정한 뒤 변경사항이 유지된다고 가정하지 않는다.
-- 업무별 진입 템플릿 및 JSX 엔트리 구성은 해당 기능 구현 시 결정한다.
+- 빌드 시 두 HTML이 덮어써진다. 해시 파일명이나 화면 본문은 템플릿에서 수동 관리하지 않는다. 원본 HTML은 front/index.html, React 진입점은 front/src/main.jsx, 화면 경로는 front/src/App.jsx에서 관리한다.
+- 새 업무를 실제 구현할 때만 대상 templates/{domain}/ 폴더를 먼저 만들고 postbuild 배열에 도메인명을 추가한다. copyFileSync는 폴더를 생성하지 않는다. 같은 업무의 경로는 13.1절에 따라 매핑한다.
+- 검증 시 원본 빌드 HTML과 업무별 복사본의 해시, 참조 JS·CSS 파일 존재 여부를 대조한다. 실행 화면이 이전 버전이면 Spring Boot 실행용 리소스에도 최신 파일이 반영됐는지 확인한다.
 
 ### 18.5 Axios 및 API 통신
 
-- Axios는 실제 REST API 연동 단계에서 추가한다.
-- Axios Interceptor를 통한 공통 요청 및 응답 처리를 계획한다.
-- 인증, 세션 만료 및 오류 안내 처리 방식은 실제 인증 정책과 함께 확정한다.
-- 현재 front/src/api의 브라우저 메모리 기반 시연 함수를 실제 API 구현으로 오인하지 않는다.
-- 구현이 완료된 업무 범위부터 실제 REST API로 교체한다.
-- React useState 및 화면에서 전달한 정보를 최종적인 소유권, 권한 및 거래 상태 판단 근거로 사용하지 않는다.
-- 업무별 Spring MVC 화면 이동 시 React 메모리 상태 초기화 문제를 고려한다.
+- 회원 기능은 front/src/api/memberApi.js와 axiosInstance.js를 사용한다. baseURL은 /api이며 세션 쿠키를 사용한다.
+- 요청 인터셉터는 POST·PUT·PATCH·DELETE 전 CSRF 토큰을 조회해 응답의 headerName과 token을 사용한다. 응답 인터셉터는 로그인 실패를 제외한 401에서 사용자 상태를 초기화한다.
+- App.jsx는 최초 진입 및 새로고침 시 GET /api/members/me로 회원 상태를 복구한다. 회원 화면은 해당 상태를 재사용하고 수정 성공 시 갱신한다.
+- 입력 화면은 항목별 실시간 검증과 제출 전 최종 검증을 함께 수행한다. 오류는 해당 입력란 아래에 표시한다. API의 유효성 검증과 DB 제약은 유지한다.
+- 다른 업무의 메모리 기반 시연 데이터는 실제 API 연동 결과로 간주하지 않는다. 소유권·권한·금액·거래 상태는 서버에서 판단한다.
 
-### 18.6 프런트엔드 미해결 검토 사항
+### 18.6 후속 검토 사항
 
-- Header.jsx의 로고 경로와 /react/ 빌드 경로 일치 여부
-- 업무별 직접 URL 접근 및 새로고침 처리
-- 기존 React Router 참조의 단계적 전환
-- 관리자 화면 및 중첩 라우팅 처리
-- Axios 설치 및 실제 API 통신
-- 시연용 회원 인증 상태의 서버 세션 전환
-- React 빌드와 Gradle 빌드의 연계 방식
-- IntelliJ 정적 검사 오류 및 경고의 실제 영향 확인
-
-IDE 검사 경고를 무시했다고 문제가 해결된 것으로 기록하지 않는다.
+- 후속 업무별 React Router 경로와 직접 접근용 MVC 매핑, 관리자 중첩 경로, 미인증·권한 부족 시 동작을 검토한다.
+- 브라우저 새로고침 시 사라지는 시연 데이터는 해당 기능 개발 시 실제 API 조회로 교체한다.
 
 ## 19. AI 에이전트 및 외부 연동
 
@@ -1643,9 +1603,9 @@ Git에서 제외한다.
 | 8회차 | Spring Boot 최초 기동 및 DB 연동 | 완료 |
 | 9회차 | Thymeleaf와 React 진입 구조 구현 | 완료 |
 | 10회차 | 회원 모델 및 회원가입 API | 커밋 35a1028 |
-| 11회차 | 본인 조회·수정·탈퇴 기본 로직과 화면 매핑 | 코드 작성, H2·API 검증 사용자 보고. 인증 연동 검증 별도 |
-| 12회차 | DB 회원 세션 인증 및 통합 검증 | 예정 |
-| 13회차 | React 및 Axios 회원 연동 | 예정 |
+| 11회차 | 본인 조회·수정·탈퇴 기본 로직과 화면 매핑 | 커밋 9601e26 |
+| 12회차 | DB 회원 인증, 로그인·로그아웃 및 세션 관리 | 커밋 7ab5c9f |
+| 13회차 | React Router, Axios 회원 연동, 항목별 검증, 중복확인과 마이페이지 | 커밋 479bf28, 프런트 빌드 완료. 병합 전 누락 파일과 최종 실행 확인 필요 |
 
 위 완료 상태는 사용자 실행 보고 및 기존 결과물 확인을 포함한 회차별 진행 기록이다.
 
@@ -1658,11 +1618,14 @@ Git에서 제외한다.
 00a6adf chore: StageLink 환경설정 정비
 9ea8b7a chore: H2 Console 접근 설정 및 DB 초기화 검증
 04f30d7 feat: React 프론트엔드 통합 및 Thymeleaf 화면 진입 구현
+b0c2a9e docs: 1~9회차 개발 결과 및 백엔드 개발 지침 최신화
+35a1028 feat: 회원 데이터 모델 및 회원가입 API 구현
+9601e26 feat: 회원정보 조회 수정 및 탈퇴 기본 기능 구현
+7ab5c9f feat: Spring Security 기반 회원 인증 및 세션 로그인 구현
+479bf28 feat: React 및 Axios 회원 기능 연동과 실시간 유효성 검사 및 중복확인 구현
 ```
 
-2026-12-15 확인 당시 로컬 main 브랜치에 병합되었으며 작업 디렉터리는 clean 상태였다.
-
-이후 상태는 실제 Git 정보를 다시 확인한다.
+13회차 479bf28 기준으로 feature/member에서 ComingSoon.jsx와 새 React 빌드 파일이 미추적 상태로 확인됐다. 병합 전 현재 Git 상태에서 JSX 의존 파일과 HTML이 참조하는 빌드 산출물의 포함 여부를 확인한다. 커밋·병합은 사용자가 직접 진행한다.
 
 ### 22.2 현재 확인된 구현 사항
 
@@ -1674,19 +1637,22 @@ Git에서 제외한다.
 - StageLinkApplication의 SecurityConfig 명시 등록
 - front 디렉터리 편입
 - Vite 빌드 결과물 자동 배치
-- Thymeleaf 진입 HTML 자동 복사
-- MainReactController 구현
-- Spring Boot에서 React 메인 화면 진입
-- 실행형 JAR 결과물 확인
+- MainReactController와 MemberReactController의 업무별 진입 HTML 반환, React Router 내부 이동
+- DB 회원 인증, Axios 및 CSRF 연동, 가입·조회·수정, 탈퇴 기본 로직과 접근 차단
+- 로그인·가입·정보 수정 화면의 항목별 검증, 비밀번호 표시 전환, 중복확인 API와 버튼, 모바일 헤더와 마이페이지 메뉴
+- Spring Boot 메인 화면 진입과 실행형 JAR 결과물은 초기 개발 단계 확인 기록이다.
 
-### 22.3 아직 구현 또는 검증되지 않은 사항
+### 22.3 검증 결과와 남은 범위
 
-- Member 외 후속 업무 Entity 및 Repository
-- 실제 회원 인증과 연계한 본인 API 검증 및 탈퇴 제한 검증
-- 회원 기반 Spring Security 연동
-- 회원 외 업무별 ReactController 및 RestController
-- Axios 실제 API 연동
-- 업무별 화면 매핑 전환
+- 사용자 실행 보고: 기존 회원 기능 통합 테스트, 프런트 입력 검증과 H2 테스트를 통과했다. 가입·수정에서 DB UNIQUE 제약에 따른 중복 저장 방지와 트랜잭션 롤백을 확인했다.
+- 사용자 빌드 및 산출물 대조: postbuild 수정 후 npm run build를 완료했다. static/react/index.html과 main·member 템플릿의 SHA-256이 같고 참조 JS·CSS가 존재하며 신규 마이페이지 메뉴 경로가 번들에 포함됐다.
+- 정적 확인: 5개 회원 URL을 하나의 memberView()에 매핑했고 React Router에도 같은 경로가 있다. 위 결과는 최종 변경 후 서버 실행 검증과 구분한다.
+- 최종 실행 확인 대상: 다시 빌드한 Spring Boot에서 회원 URL 직접 접근·새로고침, 세션 복구, 신규 중복확인 API 및 입력 변경 후 재확인, 본인 이메일 유지, 마이페이지와 준비 중 메뉴의 내부 이동을 확인한다.
+- 탈퇴 거래 제한과 DELETE API 개방은 예매·티켓·양도 연동 후 별도로 검증한다.
+
+### 22.4 후속 개발 및 검증 대상
+
+- 회원 외 업무별 Entity, Repository, ReactController, RestController와 실제 API 연동
 - 좌석 선점 및 만료
 - 결제 및 티켓 발급
 - 공식 양도 및 정산
@@ -1699,10 +1665,10 @@ Git에서 제외한다.
 
 10회차부터 진행한 회원 개발의 기준이다. 기존 브랜치와 작성한 클래스는 재사용한다.
 
-### 23.1 작업 시작
+### 23.1 회원 기능 착수 당시 절차
 
 1. Git 상태 및 현재 브랜치 확인
-2. feature/member 브랜치 생성 안내
+2. feature/member 브랜치에서 작업 시작
 3. member 테이블 DDL 및 설계 명세 검토
 4. 회원 기능 범위와 데이터 흐름 설명
 5. 패키지 및 클래스 작성 준비
@@ -1740,58 +1706,36 @@ MemberRestriction 및 Organizer 관련 클래스는 기능 범위와 구현 시�
 
 실제 schema-h2.sql과 대조하여 구현한다.
 
-### 23.4 회원 기능 구현 범위
+### 23.4 13회차 기준 회원 구현 범위
 
-- 회원 Entity 및 DTO 작성
-- 회원 Repository 작성
-- 회원가입
-- 중복 아이디 및 이메일 검증
-- 비밀번호 해시 저장
-- 회원정보 조회
-- 회원정보 수정
-- 회원탈퇴
-- 회원 화면 진입 및 REST API 연결
-- 회원 관련 테스트
+- 회원 PK는 IDENTITY, 역할·상태는 문자열로 매핑한다. 생성·수정·탈퇴 시각은 Service에서 UTC 기준으로 관리한다.
+- 회원가입은 POST /api/members, 본인 조회·수정은 GET·PUT /api/members/me를 사용한다. 회원가입 역할과 상태는 서버가 USER와 ACTIVE로 지정한다.
+- MemberDTO의 비밀번호는 WRITE_ONLY다. 가입은 @Validated(MemberDTO.Signup.class), 수정은 @Valid로 검증한다. 비밀번호를 변경하지 않으면 기존 해시를 유지한다. 상세 기준은 12.3절에 따른다.
+- 인증과 세션 처리는 14절, 중복확인과 저장 무결성은 16.4절, 업무별 HTML과 Axios 연동은 18절을 따른다.
+- 회원탈퇴는 WITHDRAWN 상태와 탈퇴 시각을 기록하는 기본 로직만 구현했다. 거래 제한 검증 전까지 화면은 안내만 제공하고 DELETE /api/members/me는 차단한다.
 
-실제 로그인 및 세션 기반 Spring Security 연동은 회원 데이터 기반 기능을 구현한 후 별도 인증 단계에서 진행하는 방향이다.
+### 23.5 남은 회원 정책
 
-다만 실제 사용자에게 본인 조회, 수정 및 탈퇴 기능을 제공하기 전에 인증 및 소유권 검증을 반드시 연결한다.
-
-임시 H2 개발용 사용자나 클라이언트가 전달한 회원 ID만으로 실제 회원 권한을 허용하지 않는다.
-
-### 23.5 회원 구현 시 우선 결정할 사항
-
-- 회원 PK 생성 전략
-- 회원 역할 및 상태 Enum 처리
-- 생성일 및 수정일 관리
-- DTO의 비밀번호 입력 및 응답 분리
-- PasswordEncoder 공통 Bean 연동
-- 아이디 및 이메일 정규화
-- 탈퇴 회원의 재가입 정책
-- 회원 API 경로 및 CRUD 메서드명
-- 회원별 Thymeleaf 진입 템플릿 구조
-
-위 내용을 사전에 임의로 확정하지 않는다.
+- 아이디·이메일의 대소문자 정규화와 탈퇴 후 재가입 정책은 별도 확정한다.
+- 제재 및 주최자 관련 처리는 실제 업무 구현 시 범위를 정한다.
 
 ## 24. 이후 개발 순서
 
-회원 기능 이후에는 다음 업무 흐름을 기준으로 개발을 검토한다.
+13회차 최종 확인 후 14회차는 공연·공연장·회차 조회부터 시작한다. 아래 번호는 업무 순서다.
 
-1. 회원가입 및 회원정보 관리
-2. 로그인, 로그아웃 및 인증·인가
-3. 공연, 공연장 및 회차 조회
-4. 좌석, 등급 및 가격 조회
-5. 좌석 선점 및 예매
-6. 모의 결제
-7. 티켓 및 입장 코드 발급
-8. 입장 확인
-9. 공식 양도 및 소유권 이전
-10. 취소 및 모의 환불
-11. 정산 및 운영 관리
-12. 부가 기능
-13. AI 에이전트 연동
-14. Oracle 데이터베이스 연동
-15. 통합 및 인수 검증
+1. 공연, 공연장 및 회차 조회
+2. 좌석, 등급 및 가격 조회
+3. 좌석 선점 및 예매
+4. 모의 결제
+5. 티켓 및 입장 코드 발급
+6. 입장 확인
+7. 공식 양도 및 소유권 이전
+8. 취소 및 모의 환불
+9. 정산 및 운영 관리
+10. 부가 기능
+11. AI 에이전트 연동
+12. Oracle 데이터베이스 연동
+13. 통합 및 인수 검증
 
 구체적인 회차 및 우선순위는 실제 개발 진행 상태와 사용자 결정에 따라 조정한다.
 
@@ -1873,13 +1817,9 @@ docs/reference/schema.json은 문서 생성용 보조 자료이며 실행 DDL �
 
 ### 회원 및 인증
 
-- PasswordEncoder의 인증 연동 세부 설정
-- 로그인 및 로그아웃 API
-- SecurityContext 및 인증 주체 조회 방식
-- CSRF 및 CORS 처리
-- formLogin 및 httpBasic 최종 사용 여부
-- 공개 및 보호 URL
-- 탈퇴 후 재가입 정책
+- 탈퇴 후 재가입, 거래 중 탈퇴 제한과 제재 적용 기준
+- 신규 업무의 공개·보호 URL 및 Oracle 환경 보안 정책
+- 외부 출처가 필요한 경우 CORS 설정과 운영 환경의 중복확인 요청 제한
 
 ### Entity 및 Repository
 
@@ -1909,15 +1849,19 @@ docs/reference/schema.json은 문서 생성용 보조 자료이며 실행 DDL �
 - JDBC UTC 시간대 설정
 - 개발 및 운영 로그 분리
 - Oracle DDL 및 실제 DB 연결
-- 업무별 Thymeleaf 템플릿
-- React JSX 엔트리 구성
-- Axios Interceptor 상세 정책
-- React Router 단계적 전환
+- 후속 업무별 Axios 오류 처리 및 재시도 정책
 - Gradle과 npm 빌드 통합 여부
 
 미확정 사항을 확정된 설계 규칙으로 임의 적용하지 않는다.
 
 ## 28. 개발 진행 및 결과 보고
+
+모든 도메인에서 주요 구현 결정을 내리거나 변경할 때는 해당 회차·날짜와 함께 이 문서의 관련 절 또는 프로젝트에서 관리하는 개발 기록에 근거를 남긴다. 대화에서 설명한 내용도 문서에 반영한다. 12.3절을 예시로 사용한다.
+
+- 어떤 요구사항과 위험을 고려했으며 어떤 대안 중 왜 이 방법을 선택했는지 기록한다.
+- 실제 파일·메서드·API와 연결해 기술의 역할, 검증 책임, 조건·수치의 근거와 적용 예외를 설명한다.
+- 정상·경계·실패 사례별 기대 결과와 실제 확인 결과를 구분한다. 정적 검토와 미실행 항목을 명시하고 후속 검증 시 결과를 갱신한다.
+- 정책이 바뀌면 기존 결정의 변경 이유와 영향 범위를 남긴다. 비밀번호·토큰 등 실제 민감값은 기록하지 않는다.
 
 각 기능 개발 및 검토는 다음 흐름을 기본으로 한다.
 
