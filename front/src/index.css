@@ -355,6 +355,41 @@ footer {
 .bk .sl-card-text { padding: 12px 0 0; gap: 3px; }
 .bk .sl-card-text h3 { margin: 0 0 3px; font-size: 16px; line-height: 1.4; }
 .bk .sl-card-text p { margin: 0; font-size: 13px; }
+.bk-view {
+  display: flex;
+  align-items: center;
+  border-left: 1px solid #dadde7;
+  padding-left: 6px;
+}
+.bk-view button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  color: #62697c;
+  background: transparent;
+}
+.bk-view button:hover { color: var(--sl-ink); }
+.bk-view button[aria-pressed="true"] { background: #f7e8ec; color: #9e2638; }
+.bk-view button:focus-visible { outline: 2px solid #9e2638; outline-offset: 1px; }
+.bk-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+.bk-list .sl-performance-card {
+  display: grid;
+  grid-template-columns: clamp(104px, 12vw, 146px) minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+  padding: 18px 0;
+  border-bottom: 1px solid #dfe2eb;
+}
+.bk-list .sl-poster { aspect-ratio: 3 / 4; }
+.bk .bk-list .sl-card-text { padding: 0; gap: 4px; }
+.bk-list .bk-category { color: var(--sl-muted); margin-left: 10px; font-weight: 500; }
+@media (max-width: 859px) {
+  .bk-list { grid-template-columns: minmax(0, 1fr); }
+  .bk-list .sl-performance-card { grid-template-columns: clamp(92px, 27vw, 135px) minmax(0, 1fr); gap: 14px; }
+}
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .bk .sl-poster { transition: transform .25s ease; }
   .bk .sl-performance-card:hover .sl-poster { transform: scale(1.04); }
@@ -371,9 +406,12 @@ footer {
   .bk .bk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 10px; }
   .bk .sl-card-text { padding-top: 9px; }
   .bk .sl-card-text h3 { font-size: 15px; }
-  .bk-tabs { justify-content: space-between; gap: 10px; }
+  .bk-tabs { justify-content: flex-start; gap: clamp(12px, 4vw, 20px); }
+  .bk-tabs button { font-size: clamp(14px, 4vw, 16px); }
+  .bk-genres { scrollbar-width: none; }
   .bk .bk-liner { font-size: 14px; }
-  .bk .row-actions { gap: 12px; }
+  .bk .row-actions { gap: 10px; }
+  .bk-view { padding-left: 3px; }
   .bk-options.bk-region { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 

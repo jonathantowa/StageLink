@@ -1,4 +1,5 @@
 import { nextId } from '../utils/demoId'
+import api from './axiosInstance'
 import { timestamp } from '../utils/commonValidation'
 
 // 시연 시간입니다. API 연동 시 서버의 holdExpiresAt과 serverNow를 사용합니다.
@@ -39,8 +40,18 @@ export function occupiedSeats(bookings, showId, session) {
   }
   return taken
 }
-export const seatPrice = (session, seat) =>
-  seat.charCodeAt(0) - 65 < session.topRows ? session.topPrice : session.price
+export async function sessionSeats(id, signal) {
+  const { data } = await api.get('/reservations/sessions/' + encodeURIComponent(id) + '/seats', { signal })
+  return data.map(a => ({
+    ...a,
+    label: a.sectionName === '자유입장' ? '입장권 ' + a.seatNumber :
+      a.floorLabel + '층 ' + a.sectionName + '구역 ' + a.rowLabel + '열 ' + a.seatNumber + '번',
+  }))
+}
+
+export const seatPrice = (session, seat) => session.inventory
+  ? session.inventory.get(seat).baseAmount
+  : seat.charCodeAt(0) - 65 < session.topRows ? session.topPrice : session.price
 export function discounted(price, rule) {
   if (!rule) return price
   return Math.max(

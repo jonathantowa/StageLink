@@ -29,16 +29,20 @@ export function Poster({ show: s }) {
     </div>
   )
 }
-export default function PerformanceCard({ show: s, label = s.tag, compact = false }) {
+export default function PerformanceCard({ show: s, label = s.tag, compact = false, listView = false }) {
   return (
     <Link className="sl-performance-card" to={'/performances/' + s.id}>
       <div className="sl-card-cover">
         <Poster show={s} />
       </div>
       <div className="sl-card-text">
-        <span className="sl-card-tag">{compact && label === '예매 기간 진행 중' ? '예매 중' : label}</span>
+        <span className="sl-card-tag">
+          {compact && label === '예매 기간 진행 중' ? '예매 중' : label}
+          {listView && <span className="bk-category">{s.category}</span>}
+        </span>
         <h3>{s.title}</h3>
         <p>{s.venue}</p>
+        {listView && <p>{[s.duration, s.age].filter(Boolean).join(' · ')}</p>}
         <p>{compact ? s.period.replace(/\b(\d{2})(\d{2})-(\d{2})-(\d{2})/g, '$2.$3.$4') : s.period}</p>
       </div>
     </Link>

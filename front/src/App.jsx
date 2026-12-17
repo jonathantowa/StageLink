@@ -166,17 +166,8 @@ export default function App() {
   function setListings(rows) {
     saveListings(rows.map(({ mine, purchased, ...item }) => item))
   }
-  // 실제 조회 결과는 그대로 두고, 시연 화면에만 가상 좌석 배치를 제공한다.
+  // 좌석 화면에서 요청한 회차만 조회한다. 선점·결제 시연용 식별자는 분리한다.
   const previews = useMemo(() => performanceData.shows.map(seatPreview), [performanceData.shows])
-  const previewVenues = useMemo(() => {
-    const byId = new Map()
-    for (const s of previews) {
-      byId.set(s.venueId, {
-        id: s.venueId, name: s.venue, region: s.region, rows: 6, cols: 10, blocked: [],
-      })
-    }
-    return [...byId.values()]
-  }, [previews])
   const props = {
     shows: [...shows, ...previews],
     setShows,
@@ -189,7 +180,7 @@ export default function App() {
     setListings,
     members,
     setMembers,
-    venues: [...venues, ...previewVenues],
+    venues,
     setVenues,
     allBookings,
   }
