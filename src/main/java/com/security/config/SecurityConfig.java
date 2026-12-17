@@ -37,6 +37,7 @@ public class SecurityConfig {
                 // ==================================================
                 // 1. 요청 경로 및 사용자 권한 설정
                 // ==================================================
+
                 .authorizeHttpRequests(auth -> auth
 
                         // 오류 응답을 처리하기 위한 내부 ERROR 디스패치 허용
@@ -55,7 +56,6 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/members/csrf").permitAll()
 
                         // 회원가입 시 아이디 및 이메일 중복확인 API 공개
-                        // 회원정보 수정용 이메일 중복확인 API는 인증된 회원만 접근할 수 있다.
                         .requestMatchers(HttpMethod.GET,
                                 "/api/members/check-login-id",
                                 "/api/members/check-email").permitAll()
@@ -67,7 +67,7 @@ public class SecurityConfig {
                         .requestMatchers("/admin/**", "/api/admin/**").hasRole("ADMIN")
 
                         // 공연 목록, 공연 상세 페이지 및 공연 관련 조회 API 공개
-                        // 비회원도 카테고리, 공연, 공연장, 회차, 좌석, 등급, 가격 및 할인 정책 조회 가능
+                        // 공연장 물리적 좌석 배치, 등급, 가격 및 할인 정책은 기존 공개 범위를 유지한다.
                         .requestMatchers(HttpMethod.GET,
                                 "/performances",
                                 "/performances/{performanceId}",
@@ -81,13 +81,20 @@ public class SecurityConfig {
                                 "/api/performances/{performanceId}/sessions/{sessionId}/prices",
                                 "/api/performances/{performanceId}/discounts").permitAll()
 
-                        // 회차별 판매 좌석 조회 API 공개
-                        // 비회원도 좌석 위치, 등급, 가격, 판매 상태 및 예매 가능 여부 조회 가능
+                        // CAPTCHA 이미지 발급, 새로고침, 검증 및 상태 조회는 로그인 회원만 허용한다.
+                        .requestMatchers("/api/reservations/sessions/{sessionId}/captcha/**").authenticated()
+
+                        // 실시간 판매 좌석 조회는 로그인 회원만 허용한다.
+                        // 회차별 CAPTCHA 인증 여부는 ReservationRestController에서 추가로 검증한다.
                         .requestMatchers(HttpMethod.GET,
-                                "/api/reservations/sessions/{sessionId}/seats").permitAll()
+                                "/api/reservations/sessions/{sessionId}/seats").authenticated()
+
+                        // 좌석 선점은 로그인 및 해당 회차의 CAPTCHA 인증이 필요하다.
+                        // CAPTCHA 검증 이후 기존 멱등성 및 비관적 잠금 기반 선점 업무를 수행한다.
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/reservations/sessions/{sessionId}/hold").authenticated()
 
                         // 별도로 허용하지 않은 요청은 로그인한 사용자만 접근 가능
-                        // 실제 좌석 선점, 예매, 결제, 티켓 및 양도 요청의 인증을 유지한다.
                         .anyRequest().authenticated()
                 )
 
@@ -127,7 +134,7 @@ public class SecurityConfig {
                 // 4. 로그아웃 설정
                 // ==================================================
 
-                // 로그아웃 요청 시 서버 세션을 무효화하고 JSESSIONID 쿠키를 삭제한다.
+                // 로그아웃 시 로그인 세션과 세션에 저장된 CAPTCHA 인증 정보를 모두 폐기한다.
                 // 로그아웃 성공 시 HTTP 204를 반환한다.
                 .logout(logout -> logout
                         .logoutUrl("/api/members/logout")
@@ -141,8 +148,7 @@ public class SecurityConfig {
                 // 5. REST API 인증 실패 응답 설정
                 // ==================================================
 
-                // 인증이 필요한 REST API를 비회원이 요청하면 로그인 페이지로 이동하지 않고,
-                // HTTP 401을 반환하여 React의 Axios 응답 인터셉터에서 처리하도록 한다.
+                // 인증이 필요한 REST API를 비회원이 요청하면 HTTP 401을 반환한다.
                 .exceptionHandling(exception -> exception
                         .defaultAuthenticationEntryPointFor(
                                 new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
