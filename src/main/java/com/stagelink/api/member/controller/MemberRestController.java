@@ -10,7 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
-
+import java.util.Map;
 import java.security.Principal;
 
 @RestController
@@ -73,4 +73,10 @@ public class MemberRestController {
         return csrfToken;
     }
 
+    // 최초 접속 시 회원정보 조회가 필요한지 확인한다.
+    // 비회원도 HTTP 200으로 응답하며 회원정보는 반환하지 않는다.
+    @GetMapping("/session")
+    public Map<String, Boolean> session(Principal principal) {
+        return Map.of("authenticated", principal != null);
+    }
 }

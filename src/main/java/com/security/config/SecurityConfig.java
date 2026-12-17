@@ -55,6 +55,10 @@ public class SecurityConfig {
                         // 비회원도 CSRF 토큰을 조회할 수 있도록 허용
                         .requestMatchers(HttpMethod.GET, "/api/members/csrf").permitAll()
 
+                        // 비회원도 최초 접속 시 로그인 여부를 확인할 수 있도록 세션 조회만 허용한다.
+                        // 회원정보 조회(GET /api/members/me)는 기존과 동일하게 로그인이 필요하다.
+                        .requestMatchers(HttpMethod.GET, "/api/members/session").permitAll()
+
                         // 회원가입 시 아이디 및 이메일 중복확인 API 공개
                         .requestMatchers(HttpMethod.GET,
                                 "/api/members/check-login-id",
