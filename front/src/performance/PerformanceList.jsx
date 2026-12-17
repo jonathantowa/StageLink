@@ -1,6 +1,57 @@
+import { useEffect, useRef, useState } from 'react'
+import { Check, ChevronDown } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import { categories, formatPerformanceTime, isBookingOpen, isBookingUpcoming } from '../api/performanceApi'
 import PerformanceCard from '../common/PerformanceCard'
+
+function FilterMenu({ name, label, value, options, onSelect }) {
+  const [open, setOpen] = useState(false)
+  const root = useRef(null)
+  const trigger = useRef(null)
+  const current = options.find(([key]) => key === value)?.[1] ?? options[0][1]
+
+  useEffect(() => {
+    if (!open) return
+    function closeOutside(event) {
+      if (!root.current?.contains(event.target)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('focusin', closeOutside)
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside)
+      document.removeEventListener('focusin', closeOutside)
+    }
+  }, [open])
+
+  function close() {
+    setOpen(false)
+    trigger.current.focus()
+  }
+
+  return (
+    <div className="bk-filter" ref={root}
+      onKeyDown={(e) => {
+        if (open && e.key === 'Escape') close()
+      }}
+    >
+      <button type="button" ref={trigger} className="bk-trigger"
+        aria-label={label + ' · ' + current} aria-expanded={open}
+        onClick={() => setOpen(!open)}>
+        {current}<ChevronDown size={15} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className={'bk-options bk-' + name} role="group" aria-label={label}>
+          {options.map(([key, text]) => (
+            <button type="button" key={key} aria-pressed={value === key}
+              onClick={() => { close(); onSelect(name, key) }}>
+              {text}{value === key && <Check size={15} aria-hidden="true" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 export default function PerformanceList({ shows, genres = [] }) {
   const [params, setParams] = useSearchParams()
@@ -74,31 +125,23 @@ export default function PerformanceList({ shows, genres = [] }) {
           <div className="bk-liner">
             <strong>총 {results.length}개 공연</strong>
             <div className="row-actions">
-              <select
-                aria-label="지역 선택"
-                value={region}
-                onChange={(e) => update('region', e.target.value)}
-              >
-                <option value="">전체 지역</option>
-                {[...new Set(shows.map((show) => show.region))].map((value) => (
-                  <option key={value}>{value}</option>
-                ))}
-              </select>
-              <select
-                aria-label="정렬 순서"
-                value={order || ''}
-                onChange={(e) => update('sort', e.target.value)}
-              >
-                <option value="">{upcoming ? '오픈순' : '추천순'}</option>
-                <option value="date">공연일순</option>
-                <option value="price">낮은 가격순 (시연)</option>
-              </select>
+              <FilterMenu name="region" label="지역 선택" value={region} onSelect={update}
+                options={[
+                  ['', '전체 지역'],
+                  ...[...new Set(shows.map((show) => show.region))].map((r) => [r, r]),
+                ]} />
+              <FilterMenu name="sort" label="정렬 순서" value={order || ''} onSelect={update}
+                options={[
+                  ['', upcoming ? '오픈순' : '추천순'],
+                  ['date', '공연일순'],
+                  ['price', '낮은 가격순 (시연)'],
+                ]} />
             </div>
           </div>
           <p className="bk-caption">시연용 공연 목록입니다. 일정과 장소는 실제 행사와 다를 수 있습니다.</p>
           <div className="bk-grid">
             {results.map((show) => (
-              <PerformanceCard key={show.id} show={show}
+              <PerformanceCard key={show.id} show={show} compact
                 label={upcoming ? formatPerformanceTime(nextOpen(show)).slice(5) + ' 오픈' : undefined} />
             ))}
           </div>
