@@ -81,6 +81,12 @@ export async function insertMember(data) {
   return toMember(response.data)
 }
 
+// 비회원은 공개 세션 조회만 하고 인증이 필요한 회원정보 조회를 생략한다.
+export async function restoreMember() {
+  const { data } = await api.get('/members/session')
+  return data.authenticated === true ? selectMember() : null
+}
+
 export async function selectMember() {
   const response = await api.get('/members/me')
   return toMember(response.data)

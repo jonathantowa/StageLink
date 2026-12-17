@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { logoutMember } from '../api/memberApi'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
-import { Search, UserRound, Ticket, CalendarDays } from 'lucide-react'
+import { Search, UserRound, CalendarDays } from 'lucide-react'
 export default function Header({ user, setUser }) {
   const go = useNavigate()
   const { pathname, search, hash } = useLocation()
+  const orders = pathname === '/' && ['reservations', 'payment'].includes(new URLSearchParams(search).get('view'))
   const [pending, setPending] = useState(false)
 
   async function logout() {
@@ -53,15 +54,10 @@ export default function Header({ user, setUser }) {
         <div className="sl-header-actions">
           <Link
             className="sl-header-action sl-header-action-desktop"
-            to="/reservations"
+            to="/?view=reservations"
+            aria-current={orders ? 'page' : undefined}
           >
             <CalendarDays size={18} />내 예매
-          </Link>
-          <Link
-            className="sl-header-action sl-header-action-desktop"
-            to="/tickets"
-          >
-            <Ticket size={18} />내 티켓
           </Link>
           <Link className="sl-header-action sl-header-account"
             to={user ? '/member' : '/login?next=' + encodeURIComponent(pathname + search + hash)}>
@@ -84,7 +80,9 @@ export default function Header({ user, setUser }) {
             '/performances': '예매',
             '/transfer': '양도',
             '/ai': 'AI 추천',
-          }).map(([to, label]) => (
+          }).map(([to, label]) => orders && to === '/' ? (
+            <Link key={to} to={to}>{label}</Link>
+          ) : (
             <NavLink end key={to} to={to}>
               {label}
             </NavLink>

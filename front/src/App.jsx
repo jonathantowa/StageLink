@@ -4,8 +4,7 @@ import Header from './common/Header'
 import Navigation from './common/Navigation'
 import AiChatbot from './ai/AiChatbot'
 import { initialShows as catalog, initialVenues, selectPerformanceList, selectCategoryList, seatPreview } from './api/performanceApi'
-import { demoMembers, selectMember } from './api/memberApi'
-import { refreshCsrf } from './api/axiosInstance'
+import { demoMembers, restoreMember } from './api/memberApi'
 import { lazy, Suspense } from 'react'
 import Footer from './common/Footer'
 import Loading from './common/Loading'
@@ -93,8 +92,7 @@ export default function App() {
     }
     async function restoreSession() {
       try {
-        await refreshCsrf()
-        const member = await selectMember()
+        const member = await restoreMember()
         if (active) setUser(member)
       } catch (error) {
         if (active && error.response?.status !== 401) {
@@ -186,13 +184,18 @@ export default function App() {
   }
   const published = props.shows.filter((s) => s.status === '공개')
   const { pathname: p, search, hash } = useLocation()
-  const performanceListPage = p.startsWith('/seats/') || p === '/' || /^\/performances\/?$/.test(p)
+  // Spring에 등록된 공개 진입점으로 새로고침해도 주문 번호와 화면을 복원한다.
+  const query = new URLSearchParams(search)
+  const view = p === '/' ? query.get('view') : null
+  const orderPage = ['reservations', 'payment'].includes(view)
+  const orderId = query.get('reservation')
+  const performanceListPage = p.startsWith('/seats/') || (p === '/' && !orderPage) || /^\/performances\/?$/.test(p)
   const demoPage = /^\/(seats|payment|reservations|tickets|entry|transfer|cancel|cancellations|admin|ai)(\/|$)/i.test(p)
   useEffect(() => {
     window.scrollTo(0, 0)
 
     const titles = {
-      '/': '공연 예매와 티켓 양도',
+      '/': orderPage ? (view === 'payment' ? '결제 준비' : '내 예매') : '공연 예매와 티켓 양도',
       '/login': '로그인',
       '/signup': '회원가입',
       '/member': '마이페이지',
@@ -207,7 +210,7 @@ export default function App() {
             ? '공연 상세정보'
             : '공연 예매와 티켓 양도')
     )
-  }, [p])
+  }, [p, search, orderPage, view])
   const operatorPage = /^\/(admin|entry)(\/|$)/i.test(p)
   const operator = ['관리자', '주최자'].includes(user?.role)
   const admin = user?.role === '관리자'
@@ -220,7 +223,7 @@ export default function App() {
   const adminPage = /^\/admin(\/|$)/i.test(p)
   const gated =
       !user &&
-      (operatorPage || p.startsWith('/seats/') || /^\/(member|tickets|reservations|cancel|cancellations|transfer\/(new|history|orders))\b/i.test(
+      (orderPage || operatorPage || p.startsWith('/seats/') || /^\/(member|tickets|reservations|cancel|cancellations|transfer\/(new|history|orders))\b/i.test(
               p,
           ) ||
           /\/payment\/?$/i.test(p))
@@ -265,7 +268,13 @@ export default function App() {
               <Suspense fallback={<Loading />}>
                 {demoPage && !p.startsWith('/seats/') && <p className="text-center small text-secondary">시연 화면 · 실제 예매, 결제 및 권리 이전은 이루어지지 않습니다.</p>}
                 <Routes>
-                  <Route path="/" element={<Main shows={performanceData.shows} />} />
+                  <Route path="/" element={
+                    view === 'payment' ? <ReservationPayment key={orderId} id={orderId} shows={performanceData.shows} /> :
+                    view === 'reservations' ? (orderId
+                      ? <ReservationDetail key={orderId} id={orderId} shows={performanceData.shows} />
+                      : <ReservationList shows={performanceData.shows} />)
+                    : <Main shows={performanceData.shows} />
+                  } />
                   <Route path="/performances" element={<PerformanceList shows={performanceData.shows} genres={performanceData.categories} />} />
                   <Route path="/performances/:id" element={<PerformanceDetail key={p} user={user} />} />
                   <Route
@@ -274,15 +283,15 @@ export default function App() {
                   />
                   <Route
                       path="/payment"
-                      element={<ReservationPayment {...props} shows={published} />}
+                      element={<Navigate replace to={'/?view=payment&reservation=' + encodeURIComponent(orderId || '')} />}
                   />
                   <Route
                       path="/reservations"
-                      element={<ReservationList {...props} />}
+                      element={<Navigate replace to="/?view=reservations" />}
                   />
                   <Route
                       path="/reservations/:id"
-                      element={<ReservationDetail {...props} />}
+                      element={<Navigate replace to={'/?view=reservations&reservation=' + encodeURIComponent(p.split('/')[2])} />}
                   />
                   <Route path="/tickets" element={<TicketList {...props} />} />
                   <Route

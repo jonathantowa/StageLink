@@ -1,9 +1,4 @@
-import { nextId } from '../utils/demoId'
 import api from './axiosInstance'
-import { timestamp } from '../utils/commonValidation'
-
-// 시연 시간입니다. API 연동 시 서버의 holdExpiresAt과 serverNow를 사용합니다.
-const demoHoldMs = 5 * 60 * 1000
 
 export function seatGrid(venue) {
   return Array.from({ length: venue.rows }, (_, r) =>
@@ -41,6 +36,16 @@ export function occupiedSeats(bookings, showId, session) {
   return taken
 }
 const sessionPath = id => '/reservations/sessions/' + encodeURIComponent(id)
+
+// 선점 시 생성한 주문을 조회한다. 결제 준비도 상태 변경 없는 GET 요청이다.
+export async function selectReservations(signal) {
+  return (await api.get('/reservations', { signal })).data
+}
+
+export async function selectReservation(id, checkout, signal) {
+  const path = '/reservations/' + encodeURIComponent(id)
+  return (await api.get(checkout ? path + '/checkout' : path, { signal })).data
+}
 
 export async function venueSeats(id, signal) {
   return (await api.get('/performances/' + encodeURIComponent(id) + '/venue/seats', { signal })).data
@@ -89,32 +94,6 @@ export function discounted(price, rule) {
   )
 }
 
-export function makeHold(show, session, memberId, seats, rule) {
-  const [date, time] = session.start.split('T')
-  const seatPrices = Object.fromEntries(
-    seats.map((seat) => [seat, discounted(seatPrice(session, seat), rule)]),
-  )
-  const now = Date.now()
-  const deadline = Math.min(now + demoHoldMs, timestamp(session.close || session.start))
-  return {
-    id: nextId(),
-    memberId,
-    showId: show.id,
-    sessionId: session.id,
-    date,
-    time,
-    seats,
-    seat: seats.join(', '),
-    amount: Object.values(seatPrices).reduce((a, b) => a + b, 0),
-    seatPrices,
-    status: '결제대기',
-    discount: rule?.name,
-    cancelAt: session.cancel,
-    policy: show.policy,
-    createdAt: new Date(now).toISOString(),
-    holdExpiresAt: new Date(deadline).toISOString(),
-  }
-}
 export function remaining(t, id, bookings, memberId) {
   const count = bookings
     .filter(

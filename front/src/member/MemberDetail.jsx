@@ -1,10 +1,10 @@
 import { pendingMenus } from './ComingSoon'
 import { Link } from 'react-router'
-import { CalendarDays, Ticket, ArrowLeftRight, ChevronRight, ReceiptText, Sparkles } from 'lucide-react'
+import { CalendarDays, Clock, ArrowLeftRight, ChevronRight, ReceiptText, Sparkles } from 'lucide-react'
 
 const shortcuts = [
-  ['/reservations', '내 예매', CalendarDays],
-  ['/tickets', '모바일 티켓', Ticket],
+  ['/?view=reservations', '내 예매', CalendarDays],
+  ['/?view=reservations&tab=pending', '결제 대기', Clock],
   ['/transfer/history', '양도 내역', ArrowLeftRight],
 ]
 
@@ -17,7 +17,7 @@ export default function MemberDetail({ user }) {
           <strong>{user.name}님</strong>
           <Link to="/member/edit">회원정보 수정 <ChevronRight size={15} /></Link>
         </div>
-        <nav aria-label="나의 티켓">
+        <nav aria-label="예매 및 양도">
           {shortcuts.map(([path, label, Icon]) => (
             <Link key={path} to={path}>
               <Icon size={25} strokeWidth={1.7} aria-hidden="true" />
