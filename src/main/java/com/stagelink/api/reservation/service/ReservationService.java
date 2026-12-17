@@ -333,6 +333,104 @@ public class ReservationService {
 
 
     // ==================================================
+    // 2-1. 회원별 예매 주문 조회 및 결제 준비
+    // ==================================================
+
+    // member, reservation, reservation_item 테이블에서 본인의 전체 예매 내역을 조회한다.
+    // 취소 및 만료 주문도 포함하며 최신 주문부터 반환한다.
+    public List<ReservationDTO> selectReservationList(Principal principal) {
+        Member member = findReservationMember(principal);
+        List<Reservation> reservations = reservationRepository
+                .findByMemberIdOrderByCreatedAtDescReservationIdDesc(member.getMemberId());
+        return reservations.stream()
+                .map(reservation -> toReservationDTO(reservation,
+                        reservationItemRepository.findByReservationIdOrderBySessionSeatIdAsc(reservation.getReservationId())))
+                .toList();
+    }
+
+    // reservation_id와 member_id를 함께 검증하여 본인의 주문 및 상세만 반환한다.
+    public ReservationDTO selectReservation(Long reservationId, Principal principal) {
+        Member member = findReservationMember(principal);
+        Reservation reservation = reservationRepository
+                .findByReservationIdAndMemberId(reservationId, member.getMemberId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "예매 주문을 찾을 수 없습니다."));
+        List<ReservationItem> reservationItems = reservationItemRepository
+                .findByReservationIdOrderBySessionSeatIdAsc(reservationId);
+        return toReservationDTO(reservation, reservationItems);
+    }
+
+    // 기존 PENDING 주문의 결제 가능 여부를 조회한다.
+    // reservation, reservation_item, session_seat의 상태 및 선점 소유 관계를 확인한다.
+    // 신규 주문 생성이나 상태 변경은 수행하지 않는다.
+    public ReservationDTO selectCheckout(Long reservationId, Principal principal) {
+        Member member = findReservationMember(principal);
+        Reservation reservation = reservationRepository
+                .findByReservationIdAndMemberId(reservationId, member.getMemberId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "예매 주문을 찾을 수 없습니다."));
+
+        if (!"PENDING".equals(reservation.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "결제 가능한 예매 주문이 아닙니다.");
+        }
+
+        // 스케줄러 실행 이전이라도 선점 시간이 종료된 주문은 차단한다.
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        if (!reservation.getHoldExpiresAt().isAfter(now)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "좌석 선점 시간이 만료되었습니다.");
+        }
+
+        List<ReservationItem> reservationItems = reservationItemRepository
+                .findByReservationIdOrderBySessionSeatIdAsc(reservationId);
+        if (reservationItems.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "예매 상세 정보가 없습니다.");
+        }
+
+        // 모든 예매 상세와 판매 좌석의 상태 및 소유 관계를 확인한다.
+        for (ReservationItem item : reservationItems) {
+            if (!"PENDING".equals(item.getStatus())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "결제 가능한 예매 상세가 아닙니다.");
+            }
+            SessionSeat sessionSeat = sessionSeatRepository.findById(item.getSessionSeatId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "판매 좌석 정보를 찾을 수 없습니다."));
+            if (!reservation.getSessionId().equals(sessionSeat.getSessionId())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "예매 주문과 좌석의 회차가 일치하지 않습니다.");
+            }
+            if (!"HELD".equals(sessionSeat.getStatus())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "좌석 선점 상태가 유효하지 않습니다.");
+            }
+            ReservationItem activeItem = reservationItemRepository
+                    .findBySessionSeatIdAndStatusIn(sessionSeat.getSessionSeatId(), List.of("PENDING", "VALID"))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "유효한 좌석 선점 정보가 없습니다."));
+            if (!reservationId.equals(activeItem.getReservationId())
+                    || !item.getReservationItemId().equals(activeItem.getReservationItemId())
+                    || !"PENDING".equals(activeItem.getStatus())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "좌석 선점 소유 관계가 일치하지 않습니다.");
+            }
+        }
+
+        // 조회 도중 만료된 주문을 차단한다.
+        if (!reservation.getHoldExpiresAt().isAfter(LocalDateTime.now(ZoneOffset.UTC))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "좌석 선점 시간이 만료되었습니다.");
+        }
+
+        // 실제 결제에서는 비관적 잠금을 획득한 후 모든 조건을 다시 검증한다.
+        return toReservationDTO(reservation, reservationItems);
+    }
+
+    // Principal의 로그인 ID로 member 테이블의 정상 회원을 확인한다.
+    private Member findReservationMember(Principal principal) {
+        if (principal == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다.");
+        }
+        Member member = memberRepository.findByLoginId(principal.getName())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "회원 정보를 찾을 수 없습니다."));
+        if (!"ACTIVE".equals(member.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "이용할 수 없는 회원입니다.");
+        }
+        return member;
+    }
+
+
+    // ==================================================
     // 3. 선점 만료 및 자동 복구
     // ==================================================
 

@@ -49,4 +49,18 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Reservation> findByReservationId(Long reservationId);
 
+    // 로그인 회원의 전체 예매 주문 목록 조회
+    // 사용 기능: ReservationService.selectReservationList()
+    // reservation 테이블에서 member_id가 일치하는 주문을 조회한다.
+    // 취소 및 만료된 예매 이력도 확인할 수 있도록 상태 조건은 적용하지 않는다.
+    // created_at 내림차순, reservation_id 내림차순으로 최신 주문부터 반환한다.
+    List<Reservation> findByMemberIdOrderByCreatedAtDescReservationIdDesc(Long memberId);
+
+    // 로그인 회원의 특정 예매 주문 상세 조회
+    // 사용 기능: ReservationService.selectReservation(), selectCheckout()
+    // reservation 테이블에서 reservation_id와 member_id가 모두 일치하는 주문을 조회한다.
+    // 다른 회원의 예매 주문에 대한 접근을 방지한다.
+    // 단순 조회이므로 비관적 잠금을 적용하지 않는다.
+    Optional<Reservation> findByReservationIdAndMemberId(Long reservationId, Long memberId);
+
 }
