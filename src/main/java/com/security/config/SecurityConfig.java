@@ -15,45 +15,102 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
+// Spring Security 인증, 인가, 비밀번호 암호화 및 세션 관련 보안 설정을 담당한다.
 @Configuration
 public class SecurityConfig {
 
+    // 회원 비밀번호 암호화 및 로그인 시 비밀번호 검증에 사용할 BCryptPasswordEncoder를 등록한다.
+    // 사용 기능: MemberService의 회원가입, 비밀번호 변경 및 Spring Security 인증
     @Bean
     public PasswordEncoder passwordEncoder() {
 
         return new BCryptPasswordEncoder();
     }
 
+    // H2 개발 환경의 Spring Security 필터 체인 설정
+    // 사용자 역할 및 요청 경로에 따른 접근 권한, 로그인, 로그아웃, CSRF 보호를 설정한다.
     @Bean
     @Profile("h2")
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
         http
+                // ==================================================
+                // 1. 요청 경로 및 사용자 권한 설정
+                // ==================================================
                 .authorizeHttpRequests(auth -> auth
+
+                        // 오류 응답을 처리하기 위한 내부 ERROR 디스패치 허용
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+
+                        // H2 콘솔은 ADMIN 권한을 가진 사용자만 접근 허용
                         .requestMatchers(PathRequest.toH2Console()).hasRole("ADMIN")
+
+                        // 메인, 로그인, 회원가입 페이지 및 React 정적 리소스 공개
                         .requestMatchers("/", "/login", "/signup", "/react/**").permitAll()
+
+                        // 비회원의 회원가입 요청 허용
                         .requestMatchers(HttpMethod.POST, "/api/members").permitAll()
+
+                        // 비회원도 CSRF 토큰을 조회할 수 있도록 허용
                         .requestMatchers(HttpMethod.GET, "/api/members/csrf").permitAll()
-                        // 가입 전에도 중복확인이 가능하도록 가입용 GET 두 개만 공개한다. 수정용 조회는 인증이 필요하다.
-                        .requestMatchers(HttpMethod.GET, "/api/members/check-login-id",
-                                "/api/members/check-email").permitAll()
-                        .requestMatchers(HttpMethod.DELETE, "/api/members/me").denyAll()
-                        .requestMatchers("/admin/**", "/api/admin/**").hasRole("ADMIN")
+
+                        // 회원가입 시 아이디 및 이메일 중복확인 API 공개
+                        // 회원정보 수정용 이메일 중복확인 API는 인증된 회원만 접근할 수 있다.
                         .requestMatchers(HttpMethod.GET,
-                                "/performances", "/performances/{performanceId}",
-                                "/api/performances", "/api/performances/categories",
+                                "/api/members/check-login-id",
+                                "/api/members/check-email").permitAll()
+
+                        // 진행 중인 예매, 티켓, 양도 및 환불 거래 제한 검증 구현 전까지 회원탈퇴 차단
+                        .requestMatchers(HttpMethod.DELETE, "/api/members/me").denyAll()
+
+                        // 관리자 페이지 및 관리자 API는 ADMIN 권한을 가진 사용자만 접근 허용
+                        .requestMatchers("/admin/**", "/api/admin/**").hasRole("ADMIN")
+
+                        // 공연 목록, 공연 상세 페이지 및 공연 관련 조회 API 공개
+                        // 비회원도 카테고리, 공연, 공연장, 회차, 좌석, 등급, 가격 및 할인 정책 조회 가능
+                        .requestMatchers(HttpMethod.GET,
+                                "/performances",
+                                "/performances/{performanceId}",
+                                "/api/performances",
+                                "/api/performances/categories",
                                 "/api/performances/{performanceId}",
                                 "/api/performances/{performanceId}/venue",
-                                "/api/performances/{performanceId}/sessions").permitAll()
+                                "/api/performances/{performanceId}/sessions",
+                                "/api/performances/{performanceId}/venue/seats",
+                                "/api/performances/{performanceId}/grades",
+                                "/api/performances/{performanceId}/sessions/{sessionId}/prices",
+                                "/api/performances/{performanceId}/discounts").permitAll()
+
+                        // 회차별 판매 좌석 조회 API 공개
+                        // 비회원도 좌석 위치, 등급, 가격, 판매 상태 및 예매 가능 여부 조회 가능
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/reservations/sessions/{sessionId}/seats").permitAll()
+
+                        // 별도로 허용하지 않은 요청은 로그인한 사용자만 접근 가능
+                        // 실제 좌석 선점, 예매, 결제, 티켓 및 양도 요청의 인증을 유지한다.
                         .anyRequest().authenticated()
                 )
+
+                // ==================================================
+                // 2. CSRF 보호 설정
+                // ==================================================
+
+                // CSRF 보호를 유지하고 H2 콘솔 요청만 검사 대상에서 제외한다.
                 .csrf(csrf -> csrf
                         .ignoringRequestMatchers(PathRequest.toH2Console())
                 )
+
+                // H2 콘솔의 프레임 출력을 위해 동일 출처의 프레임 사용을 허용한다.
                 .headers(headers -> headers
                         .frameOptions(frame -> frame.sameOrigin())
                 )
+
+                // ==================================================
+                // 3. 로그인 및 세션 인증 설정
+                // ==================================================
+
+                // React 로그인 화면 및 Spring Security의 폼 로그인 처리를 연결한다.
+                // 로그인 성공 시 HTTP 204, 인증 실패 시 HTTP 401을 반환한다.
                 .formLogin(login -> login
                         .loginPage("/login")
                         .loginProcessingUrl("/api/members/login")
@@ -65,6 +122,13 @@ public class SecurityConfig {
                                 response.setStatus(HttpServletResponse.SC_UNAUTHORIZED))
                         .permitAll()
                 )
+
+                // ==================================================
+                // 4. 로그아웃 설정
+                // ==================================================
+
+                // 로그아웃 요청 시 서버 세션을 무효화하고 JSESSIONID 쿠키를 삭제한다.
+                // 로그아웃 성공 시 HTTP 204를 반환한다.
                 .logout(logout -> logout
                         .logoutUrl("/api/members/logout")
                         .invalidateHttpSession(true)
@@ -72,6 +136,13 @@ public class SecurityConfig {
                         .logoutSuccessHandler((request, response, authentication) ->
                                 response.setStatus(HttpServletResponse.SC_NO_CONTENT))
                 )
+
+                // ==================================================
+                // 5. REST API 인증 실패 응답 설정
+                // ==================================================
+
+                // 인증이 필요한 REST API를 비회원이 요청하면 로그인 페이지로 이동하지 않고,
+                // HTTP 401을 반환하여 React의 Axios 응답 인터셉터에서 처리하도록 한다.
                 .exceptionHandling(exception -> exception
                         .defaultAuthenticationEntryPointFor(
                                 new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
