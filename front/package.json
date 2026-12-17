@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "postbuild": "node --input-type=commonjs -e \"const fs = require('node:fs'); const src = '../src/main/resources/static/react/index.html'; ['main', 'member'].forEach(name => fs.copyFileSync(src, '../src/main/resources/templates/' + name + '/' + name + '_axiosreact.html'))\"",
+    "postbuild": "node --input-type=commonjs -e \"const fs = require('node:fs'); const html = fs.readFileSync('../src/main/resources/static/react/index.html', 'utf8'); const titles = { main: '공연 예매와 티켓 양도', member: '회원 서비스', performance: '공연 조회 및 예매' }; for (const [domain, title] of Object.entries(titles)) { const dir = '../src/main/resources/templates/' + domain; fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(dir + '/' + domain + '_axiosreact.html', html.replace(/<title>.*?<\\/title>/, '<title>StageLink | ' + title + '</title>'), 'utf8'); }\"",
     "preview": "vite preview"
   },
   "dependencies": {

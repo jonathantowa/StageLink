@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+<title>윈터 심포니</title>
+<defs><linearGradient id="bg" x2="0.4" y2="1"><stop stop-color="#2c567e"/><stop offset="1" stop-color="#13133e"/></linearGradient></defs>
+<rect width="600" height="800" fill="url(#bg)"/>
+<g text-anchor="middle" fill="#fcf2dc" font-family="Arial, sans-serif">
+<text x="300" y="63" font-size="18" letter-spacing="6">CLASSICAL</text>
+<path d="M40 57H132M468 57H560" stroke="#fcf2dc" opacity=".65"/>
+<g transform="rotate(0 300 355)">
+<path d="M300 355V130M300 216l-44 -44M300 216l44 -44M300 276l-70 -69M300 276l70 -69" fill="none" stroke="#fcf2dc" stroke-width="6"/>
+</g>
+<g transform="rotate(60 300 355)">
+<path d="M300 355V130M300 216l-44 -44M300 216l44 -44M300 276l-70 -69M300 276l70 -69" fill="none" stroke="#fcf2dc" stroke-width="6"/>
+</g>
+<g transform="rotate(120 300 355)">
+<path d="M300 355V130M300 216l-44 -44M300 216l44 -44M300 276l-70 -69M300 276l70 -69" fill="none" stroke="#fcf2dc" stroke-width="6"/>
+</g>
+<g transform="rotate(180 300 355)">
+<path d="M300 355V130M300 216l-44 -44M300 216l44 -44M300 276l-70 -69M300 276l70 -69" fill="none" stroke="#fcf2dc" stroke-width="6"/>
+</g>
+<g transform="rotate(240 300 355)">
+<path d="M300 355V130M300 216l-44 -44M300 216l44 -44M300 276l-70 -69M300 276l70 -69" fill="none" stroke="#fcf2dc" stroke-width="6"/>
+</g>
+<g transform="rotate(300 300 355)">
+<path d="M300 355V130M300 216l-44 -44M300 216l44 -44M300 276l-70 -69M300 276l70 -69" fill="none" stroke="#fcf2dc" stroke-width="6"/>
+</g>
+<g transform="rotate(0 300 355)">
+<g transform="translate(300 182) scale(0.6)">
+<path d="M0 -24Q2 -2 18 0Q2 2 0 24Q-2 2 -18 0Q-2 -2 0 -24" fill="#fcf2dc" stroke="none" stroke-width="1"/>
+</g>
+</g>
+<g transform="rotate(30 300 355)">
+<g transform="translate(300 182) scale(0.6)">
+<path d="M0 -24Q2 -2 18 0Q2 2 0 24Q-2 2 -18 0Q-2 -2 0 -24" fill="#fcf2dc" stroke="none" stroke-width="1"/>
+</g>
+</g>
+<g transform="rotate(60 300 355)">
+<g transform="translate(300 182) scale(0.6)">
+<path d="M0 -24Q2 -2 18 0Q2 2 0 24Q-2 2 -18 0Q-2 -2 0 -24" fill="#fcf2dc" stroke="none" stroke-width="1"/>
+</g>
+</g>
+<g transform="rotate(90 300 355)">
+<g transform="translate(300 182) scale(0.6)">
+<path d="M0 -24Q2 -2 18 0Q2 2 0 24Q-2 2 -18 0Q-2 -2 0 -24" fill="#fcf2dc" stroke="none" stroke-width="1"/>
+</g>
+</g>
+<g transform="rotate(120 300 355)">
+<g transform="translate(300 182) scale(0.6)">
+<path d="M0 -24Q2 -2 18 0Q2 2 0 24Q-2 2 -18 0Q-2 -2 0 -24" fill="#fcf2dc" stroke="none" stroke-width="1"/>
+</g>
+</g>
+<g transform="rotate(150 300 355)">
+<g transform="translate(300 182) scale(0.6)">
+<path d="M0 -24Q2 -2 18 0Q2 2 0 24Q-2 2 -18 0Q-2 -2 0 -24" fill="#fcf2dc" stroke="none" stroke-width="1"/>
+</g>
+</g>
+<g transform="rotate(180 300 355)">
+<g transform="translate(300 182) scale(0.6)">
+<path d="M0 -24Q2 -2 18 0Q2 2 0 24Q-2 2 -18 0Q-2 -2 0 -24" fill="#fcf2dc" stroke="none" stroke-width="1"/>
+</g>
+</g>
+<g transform="rotate(210 300 355)">
+<g transform="translate(300 182) scale(0.6)">
+<path d="M0 -24Q2 -2 18 0Q2 2 0 24Q-2 2 -18 0Q-2 -2 0 -24" fill="#fcf2dc" stroke="none" stroke-width="1"/>
+</g>
+</g>
+<g transform="rotate(240 300 355)">
+<g transform="translate(300 182) scale(0.6)">
+<path d="M0 -24Q2 -2 18 0Q2 2 0 24Q-2 2 -18 0Q-2 -2 0 -24" fill="#fcf2dc" stroke="none" stroke-width="1"/>
+</g>
+</g>
+<g transform="rotate(270 300 355)">
+<g transform="translate(300 182) scale(0.6)">
+<path d="M0 -24Q2 -2 18 0Q2 2 0 24Q-2 2 -18 0Q-2 -2 0 -24" fill="#fcf2dc" stroke="none" stroke-width="1"/>
+</g>
+</g>
+<g transform="rotate(300 300 355)">
+<g transform="translate(300 182) scale(0.6)">
+<path d="M0 -24Q2 -2 18 0Q2 2 0 24Q-2 2 -18 0Q-2 -2 0 -24" fill="#fcf2dc" stroke="none" stroke-width="1"/>
+</g>
+</g>
+<g transform="rotate(330 300 355)">
+<g transform="translate(300 182) scale(0.6)">
+<path d="M0 -24Q2 -2 18 0Q2 2 0 24Q-2 2 -18 0Q-2 -2 0 -24" fill="#fcf2dc" stroke="none" stroke-width="1"/>
+</g>
+</g>
+<circle cx="300" cy="355" r="202" stroke="#fcf2dc" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="32" fill="#83ccdd"/>
+<text x="300" y="672" font-size="64" letter-spacing="-2" font-family="Batang, serif" font-weight="bold">윈터 심포니</text>
+<text x="300" y="719" font-size="17" letter-spacing="2">AN EVENING WITH THE ORCHESTRA</text>
+<text x="300" y="774" font-size="12" letter-spacing="4">STAGELINK   /   04</text>
+</g>
+</svg>

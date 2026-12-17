@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+<title>항구의 시간</title>
+<defs><linearGradient id="bg" x2="0.4" y2="1"><stop stop-color="#4a89a2"/><stop offset="1" stop-color="#1b3c61"/></linearGradient></defs>
+<rect width="600" height="800" fill="url(#bg)"/>
+<g text-anchor="middle" fill="#fff0bd" font-family="Arial, sans-serif">
+<text x="300" y="63" font-size="18" letter-spacing="6">EXHIBITION</text>
+<path d="M40 57H132M468 57H560" stroke="#fff0bd" opacity=".65"/>
+<circle cx="300" cy="330" r="172" fill="#fff0bd"/>
+<path d="M55 420H555L470 482H113Z" fill="#4a89a2" stroke="none" stroke-width="1"/>
+<path d="M306 165V401H112Z" fill="#1b3c61" stroke="none" stroke-width="1"/>
+<path d="M320 225V401H480Z" fill="#d56347" stroke="none" stroke-width="1"/>
+<path d="M-30 490q110 -55 220 0t220 0t220 0" fill="none" stroke="#fff0bd" stroke-width="3"/>
+<path d="M-30 498q110 -55 220 0t220 0t220 0" fill="none" stroke="#fff0bd" stroke-width="3"/>
+<path d="M-30 506q110 -55 220 0t220 0t220 0" fill="none" stroke="#fff0bd" stroke-width="3"/>
+<path d="M-30 514q110 -55 220 0t220 0t220 0" fill="none" stroke="#fff0bd" stroke-width="3"/>
+<path d="M-30 522q110 -55 220 0t220 0t220 0" fill="none" stroke="#fff0bd" stroke-width="3"/>
+<path d="M-30 530q110 -55 220 0t220 0t220 0" fill="none" stroke="#fff0bd" stroke-width="3"/>
+<path d="M-30 538q110 -55 220 0t220 0t220 0" fill="none" stroke="#fff0bd" stroke-width="3"/>
+<path d="M-30 546q110 -55 220 0t220 0t220 0" fill="none" stroke="#fff0bd" stroke-width="3"/>
+<path d="M-30 554q110 -55 220 0t220 0t220 0" fill="none" stroke="#fff0bd" stroke-width="3"/>
+<path d="M-30 562q110 -55 220 0t220 0t220 0" fill="none" stroke="#fff0bd" stroke-width="3"/>
+<path d="M-30 570q110 -55 220 0t220 0t220 0" fill="none" stroke="#fff0bd" stroke-width="3"/>
+<path d="M-30 578q110 -55 220 0t220 0t220 0" fill="none" stroke="#fff0bd" stroke-width="3"/>
+<path d="M-30 586q110 -55 220 0t220 0t220 0" fill="none" stroke="#fff0bd" stroke-width="3"/>
+<path d="M-30 594q110 -55 220 0t220 0t220 0" fill="none" stroke="#fff0bd" stroke-width="3"/>
+<path d="M-30 602q110 -55 220 0t220 0t220 0" fill="none" stroke="#fff0bd" stroke-width="3"/>
+<path d="M-30 610q110 -55 220 0t220 0t220 0" fill="none" stroke="#fff0bd" stroke-width="3"/>
+<text x="300" y="672" font-size="64" letter-spacing="-2" font-family="Malgun Gothic, sans-serif" font-weight="bold">항구의 시간</text>
+<text x="300" y="719" font-size="17" letter-spacing="2">PORT IN FOCUS</text>
+<text x="300" y="774" font-size="12" letter-spacing="4">STAGELINK   /   11</text>
+</g>
+</svg>

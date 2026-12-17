@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+<title>추사 김정희와 그의 동반자</title>
+<defs><linearGradient id="bg" x2="0.4" y2="1"><stop stop-color="#f9e7bf"/><stop offset="1" stop-color="#32271c"/></linearGradient></defs>
+<rect width="600" height="800" fill="url(#bg)"/>
+<g text-anchor="middle" fill="#26241e" font-family="Arial, sans-serif">
+<text x="300" y="63" font-size="18" letter-spacing="6">EXHIBITION</text>
+<path d="M40 57H132M468 57H560" stroke="#26241e" opacity=".65"/>
+<circle cx="395" cy="230" r="91" fill="#b93c22"/>
+<path d="M105 504Q210 185 390 346Q150 510 245 170" fill="none" stroke="#26241e" stroke-width="3"/>
+<path d="M108 504Q214 185 390 350Q150 510 245 173" fill="none" stroke="#26241e" stroke-width="3"/>
+<path d="M111 504Q218 185 390 354Q150 510 245 176" fill="none" stroke="#26241e" stroke-width="3"/>
+<path d="M114 504Q222 185 390 358Q150 510 245 179" fill="none" stroke="#26241e" stroke-width="3"/>
+<path d="M117 504Q226 185 390 362Q150 510 245 182" fill="none" stroke="#26241e" stroke-width="3"/>
+<path d="M120 504Q230 185 390 366Q150 510 245 185" fill="none" stroke="#26241e" stroke-width="3"/>
+<path d="M123 504Q234 185 390 370Q150 510 245 188" fill="none" stroke="#26241e" stroke-width="3"/>
+<path d="M126 504Q238 185 390 374Q150 510 245 191" fill="none" stroke="#26241e" stroke-width="3"/>
+<path d="M129 504Q242 185 390 378Q150 510 245 194" fill="none" stroke="#26241e" stroke-width="3"/>
+<path d="M132 504Q246 185 390 382Q150 510 245 197" fill="none" stroke="#26241e" stroke-width="3"/>
+<path d="M135 504Q250 185 390 386Q150 510 245 200" fill="none" stroke="#26241e" stroke-width="3"/>
+<path d="M138 504Q254 185 390 390Q150 510 245 203" fill="none" stroke="#26241e" stroke-width="3"/>
+<path d="M141 504Q258 185 390 394Q150 510 245 206" fill="none" stroke="#26241e" stroke-width="3"/>
+<path d="M144 504Q262 185 390 398Q150 510 245 209" fill="none" stroke="#26241e" stroke-width="3"/>
+<path d="M147 504Q266 185 390 402Q150 510 245 212" fill="none" stroke="#26241e" stroke-width="3"/>
+<path d="M150 504Q270 185 390 406Q150 510 245 215" fill="none" stroke="#26241e" stroke-width="3"/>
+<path d="M60 497Q245 433 531 478L404 491L446 498Q181 491 60 512" fill="#26241e" stroke="none" stroke-width="1"/>
+<text x="300" y="672" font-size="45" letter-spacing="-2" font-family="Batang, serif" font-weight="bold">추사 김정희와 그의 동반자</text>
+<text x="300" y="719" font-size="17" letter-spacing="2">THE ART OF A LIFETIME</text>
+<text x="300" y="774" font-size="12" letter-spacing="4">STAGELINK   /   08</text>
+</g>
+</svg>

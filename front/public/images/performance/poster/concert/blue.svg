@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+<title>블루아워 재즈 나이트</title>
+<defs><linearGradient id="bg" x2="0.4" y2="1"><stop stop-color="#274999"/><stop offset="1" stop-color="#14143d"/></linearGradient></defs>
+<rect width="600" height="800" fill="url(#bg)"/>
+<g text-anchor="middle" fill="#ffd668" font-family="Arial, sans-serif">
+<text x="300" y="63" font-size="18" letter-spacing="6">LIVE CONCERT</text>
+<path d="M40 57H132M468 57H560" stroke="#ffd668" opacity=".65"/>
+<circle cx="300" cy="342" r="176" fill="#8099f5"/>
+<path d="M-20 340Q170 170 300 334T620 330" fill="none" stroke="#14143d" stroke-width="6"/>
+<path d="M-20 352Q170 170 300 346T620 330" fill="none" stroke="#14143d" stroke-width="6"/>
+<path d="M-20 364Q170 170 300 358T620 330" fill="none" stroke="#14143d" stroke-width="6"/>
+<path d="M-20 376Q170 170 300 370T620 330" fill="none" stroke="#14143d" stroke-width="6"/>
+<path d="M-20 388Q170 170 300 382T620 330" fill="none" stroke="#14143d" stroke-width="6"/>
+<path d="M-20 400Q170 170 300 394T620 330" fill="none" stroke="#14143d" stroke-width="6"/>
+<path d="M-20 412Q170 170 300 406T620 330" fill="none" stroke="#14143d" stroke-width="6"/>
+<path d="M-20 424Q170 170 300 418T620 330" fill="none" stroke="#14143d" stroke-width="6"/>
+<path d="M-20 436Q170 170 300 430T620 330" fill="none" stroke="#14143d" stroke-width="6"/>
+<path d="M-20 448Q170 170 300 442T620 330" fill="none" stroke="#14143d" stroke-width="6"/>
+<path d="M-20 460Q170 170 300 454T620 330" fill="none" stroke="#14143d" stroke-width="6"/>
+<path d="M-20 472Q170 170 300 466T620 330" fill="none" stroke="#14143d" stroke-width="6"/>
+<path d="M-20 484Q170 170 300 478T620 330" fill="none" stroke="#14143d" stroke-width="6"/>
+<path d="M-20 496Q170 170 300 490T620 330" fill="none" stroke="#14143d" stroke-width="6"/>
+<path d="M-20 508Q170 170 300 502T620 330" fill="none" stroke="#14143d" stroke-width="6"/>
+<g transform="translate(40 50) scale(.85)">
+<g transform="rotate(-13 300 340)">
+<path d="M222 410V219L403 183V382H385V244L240 273V410Z" fill="#ffd668" stroke="none" stroke-width="1"/>
+<ellipse cx="193" cy="416" rx="47" ry="32" fill="#ffd668"/>
+<ellipse cx="356" cy="385" rx="47" ry="32" fill="#ffd668"/>
+</g>
+</g>
+<text x="300" y="672" font-size="56" letter-spacing="-2" font-family="Batang, serif" font-weight="bold">블루아워 재즈 나이트</text>
+<text x="300" y="719" font-size="17" letter-spacing="2">BLUE HOUR</text>
+<text x="300" y="774" font-size="12" letter-spacing="4">STAGELINK   /   17</text>
+</g>
+</svg>

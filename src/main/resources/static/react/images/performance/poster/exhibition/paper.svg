@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+<title>종이로 지은 도시</title>
+<defs><linearGradient id="bg" x2="0.4" y2="1"><stop stop-color="#d96541"/><stop offset="1" stop-color="#392234"/></linearGradient></defs>
+<rect width="600" height="800" fill="url(#bg)"/>
+<g text-anchor="middle" fill="#ffeabf" font-family="Arial, sans-serif">
+<text x="300" y="63" font-size="18" letter-spacing="6">EXHIBITION</text>
+<path d="M40 57H132M468 57H560" stroke="#ffeabf" opacity=".65"/>
+<circle cx="310" cy="254" r="130" fill="#fda444"/>
+<g transform="translate(0 505)">
+<path d="M0 0h34v40h-34Z" fill="#d96541" stroke="none" stroke-width="1"/>
+<path d="M8 8h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 22h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 36h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 50h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(35 434)">
+<path d="M0 0h34v111h-34Z" fill="#392234" stroke="none" stroke-width="1"/>
+<path d="M8 8h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 22h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 36h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 50h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(70 363)">
+<path d="M0 0h34v182h-34Z" fill="#392234" stroke="none" stroke-width="1"/>
+<path d="M8 8h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 22h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 36h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 50h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(105 440)">
+<path d="M0 0h34v105h-34Z" fill="#d96541" stroke="none" stroke-width="1"/>
+<path d="M8 8h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 22h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 36h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 50h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(140 369)">
+<path d="M0 0h34v176h-34Z" fill="#392234" stroke="none" stroke-width="1"/>
+<path d="M8 8h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 22h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 36h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 50h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(175 446)">
+<path d="M0 0h34v99h-34Z" fill="#392234" stroke="none" stroke-width="1"/>
+<path d="M8 8h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 22h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 36h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 50h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(210 375)">
+<path d="M0 0h34v170h-34Z" fill="#d96541" stroke="none" stroke-width="1"/>
+<path d="M8 8h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 22h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 36h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 50h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(245 452)">
+<path d="M0 0h34v93h-34Z" fill="#392234" stroke="none" stroke-width="1"/>
+<path d="M8 8h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 22h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 36h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 50h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(280 381)">
+<path d="M0 0h34v164h-34Z" fill="#392234" stroke="none" stroke-width="1"/>
+<path d="M8 8h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 22h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 36h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 50h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(315 458)">
+<path d="M0 0h34v87h-34Z" fill="#d96541" stroke="none" stroke-width="1"/>
+<path d="M8 8h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 22h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 36h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 50h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(350 387)">
+<path d="M0 0h34v158h-34Z" fill="#392234" stroke="none" stroke-width="1"/>
+<path d="M8 8h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 22h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 36h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 50h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(385 464)">
+<path d="M0 0h34v81h-34Z" fill="#392234" stroke="none" stroke-width="1"/>
+<path d="M8 8h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 22h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 36h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 50h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(420 393)">
+<path d="M0 0h34v152h-34Z" fill="#d96541" stroke="none" stroke-width="1"/>
+<path d="M8 8h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 22h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 36h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 50h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(455 470)">
+<path d="M0 0h34v75h-34Z" fill="#392234" stroke="none" stroke-width="1"/>
+<path d="M8 8h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 22h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 36h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 50h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(490 399)">
+<path d="M0 0h34v146h-34Z" fill="#392234" stroke="none" stroke-width="1"/>
+<path d="M8 8h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 22h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 36h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 50h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(525 476)">
+<path d="M0 0h34v69h-34Z" fill="#d96541" stroke="none" stroke-width="1"/>
+<path d="M8 8h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 22h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 36h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 50h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(560 405)">
+<path d="M0 0h34v140h-34Z" fill="#392234" stroke="none" stroke-width="1"/>
+<path d="M8 8h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 22h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 36h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 50h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(595 482)">
+<path d="M0 0h34v63h-34Z" fill="#392234" stroke="none" stroke-width="1"/>
+<path d="M8 8h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 22h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 36h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+<path d="M8 50h6v7h-6Z" fill="#ffeabf" stroke="none" stroke-width="1"/>
+</g>
+<path d="M0 545H600" fill="none" stroke="#ffeabf" stroke-width="6"/>
+<text x="300" y="672" font-size="64" letter-spacing="-2" font-family="Malgun Gothic, sans-serif" font-weight="bold">종이로 지은 도시</text>
+<text x="300" y="719" font-size="17" letter-spacing="2">PAPER CITY</text>
+<text x="300" y="774" font-size="12" letter-spacing="4">STAGELINK   /   18</text>
+</g>
+</svg>

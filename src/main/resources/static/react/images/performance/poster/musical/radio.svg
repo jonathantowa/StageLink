@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+<title>라디오 상점</title>
+<defs><linearGradient id="bg" x2="0.4" y2="1"><stop stop-color="#f99351"/><stop offset="1" stop-color="#ffe39f"/></linearGradient></defs>
+<rect width="600" height="800" fill="url(#bg)"/>
+<g text-anchor="middle" fill="#291b33" font-family="Arial, sans-serif">
+<text x="300" y="63" font-size="18" letter-spacing="6">MUSICAL</text>
+<path d="M40 57H132M468 57H560" stroke="#291b33" opacity=".65"/>
+<g transform="rotate(-8 300 355)">
+<path d="M415 272L172 112" fill="none" stroke="#291b33" stroke-width="7"/>
+<path d="M86 240H514V489H86Z" fill="#ffe39f" stroke="none" stroke-width="1"/>
+<circle cx="210" cy="365" r="96" fill="#291b33"/>
+<circle cx="210" cy="365" r="10" stroke="#f99351" stroke-width="2" fill="none"/>
+<circle cx="210" cy="365" r="17" stroke="#f99351" stroke-width="2" fill="none"/>
+<circle cx="210" cy="365" r="24" stroke="#f99351" stroke-width="2" fill="none"/>
+<circle cx="210" cy="365" r="31" stroke="#f99351" stroke-width="2" fill="none"/>
+<circle cx="210" cy="365" r="38" stroke="#f99351" stroke-width="2" fill="none"/>
+<circle cx="210" cy="365" r="45" stroke="#f99351" stroke-width="2" fill="none"/>
+<circle cx="210" cy="365" r="52" stroke="#f99351" stroke-width="2" fill="none"/>
+<circle cx="210" cy="365" r="59" stroke="#f99351" stroke-width="2" fill="none"/>
+<circle cx="210" cy="365" r="66" stroke="#f99351" stroke-width="2" fill="none"/>
+<circle cx="210" cy="365" r="73" stroke="#f99351" stroke-width="2" fill="none"/>
+<circle cx="210" cy="365" r="80" stroke="#f99351" stroke-width="2" fill="none"/>
+<circle cx="210" cy="365" r="87" stroke="#f99351" stroke-width="2" fill="none"/>
+<path d="M328 284H482V345H328Z" fill="#291b33" stroke="none" stroke-width="1"/>
+<path d="M408 292V338" fill="none" stroke="#c33443" stroke-width="7"/>
+<circle cx="367" cy="416" r="31" fill="#291b33"/>
+<circle cx="447" cy="416" r="31" fill="#291b33"/>
+</g>
+<text x="300" y="672" font-size="64" letter-spacing="-2" font-family="Malgun Gothic, sans-serif" font-weight="bold">라디오 상점</text>
+<text x="300" y="719" font-size="17" letter-spacing="2">ON AIR</text>
+<text x="300" y="774" font-size="12" letter-spacing="4">STAGELINK   /   13</text>
+</g>
+</svg>

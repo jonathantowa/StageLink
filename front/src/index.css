@@ -270,6 +270,64 @@ footer {
   }
 }
 
+/* 공연 목록에만 적용해 티켓과 양도 화면의 공통 버튼을 유지한다. */
+.page.bk { max-width: 1160px; }
+.sl-site img.sl-poster { display: block; padding: 0; object-position: top center; }
+.bk-tabs, .bk-genres {
+  display: flex;
+  gap: clamp(18px, 3vw, 34px);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.bk-tabs { border-bottom: 1px solid #dadde7; }
+.bk-genres { margin: 12px 0; gap: 22px; }
+.bk-tabs button, .bk-genres button {
+  flex: none;
+  padding: 10px 1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: #565d71;
+  font-size: 15px;
+  font-weight: 600;
+}
+.bk-tabs button { font-size: clamp(16px, 1.5vw, 19px); padding-block: 10px 14px; }
+.bk :is(.bk-tabs, .bk-genres) button:is(:hover, [aria-pressed="true"]) {
+  color: #9e2638;
+  border-bottom-color: currentColor;
+}
+.bk :is(.bk-tabs, .bk-genres) button:focus-visible { outline-offset: -3px; }
+.bk .bk-liner { gap: 4px 14px; margin-top: 14px; }
+.bk .row-actions { gap: 12px; margin: 0 0 0 auto; }
+.bk select {
+  width: auto;
+  padding: 8px 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 14px;
+}
+.bk-caption { color: #62697c; font-size: 13px; margin: 2px 0 18px; }
+.bk .bk-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 28px 20px; }
+.bk .sl-card-text h3 { font-size: 16px; line-height: 1.4; min-height: 2.8em; }
+.bk .sl-card-text p { font-size: 13px; }
+.bk .bk-empty { padding: 48px 16px; text-align: center; }
+.bk .bk-empty p { margin: 12px 0 20px; }
+@media (max-width: 1099px) {
+  .bk .bk-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 859px) {
+  .bk .bk-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 639px) {
+  .bk .bk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 10px; }
+  .bk .sl-card-text { padding: 10px; }
+  .bk .sl-card-text h3 { font-size: 15px; }
+  .bk-tabs { justify-content: space-between; gap: 10px; }
+  .bk .bk-liner { font-size: 14px; }
+  .bk .row-actions { gap: 6px; }
+}
+
 /* 기존 메인과 내비게이션은 유지하고, 입력 및 운영 화면만 보완합니다. */
 .sl-narrow {
   max-width: 540px;

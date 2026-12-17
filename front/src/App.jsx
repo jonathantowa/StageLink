@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router'
 import Header from './common/Header'
 import Navigation from './common/Navigation'
 import AiChatbot from './ai/AiChatbot'
-import { initialShows as catalog, initialVenues } from './api/performanceApi'
+import { initialShows as catalog, initialVenues, selectPerformanceList, selectCategoryList, seatPreview } from './api/performanceApi'
 import { demoMembers, selectMember } from './api/memberApi'
 import { refreshCsrf } from './api/axiosInstance'
 import { lazy, Suspense } from 'react'
@@ -45,22 +45,22 @@ const AdminMain = lazy(() => import('./admin/AdminMain'))
 
 // 판매 시연 매물도 원예매와 발급된 티켓을 참조한다.
 const samples = [catalog[1], catalog[3], catalog[4], catalog[1], catalog[5]].map(
-  (show, i) => {
-    const session = show.sessions[1]
-    const [date, time] = session.start.split('T')
-    const seat = 'C열 ' + (i + 1) + '번'
-    return {
-      id: String(101 + i),
-      memberId: i < 2 ? 'demo-1' : 'demo-99',
-      showId: show.id,
-      sessionId: session.id,
-      date, time, seat,
-      seats: [seat],
-      amount: session.price,
-      cancelAt: session.cancel,
-      status: '예약완료',
-    }
-  },
+    (show, i) => {
+      const session = show.sessions[1]
+      const [date, time] = session.start.split('T')
+      const seat = 'C열 ' + (i + 1) + '번'
+      return {
+        id: String(101 + i),
+        memberId: i < 2 ? 'demo-1' : 'demo-99',
+        showId: show.id,
+        sessionId: session.id,
+        date, time, seat,
+        seats: [seat],
+        amount: session.price,
+        cancelAt: session.cancel,
+        status: '예약완료',
+      }
+    },
 )
 const publicListings = samples.slice(2).map((b) => ({
   id: b.id,
@@ -115,16 +115,30 @@ export default function App() {
   const [shows, setShows] = useState(() => catalog.map((s) => ({ ...s, organizer: 'demo-' + s.organizer })))
   const [allBookings, saveBookings] = useState(samples)
   const [rawListings, saveListings] = useState(publicListings)
+
+  // 실제 공연 조회 데이터는 미구현 거래 업무의 시연 데이터와 분리한다.
+  const [performanceData, setPerformanceData] = useState({ shows: [], categories: [], loading: true, error: '' })
+  useEffect(() => {
+    let active = true
+    Promise.all([selectPerformanceList(), selectCategoryList().catch(() => [])])
+        .then(([shows, categories]) => {
+          if (active) setPerformanceData({ shows, categories, loading: false, error: '' })
+        })
+        .catch(() => {
+          if (active) setPerformanceData({ shows: [], categories: [], loading: false, error: '공연 정보를 불러오지 못했습니다.' })
+        })
+    return () => { active = false }
+  }, [])
   useEffect(() => {
     function expire() {
       saveBookings(expireHolds)
       saveListings((rows) => {
         const due = (l) => l.status === '판매중' && !isOpen(l)
         return rows.some(due)
-          ? rows.map((l) => due(l)
-            ? { ...l, status: '만료', orderStatus: l.transferOrderId ? 'EXPIRED' : null }
-            : l)
-          : rows
+            ? rows.map((l) => due(l)
+                ? { ...l, status: '만료', orderStatus: l.transferOrderId ? 'EXPIRED' : null }
+                : l)
+            : rows
       })
     }
     const timer = setInterval(expire, 1000)
@@ -141,8 +155,8 @@ export default function App() {
   }))
   const bookings = allBookings.filter((b) => b.memberId === user?.id)
   const tickets = user
-    ? issuedTickets(allBookings, listings).filter((t) => t.memberId === user.id)
-    : []
+      ? issuedTickets(allBookings, listings).filter((t) => t.memberId === user.id)
+      : []
   function setBookings(rows) {
     saveBookings((previous) => [
       ...rows,
@@ -152,8 +166,19 @@ export default function App() {
   function setListings(rows) {
     saveListings(rows.map(({ mine, purchased, ...item }) => item))
   }
+  // 실제 조회 결과는 그대로 두고, 시연 화면에만 가상 좌석 배치를 제공한다.
+  const previews = useMemo(() => performanceData.shows.map(seatPreview), [performanceData.shows])
+  const previewVenues = useMemo(() => {
+    const byId = new Map()
+    for (const s of previews) {
+      byId.set(s.venueId, {
+        id: s.venueId, name: s.venue, region: s.region, rows: 6, cols: 10, blocked: [],
+      })
+    }
+    return [...byId.values()]
+  }, [previews])
   const props = {
-    shows,
+    shows: [...shows, ...previews],
     setShows,
     user,
     setUser,
@@ -164,14 +189,33 @@ export default function App() {
     setListings,
     members,
     setMembers,
-    venues,
+    venues: [...venues, ...previewVenues],
     setVenues,
     allBookings,
   }
-  const published = shows.filter((s) => s.status === '공개')
+  const published = props.shows.filter((s) => s.status === '공개')
   const { pathname: p, search } = useLocation()
+  const performanceListPage = p.startsWith('/seats/') || p === '/' || /^\/performances\/?$/.test(p)
+  const demoPage = /^\/(seats|payment|reservations|tickets|entry|transfer|cancel|cancellations|admin|ai)(\/|$)/i.test(p)
   useEffect(() => {
     window.scrollTo(0, 0)
+
+    const titles = {
+      '/': '공연 예매와 티켓 양도',
+      '/login': '로그인',
+      '/signup': '회원가입',
+      '/member': '마이페이지',
+      '/member/edit': '회원정보 수정',
+      '/member/delete': '회원탈퇴',
+      '/performances': '공연 조회 및 예매'
+    }
+
+    document.title = 'StageLink | ' + (
+        titles[p] ??
+        (p.startsWith('/performances/')
+            ? '공연 상세정보'
+            : '공연 예매와 티켓 양도')
+    )
   }, [p])
   const operatorPage = /^\/(admin|entry)(\/|$)/i.test(p)
   const operator = ['관리자', '주최자'].includes(user?.role)
@@ -179,11 +223,11 @@ export default function App() {
   const authPage = p === '/login' || p === '/signup'
   const adminPage = /^\/admin(\/|$)/i.test(p)
   const gated =
-    !user &&
-    (operatorPage || /^\/(member|tickets|reservations|cancel|cancellations|transfer\/(new|history|orders))\b/i.test(
-      p,
-    ) ||
-      /\/payment\/?$/i.test(p))
+      !user &&
+      (operatorPage || /^\/(member|tickets|reservations|cancel|cancellations|transfer\/(new|history|orders))\b/i.test(
+              p,
+          ) ||
+          /\/payment\/?$/i.test(p))
   return (
       <div
           className={authPage ? 'sl-site sl-auth-site' : 'sl-site'}
@@ -198,111 +242,113 @@ export default function App() {
                   : 'container sl-main'
             }
         >
-        {!authReady ? (
-          <Loading>로그인 상태를 확인하고 있습니다.</Loading>
-        ) : authError ? (
-          <section className="panel">
-            <p role="alert">{authError}</p>
-            <button className="secondary" onClick={() => window.location.reload()}>다시 시도</button>
-          </section>
-        ) : user && authPage ? (
-          <Navigate replace to="/member" />
-        ) : gated ? (
-          <Navigate
-            replace
-            to={'/login?next=' + encodeURIComponent(p + search)}
-          />
-        ) : (adminPage && !admin) || (operatorPage && !operator) ? (
-          <p className="panel">해당 화면에 접근할 권한이 없습니다.</p>
-        ) : (
-          <Suspense fallback={<Loading />}>
-            <Routes>
-              <Route path="/" element={<Main shows={published} />} />
-              <Route
-                path="/performances"
-                element={<PerformanceList shows={published} />}
+          {!authReady ? (
+              <Loading>로그인 상태를 확인하고 있습니다.</Loading>
+          ) : authError ? (
+              <section className="panel">
+                <p role="alert">{authError}</p>
+                <button className="secondary" onClick={() => window.location.reload()}>다시 시도</button>
+              </section>
+          ) : user && authPage ? (
+              <Navigate replace to="/member" />
+          ) : gated ? (
+              <Navigate
+                  replace
+                  to={'/login?next=' + encodeURIComponent(p + search)}
               />
-              <Route
-                path="/performances/:id"
-                element={<PerformanceDetail shows={published} />}
-              />
-              <Route
-                path="/seats/:id"
-                element={<ReservationInsert key={p + search} {...props} shows={published} />}
-              />
-              <Route
-                path="/payment"
-                element={<ReservationPayment {...props} shows={published} />}
-              />
-              <Route
-                path="/reservations"
-                element={<ReservationList {...props} />}
-              />
-              <Route
-                path="/reservations/:id"
-                element={<ReservationDetail {...props} />}
-              />
-              <Route path="/tickets" element={<TicketList {...props} />} />
-              <Route
-                path="/tickets/:id"
-                element={<TicketDetail {...props} />}
-              />
-              <Route
-                path="/entry"
-                element={
-                  <EntryInsert
-                    {...props}
-                    bookings={allBookings}
-                    setBookings={saveBookings}
+          ) : (adminPage && !admin) || (operatorPage && !operator) ? (
+              <p className="panel">해당 화면에 접근할 권한이 없습니다.</p>
+          ) : performanceListPage && performanceData.loading ? (
+              <Loading>공연 정보를 불러오고 있습니다.</Loading>
+          ) : performanceListPage && performanceData.error ? (
+              <section className="panel">
+                <p role="alert">{performanceData.error}</p>
+                <button className="secondary" onClick={() => window.location.reload()}>다시 시도</button>
+              </section>
+          ) : (
+              <Suspense fallback={<Loading />}>
+                {demoPage && <p className="text-center small text-secondary">시연 화면 · 실제 예매, 결제 및 권리 이전은 이루어지지 않습니다.</p>}
+                <Routes>
+                  <Route path="/" element={<Main shows={performanceData.shows} />} />
+                  <Route path="/performances" element={<PerformanceList shows={performanceData.shows} genres={performanceData.categories} />} />
+                  <Route path="/performances/:id" element={<PerformanceDetail key={p} />} />
+                  <Route
+                      path="/seats/:id"
+                      element={<ReservationInsert key={p + search} {...props} shows={published} />}
                   />
-                }
-              />
-              <Route path="/entry/history" element={<EntryList {...props} bookings={allBookings} />} />
-              <Route path="/entry/history/:id" element={<EntryDetail {...props} bookings={allBookings} />} />
-              <Route path="/login" element={<Login {...props} />} />
-              <Route path="/signup" element={<MemberInsert {...props} />} />
-              <Route path="/member" element={<MemberDetail user={user} />} />
-              {pendingMenus.map(({ path, title, description }) => (
-                <Route key={path} path={path} element={<ComingSoon title={title} description={description} />} />
-              ))}
-              <Route path="/transfer" element={<TransferList {...props} />} />
-              <Route
-                path="/transfer/:id"
-                element={<TransferDetail {...props} />}
-              />
-              <Route
-                path="/transfer/new"
-                element={<TransferInsert {...props} bookings={tickets} />}
-              />
-              <Route
-                path="/transfer/:id/payment"
-                element={<TransferPayment {...props} />}
-              />
-              <Route
-                path="/transfer/history"
-                element={<TransferHistory {...props} />}
-              />
-              <Route path="/transfer/orders/:id" element={<TransferOrderDetail {...props} />} />
-              <Route path="/cancel/:id" element={<CancellationInsert {...props} />} />
-              <Route path="/cancellations" element={<CancellationList {...props} />} />
-              <Route path="/cancellations/:id" element={<CancellationDetail {...props} />} />
-              <Route path="/ai" element={<AiAnalysis {...props} bookings={bookings.filter((b) => b.status === '예약완료')} />} />
-              <Route
-                path="/admin/*"
-                element={<AdminMain {...props} bookings={allBookings} />}
-              />
-              <Route
-                path="/member/edit"
-                element={<MemberUpdate {...props} />}
-              />
-              <Route
-                path="/member/delete"
-                element={<MemberDelete {...props} />}
-              />
-              <Route path="*" element={<Navigate to="/" />} />
-            </Routes>
-          </Suspense>
-        )}
+                  <Route
+                      path="/payment"
+                      element={<ReservationPayment {...props} shows={published} />}
+                  />
+                  <Route
+                      path="/reservations"
+                      element={<ReservationList {...props} />}
+                  />
+                  <Route
+                      path="/reservations/:id"
+                      element={<ReservationDetail {...props} />}
+                  />
+                  <Route path="/tickets" element={<TicketList {...props} />} />
+                  <Route
+                      path="/tickets/:id"
+                      element={<TicketDetail {...props} />}
+                  />
+                  <Route
+                      path="/entry"
+                      element={
+                        <EntryInsert
+                            {...props}
+                            bookings={allBookings}
+                            setBookings={saveBookings}
+                        />
+                      }
+                  />
+                  <Route path="/entry/history" element={<EntryList {...props} bookings={allBookings} />} />
+                  <Route path="/entry/history/:id" element={<EntryDetail {...props} bookings={allBookings} />} />
+                  <Route path="/login" element={<Login {...props} />} />
+                  <Route path="/signup" element={<MemberInsert {...props} />} />
+                  <Route path="/member" element={<MemberDetail user={user} />} />
+                  {pendingMenus.map(({ path, title, description }) => (
+                      <Route key={path} path={path} element={<ComingSoon title={title} description={description} />} />
+                  ))}
+                  <Route path="/transfer" element={<TransferList {...props} />} />
+                  <Route
+                      path="/transfer/:id"
+                      element={<TransferDetail {...props} />}
+                  />
+                  <Route
+                      path="/transfer/new"
+                      element={<TransferInsert {...props} bookings={tickets} />}
+                  />
+                  <Route
+                      path="/transfer/:id/payment"
+                      element={<TransferPayment {...props} />}
+                  />
+                  <Route
+                      path="/transfer/history"
+                      element={<TransferHistory {...props} />}
+                  />
+                  <Route path="/transfer/orders/:id" element={<TransferOrderDetail {...props} />} />
+                  <Route path="/cancel/:id" element={<CancellationInsert {...props} />} />
+                  <Route path="/cancellations" element={<CancellationList {...props} />} />
+                  <Route path="/cancellations/:id" element={<CancellationDetail {...props} />} />
+                  <Route path="/ai" element={<AiAnalysis {...props} bookings={bookings.filter((b) => b.status === '예약완료')} />} />
+                  <Route
+                      path="/admin/*"
+                      element={<AdminMain {...props} shows={shows} venues={venues} bookings={allBookings} />}
+                  />
+                  <Route
+                      path="/member/edit"
+                      element={<MemberUpdate {...props} />}
+                  />
+                  <Route
+                      path="/member/delete"
+                      element={<MemberDelete {...props} />}
+                  />
+                  <Route path="*" element={<Navigate to="/" />} />
+                </Routes>
+              </Suspense>
+          )}
         </main>
 
         {authPage ? (

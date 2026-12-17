@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+<title>반짝이는 숲의 우체국</title>
+<defs><linearGradient id="bg" x2="0.4" y2="1"><stop stop-color="#145944"/><stop offset="1" stop-color="#072c28"/></linearGradient></defs>
+<rect width="600" height="800" fill="url(#bg)"/>
+<g text-anchor="middle" fill="#fde699" font-family="Arial, sans-serif">
+<text x="300" y="63" font-size="18" letter-spacing="6">FAMILY</text>
+<path d="M40 57H132M468 57H560" stroke="#fde699" opacity=".65"/>
+<circle cx="300" cy="330" r="172" fill="#fde699"/>
+<g transform="translate(0 500)">
+<path d="M0 -205L-65 -70H-39L-85 0H85L39 -70H65Z" fill="#072c28" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(75 523)">
+<path d="M0 -205L-65 -70H-39L-85 0H85L39 -70H65Z" fill="#145944" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(150 546)">
+<path d="M0 -205L-65 -70H-39L-85 0H85L39 -70H65Z" fill="#072c28" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(225 500)">
+<path d="M0 -205L-65 -70H-39L-85 0H85L39 -70H65Z" fill="#145944" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(300 523)">
+<path d="M0 -205L-65 -70H-39L-85 0H85L39 -70H65Z" fill="#072c28" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(375 546)">
+<path d="M0 -205L-65 -70H-39L-85 0H85L39 -70H65Z" fill="#145944" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(450 500)">
+<path d="M0 -205L-65 -70H-39L-85 0H85L39 -70H65Z" fill="#072c28" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(525 523)">
+<path d="M0 -205L-65 -70H-39L-85 0H85L39 -70H65Z" fill="#145944" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(600 546)">
+<path d="M0 -205L-65 -70H-39L-85 0H85L39 -70H65Z" fill="#072c28" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(85 113) scale(.72)">
+<path d="M110 235H490V478H110Z" fill="#fde699" stroke="none" stroke-width="1"/>
+<path d="M110 235L300 390L490 235M110 478L253 353M490 478L347 353" fill="none" stroke="#145944" stroke-width="5"/>
+<circle cx="300" cy="370" r="34" fill="#d34738"/>
+<circle cx="300" cy="370" r="27" stroke="#072c28" stroke-width="2" fill="none"/>
+</g>
+<g transform="translate(160 194) scale(1)">
+<path d="M0 -24Q2 -2 18 0Q2 2 0 24Q-2 2 -18 0Q-2 -2 0 -24" fill="#fde699" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(410 152) scale(1.3)">
+<path d="M0 -24Q2 -2 18 0Q2 2 0 24Q-2 2 -18 0Q-2 -2 0 -24" fill="#fde699" stroke="none" stroke-width="1"/>
+</g>
+<text x="300" y="672" font-size="56" letter-spacing="-2" font-family="Malgun Gothic, sans-serif" font-weight="bold">반짝이는 숲의 우체국</text>
+<text x="300" y="719" font-size="17" letter-spacing="2">A LITTLE ADVENTURE FOR EVERYONE</text>
+<text x="300" y="774" font-size="12" letter-spacing="4">STAGELINK   /   06</text>
+</g>
+</svg>

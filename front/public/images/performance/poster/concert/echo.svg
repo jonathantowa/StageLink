@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+<title>잔향 전국투어 대전</title>
+<defs><linearGradient id="bg" x2="0.4" y2="1"><stop stop-color="#0e204b"/><stop offset="1" stop-color="#060d27"/></linearGradient></defs>
+<rect width="600" height="800" fill="url(#bg)"/>
+<g text-anchor="middle" fill="#94fcd6" font-family="Arial, sans-serif">
+<text x="300" y="63" font-size="18" letter-spacing="6">LIVE CONCERT</text>
+<path d="M40 57H132M468 57H560" stroke="#94fcd6" opacity=".65"/>
+<path d="M51 333v44" fill="none" stroke="#fb4e62" stroke-width="8"/>
+<path d="M63 301.07595344463857v107.8480931107228" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M75 242.11677206049086v225.76645587901828" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M87 230.5927674721119v248.81446505577622" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M99 304.72810381546026v100.54379236907945" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M111 241.23720401533515v227.5255919693297" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M123 162.2511601240367v385.4976797519266" fill="none" stroke="#fb4e62" stroke-width="8"/>
+<path d="M135 182.55878679020597v344.88242641958806" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M147 280.57503168716687v148.84993662566626" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M159 290.34795551377397v129.30408897245206" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M171 264.8240678923165v180.35186421536696" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M183 303.92283616219885v102.15432767560227" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M195 323.9625533364354v62.07489332712923" fill="none" stroke="#fb4e62" stroke-width="8"/>
+<path d="M207 320.5999197016989v68.80016059660217" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M219 247.8793408384965v214.24131832300702" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M231 193.7992047039537v322.4015905920926" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M243 224.071216800883v261.857566398234" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M255 330.5989545746942v48.802090850611705" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M267 212.85941392830944v284.2811721433811" fill="none" stroke="#fb4e62" stroke-width="8"/>
+<path d="M279 171.2370930272873v367.5258139454254" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M291 224.8788561284335v260.242287743133" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M303 315.92363339200335v78.15273321599332" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M315 300.6672193326702v108.66556133465967" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M327 320.45328978447253v69.093420431055" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M339 302.2327490769483v105.53450184610335" fill="none" stroke="#fb4e62" stroke-width="8"/>
+<path d="M351 305.64168134096286v98.7166373180743" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M363 287.6067154151951v134.78656916960983" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M375 197.29965044568556v315.4006991086289" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M387 170.68513301665527v368.62973396668946" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M399 243.11784153979977v223.7643169204005" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M411 297.3059069869634v115.38818602607319" fill="none" stroke="#fb4e62" stroke-width="8"/>
+<path d="M423 207.52176143433422v294.95647713133155" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M435 208.43948264048063v293.12103471903873" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M447 275.85437655932776v158.29124688134453" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M459 331.82759521180583v46.34480957638837" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M471 329.8926153776696v50.21476924466084" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M483 281.46017737853947v147.0796452429211" fill="none" stroke="#fb4e62" stroke-width="8"/>
+<path d="M495 258.86547008025786v192.26905983948433" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M507 312.7691821070871v84.46163578582582" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M519 245.32892270987867v219.3421545802427" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M531 164.088894639021v381.822210721958" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<path d="M543 177.2270021794651v355.5459956410698" fill="none" stroke="#94fcd6" stroke-width="8"/>
+<circle cx="300" cy="355" r="199" stroke="#94fcd6" stroke-width="2" fill="none"/>
+<text x="300" y="672" font-size="63" letter-spacing="-2" font-family="Malgun Gothic, sans-serif" font-weight="bold">잔향 전국투어 대전</text>
+<text x="300" y="719" font-size="17" letter-spacing="2">ECHO LIVE TOUR</text>
+<text x="300" y="774" font-size="12" letter-spacing="4">STAGELINK   /   10</text>
+</g>
+</svg>

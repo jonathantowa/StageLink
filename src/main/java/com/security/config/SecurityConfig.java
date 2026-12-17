@@ -40,6 +40,12 @@ public class SecurityConfig {
                                 "/api/members/check-email").permitAll()
                         .requestMatchers(HttpMethod.DELETE, "/api/members/me").denyAll()
                         .requestMatchers("/admin/**", "/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET,
+                                "/performances", "/performances/{performanceId}",
+                                "/api/performances", "/api/performances/categories",
+                                "/api/performances/{performanceId}",
+                                "/api/performances/{performanceId}/venue",
+                                "/api/performances/{performanceId}/sessions").permitAll()
                         .anyRequest().authenticated()
                 )
                 .csrf(csrf -> csrf

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+<title>파도 위의 재즈</title>
+<defs><linearGradient id="bg" x2="0.4" y2="1"><stop stop-color="#226e88"/><stop offset="1" stop-color="#062435"/></linearGradient></defs>
+<rect width="600" height="800" fill="url(#bg)"/>
+<g text-anchor="middle" fill="#f5f2dc" font-family="Arial, sans-serif">
+<text x="300" y="63" font-size="18" letter-spacing="6">FESTIVAL</text>
+<path d="M40 57H132M468 57H560" stroke="#f5f2dc" opacity=".65"/>
+<circle cx="328" cy="327" r="163" fill="#ff825e"/>
+<path d="M-30 398C180 510 179 125 406 241Q262 315 655 390" fill="none" stroke="#f5f2dc" stroke-width="5"/>
+<path d="M-30 405C180 510 179 133 406 250Q262 315 655 397" fill="none" stroke="#f5f2dc" stroke-width="5"/>
+<path d="M-30 412C180 510 179 141 406 259Q262 315 655 404" fill="none" stroke="#f5f2dc" stroke-width="5"/>
+<path d="M-30 419C180 510 179 149 406 268Q262 315 655 411" fill="none" stroke="#f5f2dc" stroke-width="5"/>
+<path d="M-30 426C180 510 179 157 406 277Q262 315 655 418" fill="none" stroke="#f5f2dc" stroke-width="5"/>
+<path d="M-30 433C180 510 179 165 406 286Q262 315 655 425" fill="none" stroke="#f5f2dc" stroke-width="5"/>
+<path d="M-30 440C180 510 179 173 406 295Q262 315 655 432" fill="none" stroke="#f5f2dc" stroke-width="5"/>
+<path d="M-30 447C180 510 179 181 406 304Q262 315 655 439" fill="none" stroke="#f5f2dc" stroke-width="5"/>
+<path d="M-30 454C180 510 179 189 406 313Q262 315 655 446" fill="none" stroke="#f5f2dc" stroke-width="5"/>
+<path d="M-30 461C180 510 179 197 406 322Q262 315 655 453" fill="none" stroke="#f5f2dc" stroke-width="5"/>
+<path d="M-30 468C180 510 179 205 406 331Q262 315 655 460" fill="none" stroke="#f5f2dc" stroke-width="5"/>
+<path d="M-30 475C180 510 179 213 406 340Q262 315 655 467" fill="none" stroke="#f5f2dc" stroke-width="5"/>
+<path d="M-30 482C180 510 179 221 406 349Q262 315 655 474" fill="none" stroke="#f5f2dc" stroke-width="5"/>
+<path d="M-30 489C180 510 179 229 406 358Q262 315 655 481" fill="none" stroke="#f5f2dc" stroke-width="5"/>
+<path d="M-30 496C180 510 179 237 406 367Q262 315 655 488" fill="none" stroke="#f5f2dc" stroke-width="5"/>
+<path d="M-30 503C180 510 179 245 406 376Q262 315 655 495" fill="none" stroke="#f5f2dc" stroke-width="5"/>
+<path d="M-30 510C180 510 179 253 406 385Q262 315 655 502" fill="none" stroke="#f5f2dc" stroke-width="5"/>
+<path d="M-30 517C180 510 179 261 406 394Q262 315 655 509" fill="none" stroke="#f5f2dc" stroke-width="5"/>
+<path d="M-30 524C180 510 179 269 406 403Q262 315 655 516" fill="none" stroke="#f5f2dc" stroke-width="5"/>
+<path d="M-30 531C180 510 179 277 406 412Q262 315 655 523" fill="none" stroke="#f5f2dc" stroke-width="5"/>
+<path d="M-30 538C180 510 179 285 406 421Q262 315 655 530" fill="none" stroke="#f5f2dc" stroke-width="5"/>
+<path d="M-30 545C180 510 179 293 406 430Q262 315 655 537" fill="none" stroke="#f5f2dc" stroke-width="5"/>
+<path d="M-30 552C180 510 179 301 406 439Q262 315 655 544" fill="none" stroke="#f5f2dc" stroke-width="5"/>
+<text x="300" y="672" font-size="64" letter-spacing="-2" font-family="Malgun Gothic, sans-serif" font-weight="bold">파도 위의 재즈</text>
+<text x="300" y="719" font-size="17" letter-spacing="2">WAVE FEST</text>
+<text x="300" y="774" font-size="12" letter-spacing="4">STAGELINK   /   19</text>
+</g>
+</svg>

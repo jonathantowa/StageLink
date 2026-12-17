@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+<title>달의 정원</title>
+<defs><linearGradient id="bg" x2="0.4" y2="1"><stop stop-color="#391957"/><stop offset="1" stop-color="#120f2d"/></linearGradient></defs>
+<rect width="600" height="800" fill="url(#bg)"/>
+<g text-anchor="middle" fill="#fcf2d7" font-family="Arial, sans-serif">
+<text x="300" y="63" font-size="18" letter-spacing="6">CLASSICAL</text>
+<path d="M40 57H132M468 57H560" stroke="#fcf2d7" opacity=".65"/>
+<circle cx="300" cy="330" r="182" fill="#fcf2d7"/>
+<circle cx="246" cy="296" r="152" fill="#391957"/>
+<g transform="rotate(-40 300 450)">
+<ellipse cx="300" cy="451" rx="206" ry="41" fill="none" stroke="#e69ddf" stroke-width="2"/>
+</g>
+<g transform="rotate(-35 300 450)">
+<ellipse cx="300" cy="451" rx="206" ry="41" fill="none" stroke="#e69ddf" stroke-width="2"/>
+</g>
+<g transform="rotate(-30 300 450)">
+<ellipse cx="300" cy="451" rx="206" ry="41" fill="none" stroke="#e69ddf" stroke-width="2"/>
+</g>
+<g transform="rotate(-25 300 450)">
+<ellipse cx="300" cy="451" rx="206" ry="41" fill="none" stroke="#e69ddf" stroke-width="2"/>
+</g>
+<g transform="rotate(-20 300 450)">
+<ellipse cx="300" cy="451" rx="206" ry="41" fill="none" stroke="#e69ddf" stroke-width="2"/>
+</g>
+<g transform="rotate(-15 300 450)">
+<ellipse cx="300" cy="451" rx="206" ry="41" fill="none" stroke="#e69ddf" stroke-width="2"/>
+</g>
+<g transform="rotate(-10 300 450)">
+<ellipse cx="300" cy="451" rx="206" ry="41" fill="none" stroke="#e69ddf" stroke-width="2"/>
+</g>
+<g transform="rotate(-5 300 450)">
+<ellipse cx="300" cy="451" rx="206" ry="41" fill="none" stroke="#e69ddf" stroke-width="2"/>
+</g>
+<g transform="rotate(0 300 450)">
+<ellipse cx="300" cy="451" rx="206" ry="41" fill="none" stroke="#e69ddf" stroke-width="2"/>
+</g>
+<g transform="rotate(5 300 450)">
+<ellipse cx="300" cy="451" rx="206" ry="41" fill="none" stroke="#e69ddf" stroke-width="2"/>
+</g>
+<g transform="rotate(10 300 450)">
+<ellipse cx="300" cy="451" rx="206" ry="41" fill="none" stroke="#e69ddf" stroke-width="2"/>
+</g>
+<g transform="rotate(15 300 450)">
+<ellipse cx="300" cy="451" rx="206" ry="41" fill="none" stroke="#e69ddf" stroke-width="2"/>
+</g>
+<g transform="rotate(20 300 450)">
+<ellipse cx="300" cy="451" rx="206" ry="41" fill="none" stroke="#e69ddf" stroke-width="2"/>
+</g>
+<g transform="rotate(25 300 450)">
+<ellipse cx="300" cy="451" rx="206" ry="41" fill="none" stroke="#e69ddf" stroke-width="2"/>
+</g>
+<g transform="rotate(30 300 450)">
+<ellipse cx="300" cy="451" rx="206" ry="41" fill="none" stroke="#e69ddf" stroke-width="2"/>
+</g>
+<g transform="rotate(35 300 450)">
+<ellipse cx="300" cy="451" rx="206" ry="41" fill="none" stroke="#e69ddf" stroke-width="2"/>
+</g>
+<g transform="rotate(40 300 450)">
+<ellipse cx="300" cy="451" rx="206" ry="41" fill="none" stroke="#e69ddf" stroke-width="2"/>
+</g>
+<g transform="translate(245 254) scale(2.25)">
+<path d="M0 -24Q2 -2 18 0Q2 2 0 24Q-2 2 -18 0Q-2 -2 0 -24" fill="#fcf2d7" stroke="none" stroke-width="1"/>
+</g>
+<text x="300" y="672" font-size="64" letter-spacing="-2" font-family="Batang, serif" font-weight="bold">달의 정원</text>
+<text x="300" y="719" font-size="17" letter-spacing="2">MOONLIGHT BALLET</text>
+<text x="300" y="774" font-size="12" letter-spacing="4">STAGELINK   /   12</text>
+</g>
+</svg>

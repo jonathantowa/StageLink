@@ -1,11 +1,16 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 export function Poster({ show: s }) {
-  if (s.poster)
+  const [failed, setFailed] = useState(null)
+  if (s.poster && failed !== s.poster)
     return (
       <img
         className="sl-poster sl-poster-compact"
         style={{ objectFit: 'cover', width: '100%' }}
         src={s.poster}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(s.poster)}
         alt={s.title}
       />
     )
@@ -24,14 +29,14 @@ export function Poster({ show: s }) {
     </div>
   )
 }
-export default function PerformanceCard({ show: s }) {
+export default function PerformanceCard({ show: s, label = s.tag }) {
   return (
     <Link className="sl-performance-card" to={'/performances/' + s.id}>
       <div className="sl-card-cover">
         <Poster show={s} />
       </div>
       <div className="sl-card-text">
-        <span className="sl-card-tag">{s.tag}</span>
+        <span className="sl-card-tag">{label}</span>
         <h3>{s.title}</h3>
         <p>{s.venue}</p>
         <p>{s.period}</p>

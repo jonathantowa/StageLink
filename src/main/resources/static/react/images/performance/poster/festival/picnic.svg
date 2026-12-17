@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+<title>가든 뮤직 페스티벌</title>
+<defs><linearGradient id="bg" x2="0.4" y2="1"><stop stop-color="#db6c41"/><stop offset="1" stop-color="#a52737"/></linearGradient></defs>
+<rect width="600" height="800" fill="url(#bg)"/>
+<g text-anchor="middle" fill="#fff0b6" font-family="Arial, sans-serif">
+<text x="300" y="63" font-size="18" letter-spacing="6">FESTIVAL</text>
+<path d="M40 57H132M468 57H560" stroke="#fff0b6" opacity=".65"/>
+<circle cx="300" cy="355" r="112" fill="#395838"/>
+<g transform="rotate(0 300 355)">
+<ellipse cx="300" cy="194" rx="34" ry="69" fill="#fff0b6"/>
+</g>
+<g transform="rotate(30 300 355)">
+<ellipse cx="300" cy="194" rx="34" ry="69" fill="#fff0b6"/>
+</g>
+<g transform="rotate(60 300 355)">
+<ellipse cx="300" cy="194" rx="34" ry="69" fill="#fff0b6"/>
+</g>
+<g transform="rotate(90 300 355)">
+<ellipse cx="300" cy="194" rx="34" ry="69" fill="#fff0b6"/>
+</g>
+<g transform="rotate(120 300 355)">
+<ellipse cx="300" cy="194" rx="34" ry="69" fill="#fff0b6"/>
+</g>
+<g transform="rotate(150 300 355)">
+<ellipse cx="300" cy="194" rx="34" ry="69" fill="#fff0b6"/>
+</g>
+<g transform="rotate(180 300 355)">
+<ellipse cx="300" cy="194" rx="34" ry="69" fill="#fff0b6"/>
+</g>
+<g transform="rotate(210 300 355)">
+<ellipse cx="300" cy="194" rx="34" ry="69" fill="#fff0b6"/>
+</g>
+<g transform="rotate(240 300 355)">
+<ellipse cx="300" cy="194" rx="34" ry="69" fill="#fff0b6"/>
+</g>
+<g transform="rotate(270 300 355)">
+<ellipse cx="300" cy="194" rx="34" ry="69" fill="#fff0b6"/>
+</g>
+<g transform="rotate(300 300 355)">
+<ellipse cx="300" cy="194" rx="34" ry="69" fill="#fff0b6"/>
+</g>
+<g transform="rotate(330 300 355)">
+<ellipse cx="300" cy="194" rx="34" ry="69" fill="#fff0b6"/>
+</g>
+<g transform="translate(147 176) scale(.51)">
+<g transform="rotate(-13 300 340)">
+<path d="M222 410V219L403 183V382H385V244L240 273V410Z" fill="#fff0b6" stroke="none" stroke-width="1"/>
+<ellipse cx="193" cy="416" rx="47" ry="32" fill="#fff0b6"/>
+<ellipse cx="356" cy="385" rx="47" ry="32" fill="#fff0b6"/>
+</g>
+</g>
+<text x="300" y="672" font-size="63" letter-spacing="-2" font-family="Malgun Gothic, sans-serif" font-weight="bold">가든 뮤직 페스티벌</text>
+<text x="300" y="719" font-size="17" letter-spacing="2">SLOW DAYS, GOOD MUSIC</text>
+<text x="300" y="774" font-size="12" letter-spacing="4">STAGELINK   /   05</text>
+</g>
+</svg>

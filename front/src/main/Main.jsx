@@ -18,7 +18,7 @@ import {
   TrendingUp,
   UsersRound,
 } from 'lucide-react'
-import { categories } from '../api/performanceApi'
+import { categories, formatPerformanceTime, isBookingUpcoming } from '../api/performanceApi'
 
 import PerformanceCard from '../common/PerformanceCard'
 import { Play, Pause, Sparkles, Repeat2 } from 'lucide-react'
@@ -246,9 +246,14 @@ function FeaturedShows({ slides }) {
 }
 
 export default function Main({ shows }) {
-  const slides = ['midnight', 'winter', 'picnic', 'forest']
+  const featured = ['midnight', 'winter', 'picnic', 'forest']
     .map((slug) => shows.find((s) => s.slug === slug))
     .filter(Boolean)
+  const ordered = [...featured, ...shows.filter((s) => !featured.includes(s))]
+  const slides = ordered.slice(0, 4)
+  const nextOpen = shows.flatMap((show) => show.sessions)
+    .filter(isBookingUpcoming)
+    .sort((a, b) => Date.parse(a.open) - Date.parse(b.open))[0]
   return (
     <div className="sl-home">
       {slides.length > 0 && (
@@ -258,6 +263,15 @@ export default function Main({ shows }) {
         />
       )}
       <div className="container">
+        <Link className="sl-home-notice" to={nextOpen ? '/performances?status=upcoming' : '/performances'}>
+          <span className="sl-home-notice-label">공지</span>
+          <span className="sl-home-notice-title">
+            {nextOpen
+              ? formatPerformanceTime(nextOpen.open) + ' 예매 오픈 예정 공연 안내'
+              : '공연별 예매 일정과 취소 마감 시간은 상세 페이지에서 확인해 주세요.'}
+          </span>
+          <ChevronRight size={16} aria-hidden="true" />
+        </Link>
         <div className="sl-home-discovery">
           <nav className="sl-home-genres">
             {categories.map(({ name }) => (
@@ -299,7 +313,7 @@ export default function Main({ shows }) {
               </Link>
             </div>
             <div className="sl-home-rail">
-              {shows
+              {ordered
                 .filter((s) => (s.category === '전시') === Boolean(i))
                 .slice(0, 5)
                 .map((show) => (

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+<title>너에게 남긴 편지</title>
+<defs><linearGradient id="bg" x2="0.4" y2="1"><stop stop-color="#d06055"/><stop offset="1" stop-color="#8d2633"/></linearGradient></defs>
+<rect width="600" height="800" fill="url(#bg)"/>
+<g text-anchor="middle" fill="#ffe3b1" font-family="Arial, sans-serif">
+<text x="300" y="63" font-size="18" letter-spacing="6">THEATRE</text>
+<path d="M40 57H132M468 57H560" stroke="#ffe3b1" opacity=".65"/>
+<g transform="rotate(-12 300 350)">
+<path d="M125 185H465V435H125Z" fill="#f09a71" stroke="none" stroke-width="1"/>
+<path d="M160 208h240" fill="none" stroke="#d06055" stroke-width="3"/>
+<path d="M160 224h240" fill="none" stroke="#d06055" stroke-width="3"/>
+<path d="M160 240h240" fill="none" stroke="#d06055" stroke-width="3"/>
+<path d="M160 256h240" fill="none" stroke="#d06055" stroke-width="3"/>
+<path d="M160 272h240" fill="none" stroke="#d06055" stroke-width="3"/>
+<path d="M160 288h240" fill="none" stroke="#d06055" stroke-width="3"/>
+<path d="M110 235H490V478H110Z" fill="#ffe3b1" stroke="none" stroke-width="1"/>
+<path d="M110 235L300 390L490 235M110 478L253 353M490 478L347 353" fill="none" stroke="#d06055" stroke-width="5"/>
+<circle cx="300" cy="370" r="34" fill="#f09a71"/>
+<circle cx="300" cy="370" r="27" stroke="#8d2633" stroke-width="2" fill="none"/>
+</g>
+<text x="300" y="672" font-size="64" letter-spacing="-2" font-family="Batang, serif" font-weight="bold">너에게 남긴 편지</text>
+<text x="300" y="719" font-size="17" letter-spacing="2">A SMALL STORY, A LONG MEMORY</text>
+<text x="300" y="774" font-size="12" letter-spacing="4">STAGELINK   /   07</text>
+</g>
+</svg>

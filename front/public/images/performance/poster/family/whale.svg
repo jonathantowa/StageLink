@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+<title>고래와 작은 별</title>
+<defs><linearGradient id="bg" x2="0.4" y2="1"><stop stop-color="#307c9b"/><stop offset="1" stop-color="#0e2b55"/></linearGradient></defs>
+<rect width="600" height="800" fill="url(#bg)"/>
+<g text-anchor="middle" fill="#fff0ba" font-family="Arial, sans-serif">
+<text x="300" y="63" font-size="18" letter-spacing="6">FAMILY</text>
+<path d="M40 57H132M468 57H560" stroke="#fff0ba" opacity=".65"/>
+<g transform="translate(367 177) scale(2.05)">
+<path d="M0 -24Q2 -2 18 0Q2 2 0 24Q-2 2 -18 0Q-2 -2 0 -24" fill="#fff0ba" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(226 194) scale(0.9)">
+<path d="M0 -24Q2 -2 18 0Q2 2 0 24Q-2 2 -18 0Q-2 -2 0 -24" fill="#fff0ba" stroke="none" stroke-width="1"/>
+</g>
+<path d="M89 379Q93 248 258 292Q466 393 460 271Q422 229 425 184Q471 191 477 235Q505 182 553 192Q546 256 488 276Q473 494 207 466Q79 452 89 379" fill="#fff0ba" stroke="none" stroke-width="1"/>
+<circle cx="150" cy="364" r="9" fill="#307c9b"/>
+<path d="M99 395Q160 428 237 370" fill="none" stroke="#307c9b" stroke-width="6"/>
+<path d="M-30 503q110 -55 220 0t220 0t220 0" fill="none" stroke="#71d9de" stroke-width="3"/>
+<path d="M-30 511q110 -55 220 0t220 0t220 0" fill="none" stroke="#71d9de" stroke-width="3"/>
+<path d="M-30 519q110 -55 220 0t220 0t220 0" fill="none" stroke="#71d9de" stroke-width="3"/>
+<path d="M-30 527q110 -55 220 0t220 0t220 0" fill="none" stroke="#71d9de" stroke-width="3"/>
+<path d="M-30 535q110 -55 220 0t220 0t220 0" fill="none" stroke="#71d9de" stroke-width="3"/>
+<path d="M-30 543q110 -55 220 0t220 0t220 0" fill="none" stroke="#71d9de" stroke-width="3"/>
+<path d="M-30 551q110 -55 220 0t220 0t220 0" fill="none" stroke="#71d9de" stroke-width="3"/>
+<path d="M-30 559q110 -55 220 0t220 0t220 0" fill="none" stroke="#71d9de" stroke-width="3"/>
+<path d="M-30 567q110 -55 220 0t220 0t220 0" fill="none" stroke="#71d9de" stroke-width="3"/>
+<path d="M-30 575q110 -55 220 0t220 0t220 0" fill="none" stroke="#71d9de" stroke-width="3"/>
+<path d="M-30 583q110 -55 220 0t220 0t220 0" fill="none" stroke="#71d9de" stroke-width="3"/>
+<path d="M-30 591q110 -55 220 0t220 0t220 0" fill="none" stroke="#71d9de" stroke-width="3"/>
+<path d="M-30 599q110 -55 220 0t220 0t220 0" fill="none" stroke="#71d9de" stroke-width="3"/>
+<path d="M-30 607q110 -55 220 0t220 0t220 0" fill="none" stroke="#71d9de" stroke-width="3"/>
+<path d="M-30 615q110 -55 220 0t220 0t220 0" fill="none" stroke="#71d9de" stroke-width="3"/>
+<path d="M-30 623q110 -55 220 0t220 0t220 0" fill="none" stroke="#71d9de" stroke-width="3"/>
+<text x="300" y="672" font-size="64" letter-spacing="-2" font-family="Malgun Gothic, sans-serif" font-weight="bold">고래와 작은 별</text>
+<text x="300" y="719" font-size="17" letter-spacing="2">LITTLE STAR</text>
+<text x="300" y="774" font-size="12" letter-spacing="4">STAGELINK   /   16</text>
+</g>
+</svg>

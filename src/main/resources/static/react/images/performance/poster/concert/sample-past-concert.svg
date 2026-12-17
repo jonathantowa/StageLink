@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+<title>관람 완료 샘플 콘서트</title>
+<defs><linearGradient id="bg" x2="0.4" y2="1"><stop stop-color="#101724"/><stop offset="1" stop-color="#04020a"/></linearGradient></defs>
+<rect width="600" height="800" fill="url(#bg)"/>
+<g text-anchor="middle" fill="#a8ff64" font-family="Arial, sans-serif">
+<text x="300" y="63" font-size="18" letter-spacing="6">LIVE CONCERT</text>
+<path d="M40 57H132M468 57H560" stroke="#a8ff64" opacity=".65"/>
+<circle cx="300" cy="355" r="70" stroke="#ff5a33" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="77" stroke="#a8ff64" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="84" stroke="#a8ff64" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="91" stroke="#a8ff64" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="98" stroke="#a8ff64" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="105" stroke="#ff5a33" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="112" stroke="#a8ff64" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="119" stroke="#a8ff64" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="126" stroke="#a8ff64" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="133" stroke="#a8ff64" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="140" stroke="#ff5a33" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="147" stroke="#a8ff64" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="154" stroke="#a8ff64" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="161" stroke="#a8ff64" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="168" stroke="#a8ff64" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="175" stroke="#ff5a33" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="182" stroke="#a8ff64" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="189" stroke="#a8ff64" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="196" stroke="#a8ff64" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="203" stroke="#a8ff64" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="210" stroke="#ff5a33" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="217" stroke="#a8ff64" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="224" stroke="#a8ff64" stroke-width="2" fill="none"/>
+<circle cx="300" cy="355" r="66" fill="#ff5a33"/>
+<circle cx="300" cy="355" r="13" fill="#101724"/>
+<text x="300" y="672" font-size="56" letter-spacing="-2" font-family="Malgun Gothic, sans-serif" font-weight="bold">관람 완료 샘플 콘서트</text>
+<text x="300" y="719" font-size="17" letter-spacing="2">LIVE ARCHIVE</text>
+<text x="300" y="774" font-size="12" letter-spacing="4">STAGELINK   /   02</text>
+</g>
+</svg>

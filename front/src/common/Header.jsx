@@ -41,6 +41,7 @@ export default function Header({ user, setUser }) {
         >
           <input
             name="q"
+            autoComplete="off"
             aria-label="공연 검색"
             placeholder="공연명·공연장 검색"
           />

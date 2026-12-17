@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+<title>색의 파장</title>
+<defs><linearGradient id="bg" x2="0.4" y2="1"><stop stop-color="#191830"/><stop offset="1" stop-color="#04030e"/></linearGradient></defs>
+<rect width="600" height="800" fill="url(#bg)"/>
+<g text-anchor="middle" fill="#f6f1ed" font-family="Arial, sans-serif">
+<text x="300" y="63" font-size="18" letter-spacing="6">EXHIBITION</text>
+<path d="M40 57H132M468 57H560" stroke="#f6f1ed" opacity=".65"/>
+<g transform="rotate(-12 300 350)">
+<path d="M300 125L518 506H82Z" fill="none" stroke="#ff5757" stroke-width="6"/>
+</g>
+<g transform="rotate(-8 300 350)">
+<path d="M300 125L518 506H82Z" fill="none" stroke="#ff9649" stroke-width="6"/>
+</g>
+<g transform="rotate(-4 300 350)">
+<path d="M300 125L518 506H82Z" fill="none" stroke="#ffe356" stroke-width="6"/>
+</g>
+<g transform="rotate(0 300 350)">
+<path d="M300 125L518 506H82Z" fill="none" stroke="#63f7be" stroke-width="6"/>
+</g>
+<g transform="rotate(4 300 350)">
+<path d="M300 125L518 506H82Z" fill="none" stroke="#5cdaff" stroke-width="6"/>
+</g>
+<g transform="rotate(8 300 350)">
+<path d="M300 125L518 506H82Z" fill="none" stroke="#9088ff" stroke-width="6"/>
+</g>
+<g transform="rotate(12 300 350)">
+<path d="M300 125L518 506H82Z" fill="none" stroke="#ea98ff" stroke-width="6"/>
+</g>
+<text x="300" y="672" font-size="64" letter-spacing="-2" font-family="Malgun Gothic, sans-serif" font-weight="bold">색의 파장</text>
+<text x="300" y="719" font-size="17" letter-spacing="2">PRISM</text>
+<text x="300" y="774" font-size="12" letter-spacing="4">STAGELINK   /   15</text>
+</g>
+</svg>
