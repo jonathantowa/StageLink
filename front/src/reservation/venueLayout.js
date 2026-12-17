@@ -211,21 +211,36 @@ export function layoutSeats(inventory, venue) {
   return [...floors].sort(([a],[b]) => order.compare(a,b))
 }
 
-// 도면상 끊어진 곳, 다른 등급, 휠체어석은 일반 연석 추천에서 제외한다.
-export function recommend(floors, count, available) {
-  let best = null
-  let score = Infinity
-  floors.forEach(([, seats], level) => seats.forEach((a,i) => {
-    if (!available(a) || a.accessible) return
-    const b = count === 2 ? seats[i + 1] : a
-    if (!b || b.group !== a.group || a.gradeId !== b.gradeId || !available(b) || b.accessible) return
-    if (count === 2 && (Number(b.seatNumber) !== Number(a.seatNumber) + 1 ||
-        a.segment !== b.segment || Math.hypot(a.x - b.x, a.y - b.y) > 1.3)) return
-    const rank = level * 100 + Math.abs((a.x + b.x) / 2) * 2 + a.y
-    if (rank < score) {
-      score = rank
-      best = count === 2 ? [a, b] : [a]
+// 나머지 연산으로 특정 후보가 더 자주 뽑히지 않도록 초과 구간은 다시 추첨한다.
+function randomIndex(size) {
+  const value = new Uint32Array(1)
+  const bound = Math.floor(2 ** 32 / size) * size
+  do { crypto.getRandomValues(value) } while (value[0] >= bound)
+  return value[0] % size
+}
+
+export function recommend(floors, count, available, gradeId, standing) {
+  const candidates = []
+  const eligible = a => a && a.gradeId === gradeId && !a.accessible && available(a)
+  for (const [, seats] of floors) {
+    for (let i = 0; i < seats.length; i++) {
+      const a = seats[i]
+      if (!eligible(a)) continue
+      if (standing || count === 1) {
+        candidates.push(a)
+        continue
+      }
+      const b = seats[i + 1]
+      if (!eligible(b) || b.group !== a.group || a.segment !== b.segment ||
+          Number(b.seatNumber) !== Number(a.seatNumber) + 1 ||
+          Math.hypot(a.x - b.x, a.y - b.y) > 1.3) continue
+      // 같은 좌석이 두 연석 후보에 포함되지 않도록 짝을 지은 뒤 건너뛴다.
+      candidates.push([a, b])
+      i++
     }
-  }))
-  return best
+  }
+  if (!candidates.length || (standing && candidates.length < count)) return []
+  const first = candidates.splice(randomIndex(candidates.length), 1)[0]
+  if (count === 1) return [first]
+  return standing ? [first, candidates[randomIndex(candidates.length)]] : first
 }

@@ -5,7 +5,7 @@ import { money } from '../utils/format'
 import { seatPrice } from '../api/reservationApi'
 
 export default function ReservationSeat(props) {
-  return props.session.inventory ? <VenueSeats {...props}/> : <DemoSeats {...props}/>
+  return props.session.inventory ? <VenueSeats key={props.session.id} {...props}/> : <DemoSeats {...props}/>
 }
 
 function VenueSeats({ session, venue, taken, picked, limit, onPick }) {
@@ -17,7 +17,15 @@ function VenueSeats({ session, venue, taken, picked, limit, onPick }) {
   const [, seats] = floors[level]
   const available = a => a.bookable && !taken.has(a.label)
   const standing = seats[0].sectionName === '자유입장'
-  const grades = new Map(seats.map(a => [a.gradeId, a]))
+  const [selectedGrade, setSelectedGrade] = useState(null)
+  const grades = new Map()
+  for (const [, items] of floors) {
+    for (const a of items) {
+      if (!grades.has(a.gradeId)) grades.set(a.gradeId, { ...a, remaining: 0 })
+      if (available(a) && !a.accessible) grades.get(a.gradeId).remaining++
+    }
+  }
+  const gradeId = grades.size === 1 ? grades.keys().next().value : selectedGrade
   const zones = new Map()
   for (const a of seats) {
     if (!zones.has(a.sectionName)) zones.set(a.sectionName, [])
@@ -39,8 +47,9 @@ function VenueSeats({ session, venue, taken, picked, limit, onPick }) {
   }
 
   function auto(count) {
-    const next = standing ? seats.filter(available).slice(0, count) : recommend(floors, count, available)
-    if (next?.length !== count) return setNotice(count === 2 ? '선택 가능한 연석이 없습니다.' : '추천할 수 있는 좌석이 없습니다.')
+    const next = recommend(floors, count, available, gradeId, standing)
+    if (next.length !== count) return setNotice(standing ? '입장권이 부족합니다.' :
+      count === 2 ? '선택한 등급에 남은 연석이 없습니다.' : '자동 선택 가능한 좌석이 없습니다.')
     setNotice('')
     setLevel(floors.findIndex(([floor]) => floor === next[0].floorLabel))
     onPick(next.map(a => a.label))
@@ -53,15 +62,19 @@ function VenueSeats({ session, venue, taken, picked, limit, onPick }) {
 
   return <>
     <div className="rs-key">
-      {[...grades.values()].map(a => <span key={a.gradeId}>
+      {[...grades.values()].map(a => grades.size === 1 ? <span key={a.gradeId}>
         <i className={a.gradeName === 'VIP' ? 'rs-vip' : ''}/>{a.gradeName} {money(a.baseAmount)}
-      </span>)}
+      </span> : <button type="button" key={a.gradeId} aria-pressed={gradeId === a.gradeId}
+        disabled={!a.remaining} onClick={() => { setSelectedGrade(a.gradeId); setNotice('') }}>
+        <i className={a.gradeName === 'VIP' ? 'rs-vip' : ''}/>{a.gradeName} {money(a.baseAmount)}
+        <small>{a.remaining ? a.remaining.toLocaleString() + '석' : '자동 선택 불가'}</small>
+      </button>)}
       {!standing && <span><i className="rs-unavailable"/>선택 불가</span>}
     </div>
     <div className="rs-auto">
-      <strong>{standing ? '입장권 수량' : '정면·앞열 우선'}</strong>
-      {[1,2].map(n => <button key={n} disabled={n > limit} onClick={() => auto(n)}>
-        {standing ? n + '매' : n === 1 ? '1석 자동 선택' : '2석 연석 선택'}
+      <strong>{standing ? '입장권 수량' : gradeId ? '전 층 무작위 선택' : '자동 선택할 등급을 먼저 눌러주세요'}</strong>
+      {[1,2].map(n => <button type="button" key={n} disabled={n > limit || !(grades.get(gradeId)?.remaining >= n)} onClick={() => auto(n)}>
+        {standing ? n + '매' : n === 1 ? '1석 자동 선택' : '2석 연석 자동 선택'}
       </button>)}
     </div>
     {notice && <p role="status" className="text-center">{notice}</p>}

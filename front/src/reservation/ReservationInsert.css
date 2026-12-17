@@ -32,6 +32,10 @@
 .rs-auto strong { margin-right: 4px; }
 .rs-auto button, .rs-levels button { border-radius: 10px; background: white; padding: 10px; font-weight: 700; }
 .rs-auto button { color: var(--sl-action-red); }
+.rs-key button { display: inline-flex; align-items: center; gap: 6px; padding: 10px; border-radius: 10px; background: white; font-weight: 650; }
+.rs-key button[aria-pressed=true] { color: var(--sl-action-red); box-shadow: inset 0 0 0 1px currentColor; }
+.rs-key button:disabled, .rs-auto button:disabled { opacity: .5; cursor: not-allowed; }
+.rs-key button small { font-weight: 500; }
 .rs-levels button[aria-pressed=true] { color: white; background: var(--sl-ink); }
 .rs-surface { width: calc(min(96cqw, var(--width) * 40px) * var(--scale)); margin: auto; }
 .rs-surface .rs-stage { margin: 4px auto 16px; max-width: 55cqw; }
