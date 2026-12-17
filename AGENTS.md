@@ -1,15 +1,18 @@
 # StageLink 백엔드 개발 지침
 
-최종 개정일: 2026-12-16
-현재 개발 단계: 13회차 회원 기능 및 React 연동 구현, 최종 실행 확인 후 14회차 공연·공연장·회차 조회 진행
+최종 개정일: 2026-12-17
+현재 개발 단계: 14회차 공연·공연장·회차 조회와 React 연동 완료, main 병합 완료. 다음은 15회차 좌석·등급·가격 및 회차별 좌석 상태 조회다.
 
-## 모든 업무의 최우선 개발 원칙 (2026-12-16)
+## 모든 업무의 최우선 개발 원칙 (2026-12-17)
 
 - 과도한 코드를 작성하지 않는다. 같은 검사를 여러 계층에서 반복하거나 불필요한 if, else, try-catch, Mapper, Validator, DTO 및 클래스를 추가하지 않는다.
 - 권한, 소유권, 상태, 중복, 동시성 및 거래 무결성 검증은 유지한다. 새로운 기술과 복잡한 구조는 실제 필요성을 확인하고 협의한다.
 - React는 화면 구성, 입력 검사, Axios 통신을 담당한다. React Router는 내부 화면 이동, ReactController는 최초 진입·직접 URL 접근·새로고침을 담당한다. RestController는 요청 수신, @Valid 또는 @Validated 검증, Service 호출 및 응답 반환을 맡는다.
 - DTO는 데이터 전달과 기본 입력 제약 선언, Service는 업무 로직과 트랜잭션 및 변환, Repository는 JPA 데이터 접근, Entity는 테이블 매핑을 담당한다.
 - Git 작업 안내는 IntelliJ IDEA 한국어판의 메뉴와 화면을 우선한다.
+- ChatGPT는 Java 백엔드 설계·코드 작성 지원, H2 및 REST API 검증 절차와 연동 명세를 담당한다. 사용자가 IntelliJ에서 직접 코드를 작성한다.
+- Codex는 실제 프로젝트 독립 검토와 요청받은 React·Axios·라우팅·UI 작업을 담당한다. 변경 전 대상 파일과 이유를 알린다. 화면 작업을 이유로 Java, 보안 설정, DB 스키마를 임의로 변경하지 않는다.
+- 15회차부터는 Java 구현과 H2·API 검증을 먼저 진행하고 화면 연동은 별도 요청으로 진행한다. 빌드 및 실행 검증은 2.3절을 따르며 Git 커밋과 병합은 사용자가 직접 한다.
 
 ## 1. 프로젝트 개요
 
@@ -136,7 +139,7 @@ Java, Spring Boot, Gradle 버전은 현재 프로젝트 선언 기준을 유지�
 - Lucide React 1.67.0
 - Vite
 - @vitejs/plugin-react
-- Axios 및 요청·응답 인터셉터 적용 (회원 API)
+- Axios 공통 인스턴스 및 요청·응답 인터셉터 적용 (회원·공연 API)
 
 프런트엔드 의존성의 실제 설치 버전은 package-lock.json을 기준으로 확인한다.
 
@@ -315,15 +318,18 @@ stageLink/
 │   │   │               ├── StageLinkApplication.java
 │   │   │               ├── controller/
 │   │   │               │   └── MainReactController.java
-│   │   │               └── member/
+│   │   │               ├── member/
+│   │   │               └── performance/
 │   │   └── resources/
 │   │       ├── static/
 │   │       │   └── react/
 │   │       ├── templates/
 │   │       │   ├── main/
 │   │       │   │   └── main_axiosreact.html
-│   │       │   └── member/
-│   │       │       └── member_axiosreact.html
+│   │       │   ├── member/
+│   │       │   │   └── member_axiosreact.html
+│   │       │   └── performance/
+│   │       │       └── performance_axiosreact.html
 │   │       ├── application.properties
 │   │       ├── application-h2.yml
 │   │       ├── application-oracle.yml
@@ -343,7 +349,7 @@ stageLink/
 └── AGENTS.md
 ```
 
-위 트리는 13회차의 주요 경로다. 7절의 후속 업무 트리는 설계 참고용이며 해당 업무를 시작한 후 필요한 파일만 작성한다.
+위 트리는 14회차의 주요 경로다. 7절의 후속 업무 트리는 설계 참고용이며 해당 업무를 시작한 후 필요한 파일만 작성한다.
 
 Python AI 프로젝트는 추후 루트의 ai/ 디렉터리 구성을 검토한다.
 
@@ -394,6 +400,8 @@ member/
 
 ### 7.3 공연 및 회차 관리
 
+14회차 구현 클래스는 총 15개다. Category, Venue, Performance, PerformanceSession별 Entity·DTO·Repository 12개와 PerformanceService, PerformanceReactController, PerformanceRestController를 사용한다. 아래 트리에서 좌석·등급·가격·할인 관련 클래스는 후속 설계다.
+
 ```text
 performance/
 ├── controller/
@@ -420,7 +428,10 @@ performance/
 │   ├── DiscountRule.java
 │   └── Category.java
 └── dto/
-    └── PerformanceDTO.java
+    ├── CategoryDTO.java
+    ├── VenueDTO.java
+    ├── PerformanceDTO.java
+    └── PerformanceSessionDTO.java
 ```
 
 공연, 공연장, 회차, 좌석 기본정보, 좌석 등급, 가격, 할인 정책 및 카테고리를 담당한다.
@@ -593,7 +604,7 @@ Java 백엔드와 Python FastAPI 간의 요청 및 응답을 관리한다.
 - 전체 Entity를 일괄 생성하지 않는다.
 - 동일한 Entity 및 Repository를 여러 업무 패키지에 중복 생성하지 않는다.
 - 화면이 없는 내부 처리 전용 기능에 ReactController를 강제하지 않는다.
-- 추가 DTO가 필요하면 실제 입력 및 응답 계약을 확인하고 생성한다.
+- 구현 대상 테이블마다 Entity, DTO, Repository를 하나씩 두는 것을 기본으로 한다. 기존 클래스는 재사용하고 Service와 Controller는 관련 업무를 묶어 구성한다. 후속 설계 트리의 DTO 예시는 전체 목록이 아니다.
 - 추가 관리자 및 부가 기능 패키지는 구현 단계에서 결정한다.
 - FK 관계나 디렉터리 구조만으로 코드의 순환 참조 여부를 단정하지 않는다.
 - Service 주입 관계와 실제 메서드 호출 방향을 함께 검토한다.
@@ -836,7 +847,7 @@ public class MemberDTO {
 - Lombok 어노테이션을 사용한다.
 - 수동 Getter, Setter 작성을 기본으로 하지 않는다.
 - 필드는 private camelCase 방식으로 작성한다.
-- 업무별 기본 DTO 하나를 우선 검토한다.
+- 테이블별 기본 DTO를 우선 사용한다. 조회 응답은 관련 DTO를 조합할 수 있다. 예를 들어 PerformanceDTO에 VenueDTO와 회차 DTO 목록을 포함한다.
 - 요청과 응답 필드 및 노출 범위가 동일한 경우 DTO를 공유할 수 있다.
 - 모든 CRUD 기능에 InsertDTO, UpdateDTO, ListDTO, DetailDTO를 기계적으로 생성하지 않는다.
 - 민감정보, 인증정보 및 데이터 노출 범위가 다른 경우 필요한 DTO를 분리한다.
@@ -975,10 +986,11 @@ Spring Boot 기본 컴포넌트 스캔 범위 밖에 있으므로 시작 클래�
 @Import(SecurityConfig.class)
 ```
 
-13회차의 SecurityFilterChain은 @Profile("h2")에 적용된다.
+현재 SecurityFilterChain은 @Profile("h2")에 적용된다.
 
 - MemberService가 UserDetailsService를 구현해 DB 회원을 조회한다. ACTIVE가 아닌 계정의 로그인을 제한한다. 본인 API는 Principal의 로그인 아이디로 처리한다.
-- 공개 화면은 /, /login, /signup이며 /react/** 정적 리소스를 허용한다. 가입 POST /api/members, CSRF 조회 GET /api/members/csrf, 가입용 중복확인 GET 두 개(16.4절)를 공개한다.
+- 기본 공개 화면은 /, /login, /signup이며 /react/** 정적 리소스를 허용한다. 가입 POST /api/members, CSRF 조회 GET /api/members/csrf, 가입용 중복확인 GET 두 개(16.4절)를 공개한다.
+- 14회차에는 GET /performances 및 /performances/{performanceId}와 17.1절의 공연 조회 GET 5종을 비회원에게 공개했다. PerformanceReactController.performanceView()는 두 화면 경로를 하나의 @GetMapping으로 묶어 performance/performance_axiosreact를 반환한다. 향후 쓰기 요청까지 일괄 공개하지 않는다.
 - formLogin은 POST /api/members/login에서 loginId와 password를 받고 성공 시 204, 실패 시 401을 반환한다. POST /api/members/logout은 세션을 무효화하고 JSESSIONID 쿠키를 삭제한 후 204를 반환한다.
 - GET·PUT /api/members/me 및 GET /api/members/me/check-email은 인증이 필요하다. 진행 중인 예매·티켓·양도 거래 제한을 구현하고 검증할 때까지 DELETE /api/members/me만 denyAll로 유지한다.
 - /admin/**, /api/admin/**, H2 Console은 ADMIN으로 제한한다. H2 Console은 CSRF 검사에서 제외하고 frameOptions.sameOrigin()을 적용한다. 나머지 요청은 기본적으로 인증을 요구하며 /api/** 미인증 진입점은 401로 설정한다.
@@ -1075,7 +1087,7 @@ src/main/resources/data-h2.sql
 - 데이터베이스 설계 변경 시 실제 SQL, Entity, Service 및 DTO 영향을 함께 확인한다.
 - Oracle 업무 컬럼에 H2 전용 보조 계산 컬럼을 포함하지 않는다.
 
-### 16.3 2026-12-15 확인 기준
+### 16.3 H2 스키마 및 14회차 초기 데이터 기준
 
 | 항목 | 개수 |
 |---|---:|
@@ -1090,10 +1102,15 @@ src/main/resources/data-h2.sql
 | UNIQUE 제약 | 42 |
 | CHECK 제약 | 115 |
 | 조건부 유일 인덱스 | 8 |
-| 초기 데이터 | 129 |
+| 14회차 공연 카테고리 | 7 |
+| 14회차 공연 | 336 |
 | 초기 회원 데이터 | 6 |
 
-위 수치는 2026-12-15까지 확인된 기준이다.
+스키마 수치는 2026-12-15 기준이며, 14회차에는 스키마 변경 없이 data-h2.sql을 확장했다. 초기 129건은 확장 전 기록이다.
+
+- 기존 공연 20건에 지역 투어 및 축제 입장권 등 316건을 추가했다. 장르별 48건에는 같은 작품의 지역·차수별 항목이 포함된다. 공연장 81곳과 회차 688건은 초기화 SQL 기준 예상 수량이다.
+- 공연 1·2번의 기존 거래와 회차를 보존한다. 추가 시연 일정은 한국 시각 2026-12-17~31일에 고정돼 있어 날짜에 따라 예매 가능·오픈 예정 결과가 달라진다. 실제 행사 일정이나 운영 정책으로 사용하지 않는다.
+- 공연 3~20번 및 14회차 지역 투어·축제에는 좌석·회차별 좌석 상태·가격 데이터가 함께 추가되지 않았다. 15회차에는 기존 FK와 거래를 유지하면서 필요한 초기 데이터를 확충한다.
 
 - 신규 Identity 시작값은 10000이다.
 - 기존 시드 식별자는 10000 미만으로 관리한다.
@@ -1122,8 +1139,21 @@ src/main/resources/data-h2.sql
 
 ### 17.1 공연 및 회차 조회
 
-- 공개 상태와 판매 가능 여부를 확인한다.
-- 미공개 공연과 존재하지 않는 데이터의 처리 범위를 검토한다.
+- PerformanceRestController의 기본 경로는 /api/performances다. 아래 5개 GET 매핑은 PerformanceService의 읽기 전용 트랜잭션에서 처리한다.
+
+| 기본 경로 뒤에 붙는 경로 | 조회 기준 |
+|---|---|
+| /categories | ACTIVE 카테고리를 sortOrder, categoryId 순으로 조회 |
+| 없음 | PUBLISHED 공연 전체를 performanceId 오름차순으로 조회 |
+| /{performanceId} | 공개 공연 상세와 공연장·회차 정보 |
+| /{performanceId}/venue | 공개 공연의 공연장 |
+| /{performanceId}/sessions | 공개 공연의 DRAFT 제외 회차를 startsAt 순으로 조회 |
+
+- 목록과 상세는 공연장·회차를 포함한다. 상세·공연장·회차 요청에서 공연이 없거나 미공개이면 404로 처리한다. 공개 여부와 판매 가능 여부는 별도다. 종료·중지 회차도 조회될 수 있다.
+- 식별자는 십진 문자열, 시각은 UTC ISO 8601 문자열로 반환한다. React에서 Asia/Seoul로 표시한다. 화면 예매 가능 표시는 OPEN 상태와 예매 시작 이상·마감 미만을 기준으로 하며 실제 거래 시 서버가 다시 판단한다.
+- 현재 목록은 전체 조회 방식이다. 공연마다 findSessions()를 호출하므로 데이터 증가 시 반복 조회 횟수를 확인한다. 필요하면 파생 쿼리의 In 조건과 Service에서의 그룹화를 우선 검토한다.
+
+### 17.1.1 후속 조회 및 거래 검토
 - 공연 회차별 가격, 좌석 등급 및 할인 조건을 확인한다.
 - 좌석 상태는 서버에서 조회한다.
 - 서버 기준 시각이 필요한 응답에는 serverNow를 포함하는 기존 설계를 검토한다.
@@ -1363,18 +1393,19 @@ build: {
 
 ### 18.4 업무별 Thymeleaf 진입 HTML과 자동 갱신
 
-- 경로 규칙은 src/main/resources/templates/{domain}/{domain}_axiosreact.html이다. 현재 main과 member가 같은 Vite 빌드의 React 앱을 실행한다. JSX 화면마다 별도 HTML을 생성하지 않는다.
-- front/에서 npm run build가 성공하면 front/package.json의 postbuild가 자동 실행된다. 현재 배열 ['main', 'member']를 순회하며 src/main/resources/static/react/index.html을 아래 두 경로에 복사한다.
+- templates/{domain}/{domain}_axiosreact.html은 동일한 React 앱의 진입점이다. JSX 화면별로 HTML을 만들지 않는다.
+- front/에서 npm run build 성공 후 package.json의 postbuild가 static/react/index.html을 읽고 titles 객체의 main, member, performance 항목을 순회한다. mkdirSync로 대상 폴더를 생성하고 업무별 title을 반영해 writeFileSync로 다음 파일을 갱신한다.
 
 ```text
 src/main/resources/templates/
 ├── main/main_axiosreact.html
-└── member/member_axiosreact.html
+├── member/member_axiosreact.html
+└── performance/performance_axiosreact.html
 ```
 
-- 빌드 시 두 HTML이 덮어써진다. 해시 파일명이나 화면 본문은 템플릿에서 수동 관리하지 않는다. 원본 HTML은 front/index.html, React 진입점은 front/src/main.jsx, 화면 경로는 front/src/App.jsx에서 관리한다.
-- 새 업무를 실제 구현할 때만 대상 templates/{domain}/ 폴더를 먼저 만들고 postbuild 배열에 도메인명을 추가한다. copyFileSync는 폴더를 생성하지 않는다. 같은 업무의 경로는 13.1절에 따라 매핑한다.
-- 검증 시 원본 빌드 HTML과 업무별 복사본의 해시, 참조 JS·CSS 파일 존재 여부를 대조한다. 실행 화면이 이전 버전이면 Spring Boot 실행용 리소스에도 최신 파일이 반영됐는지 확인한다.
+- 빌드 시 세 HTML이 덮어써진다. 해시 파일명이나 화면 본문은 템플릿에서 수동 관리하지 않는다. 원본 HTML은 front/index.html, React 진입점은 front/src/main.jsx, 화면 경로는 front/src/App.jsx에서 관리한다.
+- 새 업무를 실제 구현할 때만 titles에 도메인명과 화면 제목을 등록한다. 경로 매핑은 13.1절을 따른다.
+- 업무별 제목이 다르므로 전체 HTML 해시 일치를 요구하지 않는다. 세 템플릿의 참조 JS·CSS가 현재 빌드 결과와 일치하는지 확인한다.
 
 ### 18.5 Axios 및 API 통신
 
@@ -1383,6 +1414,16 @@ src/main/resources/templates/
 - App.jsx는 최초 진입 및 새로고침 시 GET /api/members/me로 회원 상태를 복구한다. 회원 화면은 해당 상태를 재사용하고 수정 성공 시 갱신한다.
 - 입력 화면은 항목별 실시간 검증과 제출 전 최종 검증을 함께 수행한다. 오류는 해당 입력란 아래에 표시한다. API의 유효성 검증과 DB 제약은 유지한다.
 - 다른 업무의 메모리 기반 시연 데이터는 실제 API 연동 결과로 간주하지 않는다. 소유권·권한·금액·거래 상태는 서버에서 판단한다.
+
+### 18.5.1 공연 화면과 포스터 관리
+
+- App.jsx와 performanceApi.js는 기존 axiosInstance를 통해 목록과 카테고리를 요청한다. 상세 화면은 선택한 공연 ID로 개별 조회한다. API 오류를 시연용 목록으로 덮지 않는다.
+- 홈·예매·양도·AI 추천 메뉴와 기존 배너, 장르 아이콘 8개(공연장 포함), 추천 공연, 전시·문화생활, 상세 화면 및 이동 경로를 유지한다. 배너 아래 오픈 안내는 회차 정보를 활용하며 공지 관리 API는 미구현이다.
+- 예매 화면의 전체 공연·예매 가능·오픈 예정·랭킹 탭을 유지한다. 오픈 예정은 다음 예매 시작 시각순으로 표시한다. 랭킹은 안내만 제공한다. 실제 집계 전 순위나 예매율을 만들지 않는다.
+- 예매 구현 후 reservation과 reservation_item으로 확정된 유효 예매 매수 집계를 검토한다. 취소분 및 양도에 따른 중복을 제외하고 집계 기간과 분모를 먼저 확정한다. 랭킹 테이블은 미리 추가하지 않는다.
+- 좌석 배치, 가격순 정렬에 쓰는 금액, 할인·취소·양도 조건과 거래 화면은 시연용이다. 시연 식별자와 가격을 실제 선점·결제에 보내지 않는다. 미연동을 이유로 화면을 일괄 차단하지 않는다.
+- 포스터 원본 134개(공개 자료 114개, 자체 제작 20개)는 front/public/images/performance/poster/{genre}/에서 관리한다. Vite가 static/react/images/ 아래로 복사한다. performance.poster_url에는 /react/images/performance/poster/{genre}/{파일명}을 저장하고 posterUrl로 전달한다.
+- 지역별 동일 작품은 이미지를 공유한다. 이미지 로딩 실패 시 기존 CSS 포스터를 표시한다. 외부 자료는 공개 배포 전 이용 조건을 확인한다. 복수 스틸컷 저장은 미구현이며 스키마 변경은 별도 협의한다.
 
 ### 18.6 후속 검토 사항
 
@@ -1588,7 +1629,7 @@ Git에서 제외한다.
 
 ## 22. 개발 진행 현황
 
-2026-12-16 기준 개발 진행 기록이다.
+2026-12-17 기준 개발 진행 기록이다.
 
 | 회차 | 진행 내용 | 상태 |
 |---|---|---|
@@ -1605,7 +1646,9 @@ Git에서 제외한다.
 | 10회차 | 회원 모델 및 회원가입 API | 커밋 35a1028 |
 | 11회차 | 본인 조회·수정·탈퇴 기본 로직과 화면 매핑 | 커밋 9601e26 |
 | 12회차 | DB 회원 인증, 로그인·로그아웃 및 세션 관리 | 커밋 7ab5c9f |
-| 13회차 | React Router, Axios 회원 연동, 항목별 검증, 중복확인과 마이페이지 | 커밋 479bf28, 프런트 빌드 완료. 병합 전 누락 파일과 최종 실행 확인 필요 |
+| 13회차 | React Router, Axios 회원 연동, 항목별 검증, 중복확인과 마이페이지 | 누락 보완 후 main 병합 완료 |
+| 14회차 | 공연·공연장·회차 공개 조회, React 연동 및 H2 시연 데이터 확충 | f9a1d7d, main 병합 완료 |
+| 15회차 | 좌석·등급·가격 및 회차별 좌석 상태 조회 | 착수 예정 |
 
 위 완료 상태는 사용자 실행 보고 및 기존 결과물 확인을 포함한 회차별 진행 기록이다.
 
@@ -1623,9 +1666,12 @@ b0c2a9e docs: 1~9회차 개발 결과 및 백엔드 개발 지침 최신화
 9601e26 feat: 회원정보 조회 수정 및 탈퇴 기본 기능 구현
 7ab5c9f feat: Spring Security 기반 회원 인증 및 세션 로그인 구현
 479bf28 feat: React 및 Axios 회원 기능 연동과 실시간 유효성 검사 및 중복확인 구현
+13d61a2 fix: 마이페이지 준비 화면 및 React 빌드 산출물 누락 보완
+e4c75a7 docs: 13회차 개발 결과 및 React 화면 처리 기준 확정
+f9a1d7d feat: 공연·공연장·회차 조회 API 구현 및 React 화면 연동 (제목 요약)
 ```
 
-13회차 479bf28 기준으로 feature/member에서 ComingSoon.jsx와 새 React 빌드 파일이 미추적 상태로 확인됐다. 병합 전 현재 Git 상태에서 JSX 의존 파일과 HTML이 참조하는 빌드 산출물의 포함 여부를 확인한다. 커밋·병합은 사용자가 직접 진행한다.
+13회차의 ComingSoon.jsx 및 빌드 파일 누락은 13d61a2에서 보완했다. 14회차 종료 시 main과 feature/performance가 f9a1d7d를 가리키는 것을 확인했다. 새 작업 전 실제 브랜치와 변경사항을 다시 확인한다.
 
 ### 22.2 현재 확인된 구현 사항
 
@@ -1637,7 +1683,8 @@ b0c2a9e docs: 1~9회차 개발 결과 및 백엔드 개발 지침 최신화
 - StageLinkApplication의 SecurityConfig 명시 등록
 - front 디렉터리 편입
 - Vite 빌드 결과물 자동 배치
-- MainReactController와 MemberReactController의 업무별 진입 HTML 반환, React Router 내부 이동
+- MainReactController, MemberReactController, PerformanceReactController의 진입 HTML 반환과 React Router 내부 이동
+- 공연 조회 GET 5종과 React 목록·검색·필터·오픈 일정·상세 연동, H2 시연 데이터 및 로컬 포스터 구성
 - DB 회원 인증, Axios 및 CSRF 연동, 가입·조회·수정, 탈퇴 기본 로직과 접근 차단
 - 로그인·가입·정보 수정 화면의 항목별 검증, 비밀번호 표시 전환, 중복확인 API와 버튼, 모바일 헤더와 마이페이지 메뉴
 - Spring Boot 메인 화면 진입과 실행형 JAR 결과물은 초기 개발 단계 확인 기록이다.
@@ -1645,14 +1692,16 @@ b0c2a9e docs: 1~9회차 개발 결과 및 백엔드 개발 지침 최신화
 ### 22.3 검증 결과와 남은 범위
 
 - 사용자 실행 보고: 기존 회원 기능 통합 테스트, 프런트 입력 검증과 H2 테스트를 통과했다. 가입·수정에서 DB UNIQUE 제약에 따른 중복 저장 방지와 트랜잭션 롤백을 확인했다.
-- 사용자 빌드 및 산출물 대조: postbuild 수정 후 npm run build를 완료했다. static/react/index.html과 main·member 템플릿의 SHA-256이 같고 참조 JS·CSS가 존재하며 신규 마이페이지 메뉴 경로가 번들에 포함됐다.
+- 14회차 초기 데이터 기준 사용자 검증은 GET 5종에 대한 요청 8건이다. 카테고리·목록, 공연 1·2번 상세, 1번 공연장, 1·2번 회차 조회는 200, 99999번 상세는 404였다. 초기 H2 데이터와 FK 관계도 확인했다.
+- 데이터 확충 후 사용자가 npm run build와 Spring Boot 재실행을 완료하고 공연 336건과 포스터 정상 출력을 확인했다. 초기 API 검증을 확충 후 전수 테스트로 간주하지 않는다.
+- 정적 대조에서 SQL의 포스터 경로 134개와 원본·빌드 파일, 세 업무 템플릿의 JS·CSS 참조를 확인했다.
 - 정적 확인: 5개 회원 URL을 하나의 memberView()에 매핑했고 React Router에도 같은 경로가 있다. 위 결과는 최종 변경 후 서버 실행 검증과 구분한다.
-- 최종 실행 확인 대상: 다시 빌드한 Spring Boot에서 회원 URL 직접 접근·새로고침, 세션 복구, 신규 중복확인 API 및 입력 변경 후 재확인, 본인 이메일 유지, 마이페이지와 준비 중 메뉴의 내부 이동을 확인한다.
+- 회원 회귀 검증 항목: 다시 빌드한 Spring Boot에서 회원 URL 직접 접근·새로고침, 세션 복구, 신규 중복확인 API 및 입력 변경 후 재확인, 본인 이메일 유지, 마이페이지와 준비 중 메뉴의 내부 이동을 확인한다.
 - 탈퇴 거래 제한과 DELETE API 개방은 예매·티켓·양도 연동 후 별도로 검증한다.
 
 ### 22.4 후속 개발 및 검증 대상
 
-- 회원 외 업무별 Entity, Repository, ReactController, RestController와 실제 API 연동
+- 15회차의 범위와 진행 순서는 24절을 따른다. 추가 공연별 좌석·가격 연계 및 기존 회원·공연 조회 회귀 검증이 필요하다.
 - 좌석 선점 및 만료
 - 결제 및 티켓 발급
 - 공식 양도 및 정산
@@ -1721,21 +1770,26 @@ MemberRestriction 및 Organizer 관련 클래스는 기능 범위와 구현 시�
 
 ## 24. 이후 개발 순서
 
-13회차 최종 확인 후 14회차는 공연·공연장·회차 조회부터 시작한다. 아래 번호는 업무 순서다.
+### 24.1 15회차 착수 기준
 
-1. 공연, 공연장 및 회차 조회
-2. 좌석, 등급 및 가격 조회
-3. 좌석 선점 및 예매
-4. 모의 결제
-5. 티켓 및 입장 코드 발급
-6. 입장 확인
-7. 공식 양도 및 소유권 이전
-8. 취소 및 모의 환불
-9. 정산 및 운영 관리
-10. 부가 기능
-11. AI 에이전트 연동
-12. Oracle 데이터베이스 연동
-13. 통합 및 인수 검증
+1. 최신 schema-h2.sql과 data-h2.sql에서 seat, seat_grade, session_price, session_seat, discount_rule의 컬럼·FK·유일성·상태 및 실제 초기 데이터 범위를 먼저 대조한다.
+2. 물리 좌석·등급·가격·할인 정보는 performance, 회차별 좌석 상태는 reservation의 책임으로 구분한다. 기존 클래스의 재사용 범위와 신규·수정 클래스 트리, 조회 API 계약 및 공개 범위를 코드 작성 전에 제시한다.
+3. 기존 1·2번 거래 데이터와 식별자를 보존하면서 공연장별 좌석과 회차별 상태·가격을 연결할 초기화 방안을 제시한다. 반복 INSERT 대신 기존 H2의 집합 기반 생성 방식을 우선 검토한다.
+4. Java 조회 기능을 구현한 뒤 사용자 실행용 H2 대조 SQL, 정상·경계·실패 API 요청과 기대 결과를 제공한다. 좌석 중복, 공연장과 회차의 불일치, 가격 누락, 미공개 및 존재하지 않는 대상, 할인 적용 기간을 확인한다.
+5. 이번 범위는 조회까지다. 선점·예매·상태 변경 및 미구현 화면 Controller를 앞서 작성하지 않는다. 후속 화면 연동에는 엔드포인트, 인증 조건, 요청·응답 예시와 오류 상태를 인계한다.
+
+### 24.2 후속 업무 순서
+
+1. 좌석 선점·만료 및 예매 내역 조회
+2. 모의 결제·결제 이력 및 티켓·입장 코드 발급
+3. 공식 양도 등록·구매, 소유권 이전·기존 입장 코드 폐기 및 정산
+4. 예매 취소 및 모의 환불
+5. 입장 확인 및 중복 입장 방지
+6. 회원탈퇴 거래 제한 연계 및 검증
+7. AI 에이전트 연동 및 H2 기반 통합 검증
+8. Oracle 연동과 DB별 무결성·동시성 재검증 및 인수 확인
+
+H2 기반 핵심 업무와 AI 연동은 필수다. 운영 관리와 부가 기능은 핵심 거래 개발 상태에 맞춰 조정한다.
 
 구체적인 회차 및 우선순위는 실제 개발 진행 상태와 사용자 결정에 따라 조정한다.
 
