@@ -68,3 +68,6 @@ application-local.yaml
 .DS_Store
 Thumbs.db
 desktop.ini
+
+### 채팅 세션 인계용 임시 zip 파일 ###
+/src/main/java.zip
