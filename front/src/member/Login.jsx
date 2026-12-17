@@ -1,16 +1,14 @@
 import { useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 import Alert from '../common/Alert'
 import { loginMember } from '../api/memberApi'
 import PasswordField from './PasswordField'
 import { useMemberValidation } from '../utils/memberValidation'
 
-export default function Login({ setUser }) {
+export default function Login({ setUser, returnTo }) {
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
-  const [params] = useSearchParams()
 
-  const go = useNavigate()
   const { errors, validate, formProps } = useMemberValidation('login', setError)
 
   async function enter(e) {
@@ -27,18 +25,6 @@ export default function Login({ setUser }) {
       )
 
       setUser(member)
-      const next = params.get('next')
-
-      if (
-          next &&
-          /^\/[a-z]/.test(next) &&
-          !next.includes('\\') &&
-          !/^\/(login|signup)([/?#]|$)/.test(next)
-      ) {
-        go(next, { replace: true })
-      } else {
-        go('/member', { replace: true })
-      }
     } catch (error) {
       setError(
           error.response?.status === 401
@@ -70,12 +56,6 @@ export default function Login({ setUser }) {
         <h1>로그인</h1>
 
         <form className="sl-auth-form" {...formProps} onSubmit={enter}>
-          {params.get('registered') === '1' && (
-              <Alert success>
-                회원가입이 완료되었습니다. 로그인해 주세요.
-              </Alert>
-          )}
-
           <div className="sl-auth-fields">
             <label>
               아이디
@@ -115,7 +95,7 @@ export default function Login({ setUser }) {
 
         <div className="sl-auth-switch">
           <span>아직 회원이 아니신가요?</span>
-          <Link to="/signup">회원가입</Link>
+          <Link to={'/signup?next=' + encodeURIComponent(returnTo)}>회원가입</Link>
         </div>
       </div>
   )

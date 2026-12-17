@@ -40,6 +40,32 @@ export function occupiedSeats(bookings, showId, session) {
   }
   return taken
 }
+const sessionPath = id => '/reservations/sessions/' + encodeURIComponent(id)
+
+export async function venueSeats(id, signal) {
+  return (await api.get('/performances/' + encodeURIComponent(id) + '/venue/seats', { signal })).data
+}
+
+export async function captchaStatus(id, signal) {
+  return (await api.get(sessionPath(id) + '/captcha/status', { signal })).data
+}
+
+export async function captchaImage(id, refresh, signal) {
+  const { data, headers } = await api.post(sessionPath(id) + '/captcha/' + (refresh ? 'refresh' : 'image'),
+    null, { responseType: 'blob', signal })
+  const challengeId = headers['x-captcha-id']
+  if (!challengeId || !data.type.startsWith('image/png')) throw new Error('보안문자 발급 실패')
+  return { challengeId, url: URL.createObjectURL(data) }
+}
+
+export async function verifyCaptcha(id, challengeId, answer, signal) {
+  return (await api.post(sessionPath(id) + '/captcha/verify', { challengeId, answer }, { signal })).data
+}
+
+export async function holdSeats(id, request) {
+  return (await api.post(sessionPath(id) + '/hold', request)).data
+}
+
 export async function sessionSeats(id, signal) {
   const { data } = await api.get('/reservations/sessions/' + encodeURIComponent(id) + '/seats', { signal })
   return data.map(a => ({

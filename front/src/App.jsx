@@ -166,7 +166,7 @@ export default function App() {
   function setListings(rows) {
     saveListings(rows.map(({ mine, purchased, ...item }) => item))
   }
-  // 좌석 화면에서 요청한 회차만 조회한다. 선점·결제 시연용 식별자는 분리한다.
+  // API 공연 회차와 로컬 시연 회차를 구분한다.
   const previews = useMemo(() => performanceData.shows.map(seatPreview), [performanceData.shows])
   const props = {
     shows: [...shows, ...previews],
@@ -185,7 +185,7 @@ export default function App() {
     allBookings,
   }
   const published = props.shows.filter((s) => s.status === '공개')
-  const { pathname: p, search } = useLocation()
+  const { pathname: p, search, hash } = useLocation()
   const performanceListPage = p.startsWith('/seats/') || p === '/' || /^\/performances\/?$/.test(p)
   const demoPage = /^\/(seats|payment|reservations|tickets|entry|transfer|cancel|cancellations|admin|ai)(\/|$)/i.test(p)
   useEffect(() => {
@@ -212,10 +212,15 @@ export default function App() {
   const operator = ['관리자', '주최자'].includes(user?.role)
   const admin = user?.role === '관리자'
   const authPage = p === '/login' || p === '/signup'
+  // 로그인 성공 후 이동은 여기에서만 처리하고 외부 주소와 인증 화면은 제외한다.
+  const next = authPage && new URLSearchParams(search).get('next')
+  const returnTo = next && /^\/(?:[a-z]|[?#]|$)/i.test(next) &&
+    !/[\\\u0000-\u001f]/.test(next) && !/^\/(login|signup)([/?#]|$)/i.test(next)
+    ? next : '/'
   const adminPage = /^\/admin(\/|$)/i.test(p)
   const gated =
       !user &&
-      (operatorPage || /^\/(member|tickets|reservations|cancel|cancellations|transfer\/(new|history|orders))\b/i.test(
+      (operatorPage || p.startsWith('/seats/') || /^\/(member|tickets|reservations|cancel|cancellations|transfer\/(new|history|orders))\b/i.test(
               p,
           ) ||
           /\/payment\/?$/i.test(p))
@@ -241,11 +246,11 @@ export default function App() {
                 <button className="secondary" onClick={() => window.location.reload()}>다시 시도</button>
               </section>
           ) : user && authPage ? (
-              <Navigate replace to="/member" />
+              <Navigate replace to={returnTo} />
           ) : gated ? (
               <Navigate
                   replace
-                  to={'/login?next=' + encodeURIComponent(p + search)}
+                  to={'/login?next=' + encodeURIComponent(p + search + hash)}
               />
           ) : (adminPage && !admin) || (operatorPage && !operator) ? (
               <p className="panel">해당 화면에 접근할 권한이 없습니다.</p>
@@ -258,11 +263,11 @@ export default function App() {
               </section>
           ) : (
               <Suspense fallback={<Loading />}>
-                {demoPage && <p className="text-center small text-secondary">시연 화면 · 실제 예매, 결제 및 권리 이전은 이루어지지 않습니다.</p>}
+                {demoPage && !p.startsWith('/seats/') && <p className="text-center small text-secondary">시연 화면 · 실제 예매, 결제 및 권리 이전은 이루어지지 않습니다.</p>}
                 <Routes>
                   <Route path="/" element={<Main shows={performanceData.shows} />} />
                   <Route path="/performances" element={<PerformanceList shows={performanceData.shows} genres={performanceData.categories} />} />
-                  <Route path="/performances/:id" element={<PerformanceDetail key={p} />} />
+                  <Route path="/performances/:id" element={<PerformanceDetail key={p} user={user} />} />
                   <Route
                       path="/seats/:id"
                       element={<ReservationInsert key={p + search} {...props} shows={published} />}
@@ -296,8 +301,8 @@ export default function App() {
                   />
                   <Route path="/entry/history" element={<EntryList {...props} bookings={allBookings} />} />
                   <Route path="/entry/history/:id" element={<EntryDetail {...props} bookings={allBookings} />} />
-                  <Route path="/login" element={<Login {...props} />} />
-                  <Route path="/signup" element={<MemberInsert {...props} />} />
+                  <Route path="/login" element={<Login {...props} returnTo={returnTo} />} />
+                  <Route path="/signup" element={<MemberInsert {...props} returnTo={returnTo} />} />
                   <Route path="/member" element={<MemberDetail user={user} />} />
                   {pendingMenus.map(({ path, title, description }) => (
                       <Route key={path} path={path} element={<ComingSoon title={title} description={description} />} />

@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { logoutMember } from '../api/memberApi'
-import { Link, NavLink, useNavigate } from 'react-router'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { Search, UserRound, Ticket, CalendarDays } from 'lucide-react'
 export default function Header({ user, setUser }) {
   const go = useNavigate()
+  const { pathname, search, hash } = useLocation()
   const [pending, setPending] = useState(false)
 
   async function logout() {
@@ -62,7 +63,8 @@ export default function Header({ user, setUser }) {
           >
             <Ticket size={18} />내 티켓
           </Link>
-          <Link className="sl-header-action sl-header-account" to={user ? "/member" : "/login"}>
+          <Link className="sl-header-action sl-header-account"
+            to={user ? '/member' : '/login?next=' + encodeURIComponent(pathname + search + hash)}>
             <UserRound size={18} />
             <span>{user?.name || '로그인'}</span>
           </Link>

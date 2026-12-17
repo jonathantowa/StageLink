@@ -158,7 +158,7 @@ export function MemberFields({ member: m = {}, errors, checks, verify }) {
   )
 }
 
-export default function MemberInsert() {
+export default function MemberInsert({ returnTo }) {
   const go = useNavigate()
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
@@ -175,7 +175,7 @@ export default function MemberInsert() {
     try {
       await insertMember(data)
 
-      go('/login?registered=1', { replace: true })
+      go('/', { replace: true })
     } catch {
       setError(
           '회원가입을 완료하지 못했습니다. 입력 정보를 확인하고 다시 시도해 주세요.',
@@ -220,7 +220,7 @@ export default function MemberInsert() {
 
         <div className="sl-auth-switch">
           <span>이미 회원이신가요?</span>
-          <Link to="/login">로그인</Link>
+          <Link to={'/login?next=' + encodeURIComponent(returnTo)}>로그인</Link>
         </div>
       </div>
   )

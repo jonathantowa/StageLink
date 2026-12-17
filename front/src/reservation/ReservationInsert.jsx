@@ -1,52 +1,40 @@
+import SeatCaptcha, { VenuePreview } from './SeatCaptcha'
 import ReservationSeat from './ReservationSeat'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { money } from '../utils/format'
 import {
-  seatGrid, seatPrice, sessionSeats, occupiedSeats, remaining, makeHold, discounted, expired,
+  seatGrid, seatPrice, sessionSeats, occupiedSeats, remaining, holdSeats, makeHold, discounted, expired,
 } from '../api/reservationApi'
 import { inPeriod } from '../utils/commonValidation'
 import { restricted } from '../api/memberApi'
 import Alert from '../common/Alert'
 
-import { CalendarDays, X, ShieldCheck, RefreshCw, Armchair } from 'lucide-react'
+import { CalendarDays, X, Armchair } from 'lucide-react'
 import './ReservationInsert.css'
 
-// 입력 흐름만 보여 주는 시연으로 실제 인증이나 선점 권한에 사용하지 않는다.
-function CodeDemo() {
-  const dialog = useRef(null)
-  const [code, setCode] = useState('')
-  const [answer, setAnswer] = useState('')
-  const [message, setMessage] = useState('')
-  function refresh() {
-    const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
-    setCode(Array.from({ length: 5 }, () => letters[Math.floor(Math.random() * letters.length)]).join(''))
-    setAnswer('')
-    setMessage('')
-  }
-  return <>
-    <button className="rs-demo" onClick={() => { refresh(); dialog.current.showModal() }}>
-      <ShieldCheck size={16}/> 보안문자 체험
-    </button>
-    <dialog ref={dialog} className="rs-dialog" aria-label="보안문자 체험">
-      <form onSubmit={e => {
-        e.preventDefault()
-        setMessage(answer.trim().toUpperCase() === code ? '입력이 일치합니다.' : '문자를 다시 확인해 주세요.')
-      }}>
-        <div className="rs-line"><strong>보안문자 체험</strong>
-          <button type="button" aria-label="닫기" onClick={() => dialog.current.close()}><X size={19}/></button>
-        </div>
-        <p>영문 5자를 입력해 주세요. 실제 인증에는 사용되지 않습니다.</p>
-        <div className="rs-line"><code>{code}</code>
-          <button type="button" aria-label="새 문자 받기" onClick={refresh}><RefreshCw size={18}/></button>
-        </div>
-        <input aria-label="보안문자" autoComplete="off" required maxLength={5} value={answer}
-          onChange={e => { setAnswer(e.target.value); setMessage('') }}/>
-        <span role="status">{message}</span>
-        <button className="rs-action">입력 확인</button>
-      </form>
-    </dialog>
-  </>
+function HoldResult({ order, picked, onExpire }) {
+  // 서버의 LocalDateTime은 UTC 기준이다.
+  const end = Date.parse(order.holdExpiresAt.replace(/Z?$/, 'Z'))
+  const [now, setNow] = useState(Date.now)
+  const seconds = order.status === 'PENDING' ? Math.max(0, Math.ceil((end - now) / 1000)) : 0
+  useEffect(() => {
+    if (!seconds) return
+    const timer = setTimeout(() => setNow(Date.now()), 1000)
+    return () => clearTimeout(timer)
+  }, [now, seconds])
+  const total = order.items.reduce((sum, item) =>
+    sum + item.faceAmount - item.discountAmount + item.bookingFeeAmount, 0)
+  return <aside className="rs-summary">
+    <h2>{seconds ? '좌석 선점 완료' : '선점이 종료되었습니다'}</h2>
+    <small>주문번호 {order.reservationNo}</small>
+    {picked.map(label => <strong key={label}>{label}</strong>)}
+    <div className="rs-line rs-total">주문 금액 <strong>{money(total)}</strong></div>
+    {seconds ? <>
+      <div className="rs-line">선점 남은 시간 <b>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</b></div>
+      <small>결제 대기 중입니다. 결제 기능은 아직 연결되지 않았으며 시간이 지나면 선점이 해제됩니다.</small>
+    </> : <button className="rs-action" onClick={onExpire}>좌석 다시 조회</button>}
+  </aside>
 }
 
 export default function ReservationInsert({
@@ -62,17 +50,34 @@ export default function ReservationInsert({
   const s = shows.find((x) => x.id === id),
     session = s?.sessions.find((x) => x.id === p.get('session'))
   const source = session?.id.startsWith('preview-') ? session.id.slice(8) : ''
+  const [verified, setVerified] = useState(false)
+  const [order, setOrder] = useState(null)
+  const [sending, setSending] = useState(false)
+  const request = useRef(null)
+  const submitting = useRef(false)
   const [data, setData] = useState(null)
   const [retry, reload] = useState(0)
   useEffect(() => {
-    if (!source) return
+    if (!source || !verified) return
     const controller = new AbortController()
     sessionSeats(source, controller.signal).then(setData)
-      .catch(() => { if (!controller.signal.aborted) setData(false) })
+      .catch(e => {
+        if (controller.signal.aborted) return
+        if (e.response?.status === 403 && retry > 0) {
+          setVerified(false)
+          reload(0)
+        } else setData(false)
+      })
     return () => controller.abort()
-  }, [source, retry])
-  if (!session || session.status !== '판매중' || !inPeriod(session.open, session.close))
+  }, [source, verified, retry])
+  if (!session || (!order && (session.status !== '판매중' || !inPeriod(session.open, session.close))))
     return <Link to="/performances">판매 중인 회차 다시 선택</Link>
+  if (source && !verified) return <div className="rs">
+    <header className="rs-head"><h1>{s.title}</h1><span>{s.venue}</span></header>
+    <section className="rs-plan"><VenuePreview show={s}/></section>
+    <aside className="rs-summary"><h2>선택 좌석</h2><div className="rs-empty">인증 후 좌석을 선택해 주세요.</div></aside>
+    <SeatCaptcha id={source} onVerified={setVerified} onCancel={() => go('/performances/' + id, { replace: true })}/>
+  </div>
   if (source && !data?.length) return <section className="page panel">
     <p role="status">{data === null ? '좌석을 확인하고 있습니다.' : data === false ? '좌석을 불러오지 못했습니다.' : '등록된 좌석이 없습니다.'}</p>
     {data === false && <button onClick={() => { setData(null); reload(retry + 1) }}>다시 시도</button>}
@@ -83,19 +88,28 @@ export default function ReservationInsert({
   const t = { ...session, inventory }
   const v = venues.find((x) => x.id === s.venueId),
     [date, time] = t.start.split('T')
-  const taken = occupiedSeats(allBookings, id, t),
-    limit = remaining(t, id, allBookings, user?.id),
+  const taken = source ? new Map() : occupiedSeats(allBookings, id, t),
+    limit = source ? Math.min(2, t.limit) : remaining(t, id, allBookings, user?.id),
     grid = inventory ? [...inventory.keys()] : seatGrid(v),
     rules = s.policy?.discounts || [],
     rule = rules[index],
     total = picked.reduce((sum, a) => sum + discounted(seatPrice(t, a), rule), 0),
     blocked = (a) => inventory ? !inventory.get(a)?.bookable : v.blocked.includes(a) || t.blocked.includes(a),
     allowed = user?.role === '회원' && !restricted(user, '예매'),
-    pending = bookings.find((b) =>
+    pending = !source && bookings.find((b) =>
       b.sessionId === t.id && b.showId === id && b.status === '결제대기' && !expired(b),
     )
 
-  function hold() {
+  function refreshSeats(message = '') {
+    setError(message)
+    pick([])
+    setOrder(null)
+    setData(null)
+    reload(n => n + 1)
+  }
+
+  async function hold() {
+    if (submitting.current) return
     if (!allowed) return
     if (
       !inPeriod(t.open, t.close) ||
@@ -104,12 +118,45 @@ export default function ReservationInsert({
       picked.some((a) => !grid.includes(a) || blocked(a) || taken.has(a)) ||
       (index !== '' && (!rule || !inPeriod(rule.start, rule.end)))
     ) return setError('좌석 또는 할인 상태가 변경되었습니다. 다시 선택하세요.')
+    if (source) {
+      submitting.current = true
+      setSending(true)
+      setError('')
+      try {
+        // 응답 유실 시 같은 선택의 재시도에만 기존 키를 사용한다.
+        request.current ??= {
+          sessionSeatIds: picked.map(label => inventory.get(label).sessionSeatId),
+          idempotencyKey: Array.from(crypto.getRandomValues(new Uint8Array(16)),
+            byte => byte.toString(16).padStart(2, '0')).join(''),
+        }
+        const result = await holdSeats(source, request.current)
+        setOrder(result)
+        request.current = null
+      } catch (e) {
+        const status = e.response?.status
+        if (status === 409) {
+          request.current = null
+          refreshSeats('선점할 수 없습니다. 갱신된 좌석과 회차별 예매 한도를 확인해 주세요.')
+        } else if (status === 403) {
+          setVerified(false)
+          refreshSeats('인증 상태와 예매 권한을 확인하고 다시 선택해 주세요.')
+        } else if (!status || status >= 500) {
+          setError('선점 결과를 확인하지 못했습니다. 같은 좌석으로 다시 시도해 주세요.')
+        } else setError('좌석을 선점하지 못했습니다. 일정을 다시 확인해 주세요.')
+      } finally {
+        submitting.current = false
+        setSending(false)
+      }
+      return
+    }
     const b = makeHold(s, t, user.id, picked, rule)
     setBookings([b, ...bookings])
     go('/payment?reservation=' + b.id)
   }
 
   function updateSeats(next) {
+    if (submitting.current || order) return
+    request.current = null
     setError('')
     pick(next)
   }
@@ -125,9 +172,10 @@ export default function ReservationInsert({
             <Link to={'/performances/' + id}>일정 변경</Link>
           </div>
         </div>
-        <CodeDemo />
+        {source && !order && <button className="rs-demo" disabled={sending}
+          onClick={() => refreshSeats()}>좌석 새로고침</button>}
       </header>
-      <section className="rs-plan" aria-label="좌석 배치도">
+      <section className="rs-plan" inert={sending || !!order} aria-label="좌석 배치도">
         {!inventory && <div className="rs-key">
           <span><i className="rs-vip"/>{t.premium} {money(t.topPrice)}</span>
           <span><i/>{t.grade} {money(t.price)}</span>
@@ -136,6 +184,7 @@ export default function ReservationInsert({
         <ReservationSeat grid={grid} cols={v?.cols} session={t} venue={s.venue} taken={taken} blocked={blocked}
           picked={picked} limit={limit} onPick={updateSeats} />
       </section>
+      {order ? <HoldResult order={order} picked={picked} onExpire={() => refreshSeats()}/> :
       <aside className="rs-summary">
         <div className="rs-line">
           <h2>선택 좌석 <b>{picked.length}</b> <small>/ {limit}석</small></h2>
@@ -150,7 +199,7 @@ export default function ReservationInsert({
           <button aria-label={a + ' 삭제'} onClick={() => updateSeats(picked.filter(x => x !== a))}><X size={17}/></button>
         </div>)}
         {pending && <Link to={'/payment?reservation=' + pending.id}>{pending.seat} 결제 이어가기</Link>}
-        {allowed && <label className="rs-line">할인
+        {allowed && !source && <label className="rs-line">할인
           <select value={index} onChange={e => choose(e.target.value)}>
             <option value="">할인 없음</option>
             {rules.map((r, i) => inPeriod(r.start, r.end) && (
@@ -165,9 +214,9 @@ export default function ReservationInsert({
             로그인 후 예매
           </Link>
         ) : !allowed ? <p>예매 가능한 회원만 선점할 수 있습니다.</p> : (
-          <button className="rs-action" disabled={!picked.length} onClick={hold}>선택 완료 · 좌석 선점</button>
+          <button className="rs-action" disabled={sending || !picked.length} onClick={hold}>{sending ? '선점 중…' : '선택 완료 · 좌석 선점'}</button>
         )}
-      </aside>
+      </aside>}
     </div>
   )
 }

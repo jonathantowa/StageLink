@@ -123,11 +123,20 @@
 .rs-total { margin-top: auto; border-top: 1px solid var(--sl-line); padding-top: 16px; font-weight: 700; }
 .rs-total strong { font-size: 22px; }
 .rs .rs-action { background: var(--sl-action-red); color: white; padding: 14px; text-align: center; font-size: 16px; font-weight: 800; border-radius: 12px; }
-.rs-dialog { width: min(360px, 92vw); border-radius: 18px; color: inherit; margin: auto; }
-.rs-dialog::backdrop { background: #11173280; }
-.rs-dialog form { display: grid; gap: 12px; }
-.rs-dialog input { max-width: 100%; width: 100%; font-size: 16px; }
-.rs-dialog code { flex: 1; background: #eeebfa; color: #352960; font: italic 800 26px monospace; padding: 12px; letter-spacing: .25em; text-align: center; }
+.rs-dialog { width: min(520px, 93vw); max-height: 92dvh; padding: clamp(16px, 4vw, 24px); border: 0; border-radius: 18px; color: inherit; margin: auto; }
+.rs-dialog::backdrop { background: #10132294; }
+.rs-dialog form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.rs-dialog h2 { font-size: clamp(17px, 4vw, 22px); font-weight: 800; margin: 0; }
+.rs-dialog p { color: var(--sl-muted); margin: -6px 0 clamp(4px, 3vh, 24px); }
+.rs-challenge, .rs-dialog input { width: 100%; max-width: 400px; margin: auto; }
+.rs-challenge { display: grid; place-items: center; position: relative; background: var(--sl-canvas); border-radius: 12px; height: clamp(140px, 27dvh, 200px); padding-top: 28px; }
+.rs-challenge img { max-width: 90%; }
+.rs .rs-challenge button { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; border-radius: 50%; background: white; box-shadow: 0 2px 8px #131b4026; }
+.rs-dialog input { height: 48px; font-size: 16px; }
+.rs-dialog input:focus { outline: 2px solid var(--sl-action-red); outline-offset: -2px; }
+.rs-dialog small { min-height: 2.8em; color: var(--sl-action-red); text-align: center; }
+.rs .rs-action:disabled { background: #e4e6ed; color: #585e70; cursor: not-allowed; }
+.rs-challenge button:disabled { opacity: .5; }
 @media (max-width: 991px) {
   .rs { grid-template-columns: minmax(0, 1fr); gap: 12px; max-width: 680px; margin-bottom: 112px; }
   .rs-plan { padding: 15px 0 10px; border-radius: 16px; }

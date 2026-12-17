@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Poster } from '../common/PerformanceCard'
 import { money } from '../utils/format'
@@ -9,6 +9,7 @@ import { previewSession, selectPerformance, formatPerformanceTime, isBookingOpen
 
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import './PerformanceDetail.css'
+import VenueMap from './VenueMap'
 import api from '../api/axiosInstance'
 
 function Prices({ id, session }) {
@@ -65,7 +66,8 @@ function Schedule({ dates, date, choose }) {
   </>
 }
 
-export default function PerformanceDetail() {
+export default function PerformanceDetail({ user }) {
+  const loginDialog = useRef(null)
   const go = useNavigate()
   const { id } = useParams()
   const [show, setShow] = useState(null)
@@ -98,6 +100,7 @@ export default function PerformanceDetail() {
   const sessions = s.sessions
   const t = sessions.find((x) => x.id === selected) || preferred(sessions)
   const preview = t && previewSession(s, t)
+  const seatPath = preview && '/seats/' + id + '?session=' + encodeURIComponent(preview.id)
   const statusText = (row) => isBookingOpen(row) ? '예매 기간 진행 중' :
       isBookingUpcoming(row) ? '예매 오픈 예정' :
           ({ OPEN: '예매 마감', PAUSED: '판매 일시 중지', CLOSED: '예매 종료',
@@ -141,12 +144,22 @@ export default function PerformanceDetail() {
             <span>{statusText(t)}</span><span>최대 {t.limit}석</span>
           </div>
           <button className="pd-seat" disabled={!isBookingOpen(t)}
-            onClick={() => isBookingOpen(t) && go('/seats/' + id + '?session=' + encodeURIComponent(preview.id))}>
+            onClick={() => isBookingOpen(t) && (user ? go(seatPath) : loginDialog.current.showModal())}>
             {isBookingOpen(t) ? '좌석 선택' : statusText(t)}
           </button>
-          <small>좌석과 가격은 시연용이며 실제 예매되지 않습니다.</small>
+          <small>로그인과 보안문자 인증 후 좌석을 선점할 수 있습니다. 결제는 진행되지 않습니다.</small>
         </> : <p>공개된 공연 회차가 없습니다.</p>}
       </aside>
+
+      {!user && seatPath && <dialog ref={loginDialog} className="pd-login"
+        aria-labelledby="pd-login-title" aria-describedby="pd-login-info">
+        <h2 id="pd-login-title">로그인이 필요합니다</h2>
+        <p id="pd-login-info">로그인 후 선택하신 회차에서 좌석 선택을 이어갈 수 있습니다.</p>
+        <div>
+          <button type="button" onClick={() => loginDialog.current.close()}>취소</button>
+          <button type="button" onClick={() => go('/login?next=' + encodeURIComponent(seatPath))}>로그인하기</button>
+        </div>
+      </dialog>}
 
       <section className="pd-info">
         <div className="pd-tabs" role="group" aria-label="상세 안내">
@@ -175,6 +188,7 @@ export default function PerformanceDetail() {
           {venue.address && <p>{venue.address}</p>}
           {venue.contactPhone && <p>문의 {venue.contactPhone}</p>}
           {venue.description && <p>{venue.description}</p>}
+          <VenueMap key={id} id={id} name={venue.venueName}/>
         </>}
         {tab === '취소·양도' && <>
           <h2>취소 및 양도 조건 (시연용)</h2>
