@@ -261,7 +261,7 @@ INSERT INTO performance (performance_id, organizer_id, category_id, venue_id, sl
     (19, 1, 7, 4, 'wave', '파도 위의 재즈', 'WAVE FEST', 240, 0, 0, '파도 브라스 외 3팀', '해 질 무렵 시작하는 야외 재즈 릴레이.', 'PUBLISHED', '/react/images/performance/poster/festival/wave.svg'),
     (20, 1, 2, 8, 'orbit', '궤도 단독 콘서트', 'ORBIT LIVE', 115, 0, 96, '궤도', '신곡과 어쿠스틱 편곡을 함께 선보이는 소극장 라이브.', 'PUBLISHED', '/react/images/performance/poster/concert/orbit.svg');
 
--- 2026년 12월 시연 전용. 실제 판매 일정·장소·관람 조건과 무관하다.
+-- 시연 전용. 실제 판매 일정·장소·관람 조건과 무관하다.
 -- 장르별 48개(기존 20건 포함). 포스터는 예스24 티켓 장르별 목록과 문화체육관광부 지역축제 목록의 공개 주소.
 -- https://ticket.yes24.com/New/Genre/GenreMain.aspx / https://www.mcst.go.kr/kor/s_culture/festival/festivalList.jsp
 INSERT INTO venue (venue_id, venue_name, region_code, description)
@@ -301,7 +301,7 @@ INSERT INTO performance (performance_id, organizer_id, category_id, venue_id, sl
 SELECT p.pid, 1, p.genre_no, v.venue_id, 'dec-' || p.pid,
        p.work_title || ' · ' || CASE WHEN p.genre_no = 7 THEN CASE WHEN p.seq < 23 THEN '1차' ELSE '2차' END
                                    ELSE SUBSTRING(v.venue_name, 1, 2) END,
-       'DECEMBER · ' || p.work_title, p.minutes_total, CASE WHEN p.minutes_total >= 110 THEN 15 ELSE 0 END,
+       'StageLink · ' || p.work_title, p.minutes_total, CASE WHEN p.minutes_total >= 110 THEN 15 ELSE 0 END,
        p.age_months, p.poster, '시연용 일정입니다. 실제 행사 장소와 기간, 관람 조건은 주최사 공지를 확인해 주세요.', 'PUBLISHED'
 FROM (
     SELECT 1000 + a.genre_no * 100 + a.seq AS pid, a.*,
@@ -432,29 +432,34 @@ FROM (
     ) AS a WHERE a.seq < a.extra_count
 ) AS p JOIN venue v ON v.venue_id = p.hall_id;
 
--- 한국 시각 12월 17~31일. 기존 거래용 1·2번 회차는 그대로 둔다.
--- 기존 창작 공연은 3일씩, 투어와 축제는 2일씩 편성한다. 시간은 UTC로 저장한다.
+-- 초기화 시점의 한국 날짜를 기준으로 편성한다. 아래 시각은 UTC(한국보다 9시간 느림)로 저장한다.
+-- 거래용 1·2번은 유지하고 창작 공연은 3일, 투어·축제는 2일씩 같은 시각에 일괄 오픈한다.
+SET @schedule_date = DATE_TRUNC('DAY', DATEADD('HOUR', 9, @seed_now));
 INSERT INTO performance_session (session_id, performance_id, starts_at, ends_at, booking_opens_at,
     booking_closes_at, cancel_closes_at, max_tickets_per_member, status)
 SELECT sid, pid, show_time, DATEADD('MINUTE', duration_min, show_time), open_time,
-       DATEADD('HOUR', -1, show_time), DATEADD('DAY', -1, show_time), 2, 'OPEN'
+       DATEADD('HOUR', -1, show_time), DATEADD('DAY', -1, show_time), 2,
+       CASE WHEN DATEADD('MINUTE', duration_min, show_time) <= @seed_now THEN 'COMPLETED' ELSE 'OPEN' END
 FROM (
     SELECT pid * 3 + slot.n AS sid, pid, duration_min,
-           DATEADD('MINUTE', start_min, DATEADD('DAY', day_no + slot.n, TIMESTAMP '2026-12-17 00:00:00')) AS show_time,
-           DATEADD('HOUR', MOD(pid, 4) * 2, DATEADD('DAY',
-               CASE WHEN day_no < 4 OR MOD(pid, 3) = 0 THEN -10
-                    ELSE day_no - 2 - MOD(pid, 3) END, TIMESTAMP '2026-12-17 02:00:00')) AS open_time
+           DATEADD('MINUTE', start_min, DATEADD('DAY', day_no + slot.n, @schedule_date)) AS show_time,
+           DATEADD('HOUR', 2 + MOD(pid, 4) * 2,
+               DATEADD('DAY', day_no - 36 - MOD(pid, 9), @schedule_date)) AS open_time
     FROM (
         SELECT p.performance_id AS pid, p.running_minutes AS duration_min,
-               CASE WHEN p.performance_id < 1000 THEN
-                         CASE WHEN p.performance_id <= 9 THEN 6 WHEN p.performance_id <= 11 THEN 0
-                              WHEN p.performance_id <= 17 THEN 3 ELSE 11 END
-                    WHEN p.category_id = 7 THEN MOD(p.venue_id, 6) + CASE WHEN p.performance_id >= 1723 THEN 8 ELSE 0 END
-                    ELSE FLOOR(FLOOR(MOD(p.performance_id, 100) / 8.0) * 2.5) + MOD(p.venue_id, 2) END AS day_no,
+               -- 장르별 순번으로 종료·판매 중·오픈 예정 공연을 약 1:7:2로 분산한다.
+               CASE WHEN p.performance_id < 1000 THEN 1 + (p.performance_id - 3) * 3
+                    WHEN seq_no BETWEEN 12 AND 15 THEN -14 + (seq_no - 12) * 3
+                    WHEN seq_no >= 36 THEN LEAST(89, 45 + (seq_no - 36) * 5)
+                    WHEN seq_no < 12 THEN seq_no + 1
+                    ELSE seq_no - 3 END AS day_no,
                CASE p.category_id WHEN 5 THEN 120 WHEN 6 THEN 60 WHEN 7 THEN 240 ELSE 600 END
                    + MOD(p.performance_id, 3) * 30 AS start_min
-        FROM performance p
-        WHERE p.performance_id BETWEEN 3 AND 20 OR p.performance_id BETWEEN 1100 AND 1745
+        FROM (
+            SELECT performance_id, category_id, running_minutes, MOD(performance_id, 100) AS seq_no
+            FROM performance
+            WHERE performance_id BETWEEN 3 AND 20 OR performance_id BETWEEN 1100 AND 1745
+        ) AS p
     ) AS dateset
     CROSS JOIN (VALUES (0), (1), (2)) AS slot(n)
     WHERE pid < 1000 OR slot.n < 2
