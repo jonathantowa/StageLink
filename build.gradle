@@ -21,6 +21,9 @@ configurations {
 repositories {
     mavenCentral()
 }
+// H2 2.4.240의 CHECK 제약조건 평가 오류 대응
+ext['h2.version'] = '2.5.252'
+
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-h2console'
