@@ -4,6 +4,10 @@ import com.stagelink.api.cancellation.entity.CancellationPolicy;
 import com.stagelink.api.cancellation.repository.CancellationPolicyRepository;
 import com.stagelink.api.member.entity.Member;
 import com.stagelink.api.member.repository.MemberRepository;
+import com.stagelink.api.payment.entity.Payment;
+import com.stagelink.api.payment.entity.PaymentHistory;
+import com.stagelink.api.payment.repository.PaymentRepository;
+import com.stagelink.api.payment.repository.PaymentHistoryRepository;
 import com.stagelink.api.performance.entity.*;
 import com.stagelink.api.performance.repository.*;
 import com.stagelink.api.performance.service.PerformanceService;
@@ -47,6 +51,8 @@ public class ReservationService {
     private final ReservationRepository reservationRepository;
     private final ReservationItemRepository reservationItemRepository;
     private final CancellationPolicyRepository cancellationPolicyRepository;
+    private final PaymentRepository paymentRepository;
+    private final PaymentHistoryRepository paymentHistoryRepository;
 
     // 선점 만료 대상 주문을 각각 독립적인 트랜잭션으로 처리하기 위한 트랜잭션 관리자
     private final PlatformTransactionManager transactionManager;
@@ -481,6 +487,14 @@ public class ReservationService {
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         if (!"PENDING".equals(reservation.getStatus()) || reservation.getHoldExpiresAt().isAfter(now)) return;
 
+        // reservation 잠금 이후 payment.reservation_id와 status로 유효 결제를 잠근다.
+        // PaymentService의 승인 사전 검증과 동일한 reservation → payment → session_seat 순서를 유지한다.
+        Payment payment = paymentRepository.findByReservationIdAndStatusIn(reservationId, List.of("PENDING", "APPROVED")).orElse(null);
+
+        // 승인 완료 또는 payment.provider_transaction_id가 기록된 승인 진행 건은 좌석을 해제하지 않는다.
+        // 외부 승인 결과가 미확정인 경우 PaymentService의 결제 복구 처리에 맡긴다.
+        if (payment != null && ("APPROVED".equals(payment.getStatus()) || payment.getProviderTransactionId() != null)) return;
+
         // reservation_id 기준 상세 조회 및 session_seat_id 숫자 오름차순 잠금 순서 유지
         List<ReservationItem> reservationItems = reservationItemRepository.findByReservationIdOrderBySessionSeatIdAsc(reservationId);
         if (reservationItems.isEmpty()) throw new IllegalStateException("만료 대상 예매 주문의 상세 정보가 없습니다.");
@@ -518,6 +532,24 @@ public class ReservationService {
         for (SessionSeat sessionSeat : lockedSeats) {
             sessionSeat.setStatus("AVAILABLE");
             sessionSeat.setUpdatedAt(now);
+        }
+
+        // 승인 시작 전의 payment(PENDING, provider_transaction_id NULL)도 함께 종료한다.
+        // payment_history에 실패 이력을 추가하여 예매 만료와 결제 종료를 동일 트랜잭션으로 처리한다.
+        if (payment != null) {
+            payment.setStatus("FAILED");
+            payment.setFailureCode("HOLD_EXPIRED");
+            payment.setUpdatedAt(now);
+
+            PaymentHistory history = new PaymentHistory();
+            history.setPaymentId(payment.getPaymentId());
+            history.setEventType("FAILED");
+            history.setFromStatus("PENDING");
+            history.setToStatus("FAILED");
+            history.setResultCode("HOLD_EXPIRED");
+            history.setProviderEventRef(null);
+            history.setOccurredAt(now);
+            paymentHistoryRepository.save(history);
         }
 
         // 영속 Entity의 변경 감지를 이용하며 DB 제약 위반 시 주문별 트랜잭션 전체를 롤백한다.

@@ -584,7 +584,7 @@ CREATE TABLE payment (
     amount NUMBER(12,0) NOT NULL,
     status VARCHAR2(30) DEFAULT 'PENDING' NOT NULL,
     idempotency_key VARCHAR2(100) NOT NULL,
-    provider_transaction_id VARCHAR2(150),
+    provider_transaction_id VARCHAR2(200),
     failure_code VARCHAR2(50),
     approved_at TIMESTAMP(6),
     created_at TIMESTAMP(6) DEFAULT CAST(CURRENT_TIMESTAMP AT TIME ZONE 'UTC' AS TIMESTAMP) NOT NULL,
@@ -600,7 +600,8 @@ CREATE TABLE payment (
 ),
     CHECK (amount > 0),
     CHECK (payment_method IN (
-    'CARD', 'ACCOUNT_TRANSFER', 'MOBILE'
+                              'CARD', 'ACCOUNT_TRANSFER', 'MOBILE',
+                              'CULTURE_GIFT_CERTIFICATE', 'BOOK_GIFT_CERTIFICATE', 'GAME_GIFT_CERTIFICATE'
 )),
     CHECK (status IN (
     'PENDING', 'APPROVED', 'FAILED', 'CANCELLED'

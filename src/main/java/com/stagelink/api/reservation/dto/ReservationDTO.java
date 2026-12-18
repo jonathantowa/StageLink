@@ -38,4 +38,10 @@ public class ReservationDTO {
 
     // 해당 예매 주문에 포함된 좌석별 가격, 할인금액 및 예매 상태
     private List<ReservationItemDTO> items;
+
+    // 결제 준비 화면에 표시할 결제수단 목록
+    // EASY_PAY는 간편결제 지원 여부를 나타내는 화면 표시용 코드이며 실제 요청에는 CARD를 사용한다.
+    private List<String> availablePaymentMethods = List.of(
+            "CARD", "EASY_PAY", "ACCOUNT_TRANSFER", "MOBILE",
+            "CULTURE_GIFT_CERTIFICATE", "BOOK_GIFT_CERTIFICATE", "GAME_GIFT_CERTIFICATE");
 }
