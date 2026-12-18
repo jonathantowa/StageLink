@@ -20,6 +20,7 @@ import com.stagelink.api.reservation.entity.SessionSeat;
 import com.stagelink.api.reservation.repository.ReservationRepository;
 import com.stagelink.api.reservation.repository.ReservationItemRepository;
 import com.stagelink.api.reservation.repository.SessionSeatRepository;
+import com.stagelink.api.ticket.service.TicketService;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.client.RestClientResponseException;
@@ -60,6 +61,7 @@ public class PaymentService {
     private final PaymentRepository paymentRepository;
     private final PaymentHistoryRepository paymentHistoryRepository;
     private final PerformanceService performanceService;
+    private final TicketService ticketService;
     private final PlatformTransactionManager transactionManager;
 
     @Value("${toss.payments.success-url}")
@@ -277,7 +279,7 @@ public class PaymentService {
                 .retrieve().body(TossPaymentResponseDTO.class);
     }
 
-    // TX3: 결제, 예매, 예매 상세, 판매 좌석 및 승인 이력을 원자적으로 반영한다.
+    // TX3: 결제, 예매, 예매 상세, 판매 좌석, 승인 이력 및 모바일 티켓 발급을 원자적으로 처리한다.
     private PaymentDTO applyApprovedPayment(Long paymentId, Long reservationId, TossPaymentResponseDTO response) {
         Reservation reservation = reservationRepository.findByReservationId(reservationId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "예매 주문을 찾을 수 없습니다."));
@@ -316,6 +318,11 @@ public class PaymentService {
         reservationItemRepository.saveAll(items);
         sessionSeatRepository.saveAll(seats);
         savePaymentHistory(payment, "APPROVED", "PENDING", "APPROVED", null, now);
+
+        // 예매 상세(reservation_item) 1건당 모바일 티켓(ticket) 1건을 발급한다.
+        // 기존 TX3에 참여하므로 티켓 발급 실패 시 결제 승인 결과의 내부 DB 반영도 롤백된다.
+        ticketService.issueTickets(reservation, items);
+
         paymentRepository.flush();
         return toPaymentDTO(payment);
     }
