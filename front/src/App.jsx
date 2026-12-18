@@ -12,7 +12,7 @@ import MemberUpdate from './member/MemberUpdate'
 import MemberDelete from './member/MemberDelete'
 import './member/MemberAuth.css'
 import { expireHolds } from './api/reservationApi'
-import { issuedTickets, ticketIdFor } from './api/ticketApi'
+import { issuedTickets, ticketIdFor } from './api/demoTickets'
 import { isOpen } from './api/transferApi'
 import Main from './main/Main'
 import PerformanceList from './performance/PerformanceList'
@@ -153,9 +153,6 @@ export default function App() {
     purchased: !!user && l.buyerId === user.id,
   }))
   const bookings = allBookings.filter((b) => b.memberId === user?.id)
-  const tickets = user
-      ? issuedTickets(allBookings, listings).filter((t) => t.memberId === user.id)
-      : []
   function setBookings(rows) {
     saveBookings((previous) => [
       ...rows,
@@ -173,7 +170,6 @@ export default function App() {
     user,
     setUser,
     bookings,
-    tickets,
     setBookings,
     listings,
     setListings,
@@ -185,6 +181,9 @@ export default function App() {
   }
   const published = props.shows.filter((s) => s.status === '공개')
   const { pathname: p, search, hash } = useLocation()
+  const demoTransferTickets = user && /^\/transfer\/new\/?$/i.test(p)
+      ? issuedTickets(allBookings, listings).filter(t => t.memberId === user.id)
+      : []
   // Spring에 등록된 공개 진입점으로 새로고침해도 주문 번호와 화면을 복원한다.
   const query = new URLSearchParams(search)
   const view = p === '/' ? query.get('view') : null
@@ -192,7 +191,7 @@ export default function App() {
   const paymentReturn = p === '/payment/success' || p === '/payment/fail'
   const orderId = query.get('reservation')
   const performanceListPage = p.startsWith('/seats/') || (p === '/' && !orderPage) || /^\/performances\/?$/.test(p)
-  const demoPage = /^\/(seats|payment|reservations|tickets|entry|transfer|cancel|cancellations|admin|ai)(\/|$)/i.test(p)
+  const demoPage = /^\/(seats|payment|reservations|entry|transfer|cancel|cancellations|admin|ai)(\/|$)/i.test(p)
   useEffect(() => {
     window.scrollTo(0, 0)
 
@@ -209,7 +208,7 @@ export default function App() {
     }
 
     document.title = 'StageLink | ' + (
-        titles[p] ??
+        titles[p] ?? (p.startsWith('/tickets/') ? '티켓 상세' : p === '/tickets' ? '보유 티켓' : null) ??
         (p.startsWith('/performances/')
             ? '공연 상세정보'
             : '공연 예매와 티켓 양도')
@@ -299,10 +298,10 @@ export default function App() {
                       path="/reservations/:id"
                       element={<Navigate replace to={'/?view=reservations&reservation=' + encodeURIComponent(p.split('/')[2])} />}
                   />
-                  <Route path="/tickets" element={<TicketList {...props} />} />
+                  <Route path="/tickets" element={<TicketList key={user?.id} />} />
                   <Route
                       path="/tickets/:id"
-                      element={<TicketDetail {...props} />}
+                      element={<TicketDetail key={user?.id + p} />}
                   />
                   <Route
                       path="/entry"
@@ -329,7 +328,7 @@ export default function App() {
                   />
                   <Route
                       path="/transfer/new"
-                      element={<TransferInsert {...props} bookings={tickets} />}
+                      element={<TransferInsert {...props} bookings={demoTransferTickets} />}
                   />
                   <Route
                       path="/transfer/:id/payment"

@@ -1,5 +1,5 @@
 import { bookedSeats } from './reservationApi'
-import { ticketStatus } from './ticketApi'
+import { ticketStatus } from './demoTickets'
 import { today, timestamp } from '../utils/commonValidation'
 // 시연 전용 초기값. 운영 정책은 서버에서 조회합니다.
 export const samplePolicy = {

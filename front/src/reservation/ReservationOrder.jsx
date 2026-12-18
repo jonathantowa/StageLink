@@ -210,6 +210,7 @@ export default function ReservationOrder({ shows, id, checkout = false, seats, h
           {checkout && status === 'PENDING' && <CardPayment order={order} total={total}
             deadline={Date.parse(utc(order.holdExpiresAt))} expired={ended} />}
           <div className="order-actions">
+            {!list && !checkout && group(order, now) === 'confirmed' && <Link className="primary" to={'/tickets?reservation=' + reservationId}>티켓 확인</Link>}
             {(list || checkout) && <Link className="secondary" state={{ seats }} to={detail}>예매 상세</Link>}
             {ended && <Link className="secondary" to={show ? '/performances/' + show.id : '/performances'}>회차 다시 선택</Link>}
             {seconds > 0 && !checkout && <Link className="primary" state={{ seats }}

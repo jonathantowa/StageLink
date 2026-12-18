@@ -1,0 +1,23 @@
+.ticket-view h1 svg { color: #a42638; vertical-align: middle; }
+.ticket-view .pass-grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); }
+.ticket-view .mobile-pass {
+  background: white; border: 1px solid #dfe4ef; border-top: 4px solid #a42638;
+  border-radius: 18px; padding: clamp(18px, 4vw, 28px); color: #162343;
+  display: flex; flex-direction: column; gap: 20px; overflow-wrap: anywhere;
+  box-shadow: 0 6px 20px #14254808;
+}
+.ticket-view > .mobile-pass, .ticket-view .order-actions { max-width: 540px; margin: 0 auto; }
+.ticket-view .order-actions { margin-top: 22px; }
+.pass-head { flex: 1; }
+.pass-head h2 { font-size: 21px; font-weight: 700; margin: 14px 0; line-height: 1.4; }
+.pass-head p { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; color: #506081; font-size: 15px; }
+.pass-state { display: inline-block; border-radius: 20px; padding: 4px 11px; font-size: 13px; font-weight: 600; background: #edf0f6; }
+.pass-state.ACTIVE { color: #076655; background: #e2f7ef; }
+.pass-state.LOCKED { color: #80500b; background: #fff2da; }
+.pass-state.VOID { color: #a42638; background: #ffeff1; }
+.pass-seat { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; border-top: 1px dashed #c4cbdb; padding-top: 18px; }
+.pass-seat small { display: block; color: #a42638; margin-bottom: 3px; }
+.mobile-pass dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 18px; font-size: 14px; margin: 0; }
+.mobile-pass dt { color: #516181; font-weight: 400; }
+.mobile-pass dd { text-align: right; margin: 0; }
+.mobile-pass a { text-align: center; }

@@ -1,4 +1,4 @@
-import { ticketIdFor } from '../api/ticketApi'
+import { ticketIdFor } from '../api/demoTickets'
 
 export function canManageEntry(user, show) {
   return user?.role === '관리자' ||

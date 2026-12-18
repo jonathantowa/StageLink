@@ -25,7 +25,7 @@ export default function TransferPayment({ user, listings, setListings, shows }) 
       method: new FormData(e.currentTarget).get('method'),
     }
     setListings(listings.map((x) => (x.id === id ? done : x)))
-    go('/tickets/' + l.ticketId, { replace: true })
+    go('/transfer/history', { replace: true })
   }
 
   return (

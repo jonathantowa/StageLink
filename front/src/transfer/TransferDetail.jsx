@@ -29,7 +29,7 @@ export default function TransferDetail({ shows, user, listings, setListings }) {
       buyerId: user.id,
     }
     setListings(listings.map((x) => (x.id === id ? updated : x)))
-    go(total > 0 ? paymentUrl : '/tickets/' + l.ticketId, { replace: true })
+    go(total > 0 ? paymentUrl : '/transfer/history', { replace: true })
   }
 
   return (

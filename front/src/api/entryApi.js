@@ -1,4 +1,4 @@
-import { entryCode, issuedTickets, ticketStatus } from './ticketApi'
+import { entryCode, issuedTickets, ticketStatus } from './demoTickets'
 
 export function verifyEntry(code, sessionId, bookings, listings) {
   const ticket = issuedTickets(bookings, listings).find(

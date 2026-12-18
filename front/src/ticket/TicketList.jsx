@@ -1,25 +1,81 @@
-import { Link } from 'react-router'
-import { ticketStatus } from '../api/ticketApi'
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { CalendarDays, MapPin, Ticket } from 'lucide-react'
+import { selectTicket, selectTickets } from '../api/ticketApi'
+import { formatPerformanceTime } from '../api/performanceApi'
+import { money } from '../utils/format'
+import './Tickets.css'
 
-export default function TicketList({ shows, tickets, listings }) {
-  return (
-    <div className="page">
-      <h1>보유 티켓</h1>
-      {!tickets.length && (
-        <p className="panel">
-          보유 중인 티켓이 없습니다. <Link to="/performances">공연 찾기</Link>
-        </p>
-      )}
-      {tickets.map((t) => (
-        <section className="panel" key={t.ticketId}>
-          <h2>{shows.find((s) => s.id === t.showId)?.title}</h2>
-          <p>{t.date} {t.time} · {t.seat} · {ticketStatus(t, t.seat, listings)}</p>
-          <div className="bk-liner">
-            <span>{t.transferred ? '양도받은 티켓' : '직접 예매'}</span>
-            <Link className="primary" to={'/tickets/' + t.ticketId}>티켓 상세</Link>
-          </div>
-        </section>
-      ))}
+const states = { ACTIVE: '유효', LOCKED: '잠금', USED: '사용 완료', VOID: '무효' }
+const time = value => formatPerformanceTime(value.replace(/Z?$/, 'Z'))
+
+function seatName(label) {
+  if (!label || label.includes('자유입장')) return '자유입장'
+  return label.replace(/^(\d+) (.+?) (\d+) (\d+)$/, '$1층 $2구역 $3열 $4번')
+}
+
+export function TicketCard({ ticket: t, detail = false }) {
+  const total = t.faceAmount - t.discountAmount + t.bookingFeeAmount
+  return <article className="mobile-pass">
+    <div className="pass-head">
+      <span className={'pass-state ' + t.status}>{states[t.status] ?? '상태 확인 필요'}</span>
+      <h2>{t.performanceTitle}</h2>
+      <p><CalendarDays size={16} aria-hidden />{time(t.startsAt)}</p>
+      <p><MapPin size={16} aria-hidden />{t.venueName}</p>
     </div>
-  )
+    <div className="pass-seat">
+      <div><small>{t.gradeName}</small><strong>{seatName(t.seatLabel)}</strong></div>
+      <strong>{money(total)}</strong>
+    </div>
+    {detail ? <dl>
+      <dt>티켓 번호</dt><dd>{t.ticketNo}</dd>
+      <dt>정가</dt><dd>{money(t.faceAmount)}</dd>
+      <dt>할인 금액</dt><dd>{money(t.discountAmount)}</dd>
+      <dt>예매 수수료</dt><dd>{money(t.bookingFeeAmount)}</dd>
+      <dt>발급 일시</dt><dd>{time(t.issuedAt)}</dd>
+      {t.usedAt && <><dt>사용 일시</dt><dd>{time(t.usedAt)}</dd></>}
+    </dl> : <Link className="primary" to={'/tickets/' + t.ticketId}
+      aria-label={t.performanceTitle + ' ' + seatName(t.seatLabel) + ' 티켓 상세'}>티켓 상세</Link>}
+  </article>
+}
+
+export function TicketView({ id, title, children }) {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [retry, setRetry] = useState(0)
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    const request = id ? selectTicket(id, signal) : selectTickets(signal)
+    request.then(result => {
+      if (!signal.aborted) setData(result)
+    }).catch(e => {
+      if (!signal.aborted) setError([400, 403, 404].includes(e.response?.status)
+        ? '조회할 수 없는 티켓입니다.' : '티켓을 불러오지 못했습니다.')
+    })
+    return () => controller.abort()
+  }, [id, retry])
+
+  return <div className="page ticket-view">
+    <h1><Ticket aria-hidden /> {title}</h1>
+    {error ? <div className="panel" role="alert"><p>{error}</p>
+      <button className="secondary" onClick={() => { setError(''); setRetry(n => n + 1) }}>다시 조회</button>
+    </div> : data ? children(data) : <p role="status">티켓을 확인하고 있습니다.</p>}
+    <nav className="order-actions">
+      {title !== '보유 티켓' && <Link className="secondary" to="/tickets">보유 티켓 전체</Link>}
+      <Link className="secondary" to="/?view=reservations">내 예매</Link>
+    </nav>
+  </div>
+}
+
+export default function TicketList() {
+  const [params] = useSearchParams()
+  const reservation = params.get('reservation')
+  return <TicketView title={reservation ? '예매한 티켓' : '보유 티켓'}>{tickets => {
+    const rows = reservation ? tickets.filter(t => t.reservationId === reservation) : tickets
+    if (!rows.length) return <div className="panel">{reservation
+      ? '이 예매에서 현재 보유 중인 티켓이 없습니다. 결제 직후라면 잠시 후 다시 확인해 주세요.'
+      : '현재 보유한 티켓이 없습니다.'}</div>
+    return <div className="pass-grid">{rows.map(t => <TicketCard key={t.ticketId} ticket={t} />)}</div>
+  }}</TicketView>
 }

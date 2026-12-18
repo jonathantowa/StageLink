@@ -124,7 +124,8 @@ export default function PaymentResult() {
         {stopped && <button className="secondary" onClick={() => { setResult({ status: 'LOADING' }); setRetry(n => n + 1) }}>결과 다시 확인</button>}
         {payable && <Link className="primary" to={'/?view=payment&reservation=' + payment.reservationId}>결제 다시 시도</Link>}
         {payment?.reservationId && status === 'APPROVED' &&
-          <Link className="primary" to={'/?view=reservations&reservation=' + payment.reservationId}>예매 상세</Link>}
+          <><Link className="primary" to={'/tickets?reservation=' + payment.reservationId}>티켓 확인</Link>
+          <Link className="secondary" to={'/?view=reservations&reservation=' + payment.reservationId}>예매 상세</Link></>}
         <Link className="secondary" to="/?view=reservations">내 예매</Link>
       </div>
     </section>
