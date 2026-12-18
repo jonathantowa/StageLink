@@ -19,6 +19,7 @@ import PerformanceList from './performance/PerformanceList'
 import PerformanceDetail from './performance/PerformanceDetail'
 import ReservationInsert from './reservation/ReservationInsert'
 import ReservationPayment from './reservation/ReservationPayment'
+import PaymentResult from './reservation/PaymentResult'
 import ReservationList from './reservation/ReservationList'
 import ReservationDetail from './reservation/ReservationDetail'
 import TicketList from './ticket/TicketList'
@@ -188,6 +189,7 @@ export default function App() {
   const query = new URLSearchParams(search)
   const view = p === '/' ? query.get('view') : null
   const orderPage = ['reservations', 'payment'].includes(view)
+  const paymentReturn = p === '/payment/success' || p === '/payment/fail'
   const orderId = query.get('reservation')
   const performanceListPage = p.startsWith('/seats/') || (p === '/' && !orderPage) || /^\/performances\/?$/.test(p)
   const demoPage = /^\/(seats|payment|reservations|tickets|entry|transfer|cancel|cancellations|admin|ai)(\/|$)/i.test(p)
@@ -197,6 +199,8 @@ export default function App() {
     const titles = {
       '/': orderPage ? (view === 'payment' ? '결제 준비' : '내 예매') : '공연 예매와 티켓 양도',
       '/login': '로그인',
+      '/payment/success': '결제 결과',
+      '/payment/fail': '결제 결과',
       '/signup': '회원가입',
       '/member': '마이페이지',
       '/member/edit': '회원정보 수정',
@@ -223,7 +227,7 @@ export default function App() {
   const adminPage = /^\/admin(\/|$)/i.test(p)
   const gated =
       !user &&
-      (orderPage || operatorPage || p.startsWith('/seats/') || /^\/(member|tickets|reservations|cancel|cancellations|transfer\/(new|history|orders))\b/i.test(
+      (paymentReturn || orderPage || operatorPage || p.startsWith('/seats/') || /^\/(member|tickets|reservations|cancel|cancellations|transfer\/(new|history|orders))\b/i.test(
               p,
           ) ||
           /\/payment\/?$/i.test(p))
@@ -266,8 +270,10 @@ export default function App() {
               </section>
           ) : (
               <Suspense fallback={<Loading />}>
-                {demoPage && !p.startsWith('/seats/') && <p className="text-center small text-secondary">시연 화면 · 실제 예매, 결제 및 권리 이전은 이루어지지 않습니다.</p>}
+                {demoPage && !paymentReturn && !p.startsWith('/seats/') && <p className="text-center small text-secondary">시연 화면 · 실제 예매, 결제 및 권리 이전은 이루어지지 않습니다.</p>}
                 <Routes>
+                  <Route path="/payment/success" element={<PaymentResult />} />
+                  <Route path="/payment/fail" element={<PaymentResult />} />
                   <Route path="/" element={
                     view === 'payment' ? <ReservationPayment key={orderId} id={orderId} shows={performanceData.shows} /> :
                     view === 'reservations' ? (orderId
