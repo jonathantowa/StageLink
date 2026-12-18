@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { logoutMember } from '../api/memberApi'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
-import { Search, UserRound, CalendarDays } from 'lucide-react'
-export default function Header({ user, setUser }) {
+import { Search, UserRound, CalendarDays, Ticket } from 'lucide-react'
+export default function Header({ user, setUser, onTickets }) {
   const go = useNavigate()
   const { pathname, search, hash } = useLocation()
   const orders = pathname === '/' && ['reservations', 'payment'].includes(new URLSearchParams(search).get('view'))
@@ -59,7 +59,10 @@ export default function Header({ user, setUser }) {
           >
             <CalendarDays size={18} />내 예매
           </Link>
-          <Link className="sl-header-action sl-header-account"
+          <button type="button" className="sl-header-action" onClick={onTickets} aria-haspopup="dialog">
+            <Ticket size={18} />티켓
+          </button>
+          <Link className="sl-header-action sl-header-account" aria-label={user ? '내 정보' : '로그인'}
             to={user ? '/member' : '/login?next=' + encodeURIComponent(pathname + search + hash)}>
             <UserRound size={18} />
             <span>{user?.name || '로그인'}</span>

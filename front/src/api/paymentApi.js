@@ -54,6 +54,7 @@ function callback(path, paymentId) {
 
 export function openCardWindow(card, payment) {
   return card.requestPayment({
+    ...(window.innerWidth <= 768 && { windowTarget: 'self' }),
     method: paymentMethods[payment.paymentMethod][1],
     amount: { currency: 'KRW', value: payment.amount },
     orderId: payment.orderId,

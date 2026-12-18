@@ -1,6 +1,12 @@
 
 import api from './axiosInstance'
 
+export async function selectVenueSeats(performanceId, signal) {
+  const { data } = await api.get('/performances/' + performanceId + '/venue/seats', { signal })
+  if (!Array.isArray(data)) throw new Error('좌석도 응답 오류')
+  return data
+}
+
 // 기준일 2026-11-05. source가 없는 항목은 수업용 창작 공연입니다.
 // 가격·회차·좌석·잔여 수량은 시연용이며 실제 판매 정보가 아닙니다.
 export const categories = [

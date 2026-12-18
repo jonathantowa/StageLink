@@ -7,14 +7,14 @@ import { money } from '../utils/format'
 import './Tickets.css'
 
 const states = { ACTIVE: '유효', LOCKED: '잠금', USED: '사용 완료', VOID: '무효' }
-const time = value => formatPerformanceTime(value.replace(/Z?$/, 'Z'))
+export const time = value => formatPerformanceTime(value.replace(/Z?$/, 'Z'))
 
-function seatName(label) {
+export function seatName(label) {
   if (!label || label.includes('자유입장')) return '자유입장'
   return label.replace(/^(\d+) (.+?) (\d+) (\d+)$/, '$1층 $2구역 $3열 $4번')
 }
 
-export function TicketCard({ ticket: t, detail = false }) {
+export function TicketCard({ ticket: t, detail = false, children }) {
   const total = t.faceAmount - t.discountAmount + t.bookingFeeAmount
   return <article className="mobile-pass">
     <div className="pass-head">
@@ -27,6 +27,7 @@ export function TicketCard({ ticket: t, detail = false }) {
       <div><small>{t.gradeName}</small><strong>{seatName(t.seatLabel)}</strong></div>
       <strong>{money(total)}</strong>
     </div>
+    {children}
     {detail ? <dl>
       <dt>티켓 번호</dt><dd>{t.ticketNo}</dd>
       <dt>정가</dt><dd>{money(t.faceAmount)}</dd>
@@ -46,12 +47,19 @@ export function TicketView({ id, title, children }) {
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
-    const request = id ? selectTicket(id, signal) : selectTickets(signal)
-    request.then(result => {
-      if (!signal.aborted) setData(result)
-    }).catch(e => {
-      if (!signal.aborted) setError([400, 403, 404].includes(e.response?.status)
-        ? '조회할 수 없는 티켓입니다.' : '티켓을 불러오지 못했습니다.')
+    // StrictMode에서 바로 정리되는 첫 effect는 요청을 보내지 않는다.
+    queueMicrotask(async () => {
+      if (signal.aborted) return
+      try {
+        const result = await (id ? selectTicket(id, signal) : selectTickets(signal))
+        if (!signal.aborted) setData(result)
+      } catch (e) {
+        if (signal.aborted) return
+        const status = e.response?.status
+        if (status === 403) setError('현재 회원 상태에서는 티켓을 이용할 수 없습니다.')
+        else if (status === 400 || status === 404) setError('조회할 수 없는 티켓입니다.')
+        else setError('티켓을 불러오지 못했습니다.')
+      }
     })
     return () => controller.abort()
   }, [id, retry])

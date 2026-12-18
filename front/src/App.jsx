@@ -24,6 +24,7 @@ import ReservationList from './reservation/ReservationList'
 import ReservationDetail from './reservation/ReservationDetail'
 import TicketList from './ticket/TicketList'
 import TicketDetail from './ticket/TicketDetail'
+import TicketPopup from './ticket/TicketPopup'
 import EntryInsert from './entry/EntryInsert'
 import EntryList from './entry/EntryList'
 import EntryDetail from './entry/EntryDetail'
@@ -181,6 +182,8 @@ export default function App() {
   }
   const published = props.shows.filter((s) => s.status === '공개')
   const { pathname: p, search, hash } = useLocation()
+  const [ticketsOpen, setTicketsOpen] = useState(false)
+  useEffect(() => { setTicketsOpen(false) }, [p, search, hash, user?.id])
   const demoTransferTickets = user && /^\/transfer\/new\/?$/i.test(p)
       ? issuedTickets(allBookings, listings).filter(t => t.memberId === user.id)
       : []
@@ -235,7 +238,8 @@ export default function App() {
           className={authPage ? 'sl-site sl-auth-site' : 'sl-site'}
           data-view="auto"
       >
-        {!authPage && <Header {...props} />}
+        {!authPage && <Header {...props} onTickets={() => setTicketsOpen(true)} />}
+        {ticketsOpen && <TicketPopup user={user} onClose={() => setTicketsOpen(false)} />}
 
         <main
             className={
@@ -301,7 +305,7 @@ export default function App() {
                   <Route path="/tickets" element={<TicketList key={user?.id} />} />
                   <Route
                       path="/tickets/:id"
-                      element={<TicketDetail key={user?.id + p} />}
+                      element={<TicketDetail key={user?.id + p} paused={ticketsOpen} />}
                   />
                   <Route
                       path="/entry"
