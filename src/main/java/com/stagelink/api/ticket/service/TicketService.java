@@ -54,40 +54,92 @@ public class TicketService {
     private final SeatRepository seatRepository;
     private final SeatGradeRepository seatGradeRepository;
 
-    // PaymentService의 승인 결과 반영 트랜잭션(TX3)에 참여한다.
-    // 독립적인 트랜잭션으로 티켓을 발급하지 않으며, 발급 실패 시 결제 승인 결과의 내부 DB 반영도 롤백한다.
-    @Transactional(propagation = Propagation.MANDATORY)
-    public void issueTickets(Reservation reservation, List<ReservationItem> items) {
+    // 모바일 티켓 발급 시 입장 인증 권한을 함께 발급한다.
+    // 기존 결제 승인 트랜잭션(TX3)에 참여하여 처리한다.
+    private final TicketAccessCodeService ticketAccessCodeService;
 
-        // reservation.status가 CONFIRMED인 예매에 대해서만 티켓을 발급한다.
+
+    // PaymentService의 승인 결과 반영 트랜잭션(TX3)에 참여한다.
+// 정상 결제 승인 및 결제 승인 복구 과정에서 호출한다.
+//
+// reservation_item 테이블의 유효한 예매 상세 1건마다
+// ticket 테이블에 모바일 티켓 1건을 발급한다.
+//
+// 신규 티켓마다 ticket_access_code 테이블에
+// 최초 입장 인증 권한을 함께 발급한다.
+//
+// 독립적인 트랜잭션으로 티켓이나 입장 인증정보를 발급하지 않는다.
+// 발급 실패 시 결제 승인 결과의 내부 DB 반영도 함께 롤백한다.
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void issueTickets(
+            Reservation reservation,
+            List<ReservationItem> items
+    ) {
+
+        // reservation.status가 CONFIRMED인 예매에 대해서만
+        // 모바일 티켓 및 입장 인증정보를 발급한다.
         if (!"CONFIRMED".equals(reservation.getStatus())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "확정된 예매만 티켓을 발급할 수 있습니다.");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "확정된 예매만 티켓을 발급할 수 있습니다."
+            );
         }
 
+        // 티켓을 발급할 예매 상세가 존재하는지 확인한다.
         if (items == null || items.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "티켓을 발급할 예매 상세가 없습니다.");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "티켓을 발급할 예매 상세가 없습니다."
+            );
         }
 
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+
         List<Ticket> tickets = new ArrayList<>();
 
         for (ReservationItem item : items) {
 
-            // 다른 예매의 상세 정보가 전달되거나 유효하지 않은 예매 상세에 티켓이 발급되는 것을 방지한다.
-            if (!reservation.getReservationId().equals(item.getReservationId()) || !"VALID".equals(item.getStatus())) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "유효하지 않은 예매 상세입니다.");
+            // 다른 예매의 상세 정보가 전달되거나
+            // 유효하지 않은 예매 상세에 티켓이 발급되는 것을 방지한다.
+            if (!reservation.getReservationId()
+                    .equals(item.getReservationId())
+                    || !"VALID".equals(item.getStatus())) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "유효하지 않은 예매 상세입니다."
+                );
             }
 
-            // reservation_item_id UNIQUE 제약과 기존 예매 잠금을 활용하여 중복 발급을 방지한다.
-            // 기존 티켓이 있으면 소유자와 상태를 변경하지 않는다.
-            if (ticketRepository.findByReservationItemId(item.getReservationItemId()).isPresent()) {
+            // reservation_item_id UNIQUE 제약과 기존 예매 잠금을
+            // 활용하여 모바일 티켓의 중복 발급을 방지한다.
+            //
+            // 기존 티켓이 존재하면 소유자와 상태를 변경하지 않으며
+            // 기존 입장 인증정보도 임의로 재발급하지 않는다.
+            if (ticketRepository
+                    .findByReservationItemId(
+                            item.getReservationItemId()
+                    ).isPresent()) {
+
                 continue;
             }
 
+            // 예매 상세 1건에 대응하는 모바일 티켓을 생성한다.
             Ticket ticket = new Ticket();
-            ticket.setTicketNo("T-" + UUID.randomUUID().toString().replace("-", ""));
-            ticket.setReservationItemId(item.getReservationItemId());
+
+            ticket.setTicketNo(
+                    "T-" + UUID.randomUUID()
+                            .toString()
+                            .replace("-", "")
+            );
+
+            ticket.setReservationItemId(
+                    item.getReservationItemId()
+            );
+
+            // 최초 발급 시에는 예매 회원을 티켓 소유자로 설정한다.
             ticket.setOwnerMemberId(reservation.getMemberId());
+
             ticket.setStatus("ACTIVE");
             ticket.setIssuedAt(now);
             ticket.setUsedAt(null);
@@ -96,10 +148,31 @@ public class TicketService {
             tickets.add(ticket);
         }
 
-        // 다중 좌석 예매 시 예매 상세별로 생성한 티켓을 동일한 트랜잭션에서 저장한다.
+        // 다중 좌석 예매 시 예매 상세별로 생성한 티켓을
+        // 동일한 결제 승인 트랜잭션에서 저장한다.
         if (!tickets.isEmpty()) {
+
             ticketRepository.saveAll(tickets);
+
+            // ticket 테이블의 INSERT를 DB에 반영하고
+            // 입장 인증정보 발급에 필요한 ticket_id를 확보한다.
+            // flush는 트랜잭션의 COMMIT을 의미하지 않는다.
             ticketRepository.flush();
+
+            // 신규 발급된 티켓마다 독립적인 입장 인증 권한을 발급한다.
+            //
+            // ticket_access_code 테이블에 code_version 1,
+            // ACTIVE 상태의 입장 인증정보를 저장한다.
+            //
+            // TicketAccessCodeService 역시 MANDATORY 전파 속성을
+            // 사용하므로 기존 결제 승인 트랜잭션에 참여한다.
+            //
+            // 입장 인증정보 발급에 실패하면 신규 티켓을 포함한
+            // 내부 DB의 결제 승인 반영도 함께 롤백된다.
+            for (Ticket ticket : tickets) {
+
+                ticketAccessCodeService.issueInitialAccessCode(ticket);
+            }
         }
     }
 
