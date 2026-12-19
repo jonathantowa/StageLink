@@ -40,6 +40,28 @@ export function TicketCard({ ticket: t, detail = false, children }) {
   </article>
 }
 
+export function TicketNotice({ title, status, onRetry }) {
+  const missing = status === 400 || status === 404
+  const restricted = status === 403
+  return <div className="page ticket-view ticket-notice">
+    <h1><Ticket aria-hidden /> {title}</h1>
+    <section className="panel">
+      <div role="alert">
+        <h2>{missing ? '보유 티켓 목록에 없는 티켓입니다' : restricted
+          ? '티켓 이용이 제한되어 있습니다' : '티켓 정보를 불러오지 못했습니다'}</h2>
+        <p>{missing ? '예매한 계정으로 로그인했는지 확인해 주세요. 양도가 완료된 티켓은 양도받은 분만 볼 수 있습니다.'
+          : restricted ? '현재 계정의 티켓 이용 권한을 확인해 주세요.'
+          : '일시적인 오류일 수 있습니다. 잠시 후 다시 시도해 주세요.'}</p>
+      </div>
+      <nav aria-label="티켓 조회 안내">
+        {!missing && !restricted && onRetry && <button className="secondary" onClick={onRetry}>다시 조회</button>}
+        {title !== '보유 티켓' && <Link className="secondary" to="/tickets">보유 티켓 전체</Link>}
+        <Link className="secondary" to="/?view=reservations">내 예매</Link>
+      </nav>
+    </section>
+  </div>
+}
+
 export function TicketView({ id, title, children }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
@@ -55,20 +77,18 @@ export function TicketView({ id, title, children }) {
         if (!signal.aborted) setData(result)
       } catch (e) {
         if (signal.aborted) return
-        const status = e.response?.status
-        if (status === 403) setError('현재 회원 상태에서는 티켓을 이용할 수 없습니다.')
-        else if (status === 400 || status === 404) setError('조회할 수 없는 티켓입니다.')
-        else setError('티켓을 불러오지 못했습니다.')
+        setError(e.response?.status || 'network')
       }
     })
     return () => controller.abort()
   }, [id, retry])
 
+  if (error) return <TicketNotice title={title} status={error}
+    onRetry={() => { setError(''); setRetry(n => n + 1) }} />
+
   return <div className="page ticket-view">
     <h1><Ticket aria-hidden /> {title}</h1>
-    {error ? <div className="panel" role="alert"><p>{error}</p>
-      <button className="secondary" onClick={() => { setError(''); setRetry(n => n + 1) }}>다시 조회</button>
-    </div> : data ? children(data) : <p role="status">티켓을 확인하고 있습니다.</p>}
+    {data ? children(data) : <p role="status">티켓을 확인하고 있습니다.</p>}
     <nav className="order-actions">
       {title !== '보유 티켓' && <Link className="secondary" to="/tickets">보유 티켓 전체</Link>}
       <Link className="secondary" to="/?view=reservations">내 예매</Link>

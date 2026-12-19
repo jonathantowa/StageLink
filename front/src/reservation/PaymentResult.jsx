@@ -126,7 +126,8 @@ export default function PaymentResult() {
         {payment?.reservationId && status === 'APPROVED' &&
           <><Link className="primary" to={'/tickets?reservation=' + payment.reservationId}>티켓 확인</Link>
           <Link className="secondary" to={'/?view=reservations&reservation=' + payment.reservationId}>예매 상세</Link></>}
-        <Link className="secondary" to="/?view=reservations">내 예매</Link>
+        {payment?.transferOrderId ? <Link className="primary" to={'/transfer/orders/' + payment.transferOrderId}>양도 주문 확인</Link>
+          : <Link className="secondary" to="/?view=reservations">내 예매</Link>}
       </div>
     </section>
   </div>

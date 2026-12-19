@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { QRCodeSVG } from 'qrcode.react'
 import { selectAccessCode } from '../api/ticketApi'
-import { TicketCard, TicketView } from './TicketList'
+import { TicketCard, TicketNotice, TicketView } from './TicketList'
 
 const messages = {
   401: '로그인 후 다시 확인해 주세요.',
@@ -89,11 +89,10 @@ export function AccessCode({ id }) {
 
 export default function TicketDetail({ paused }) {
   const { id } = useParams()
-  if (!/^[1-9]\d{0,17}$/.test(id)) return <div className="page">
-    <p>조회할 수 없는 티켓입니다.</p><Link to="/tickets">보유 티켓으로 돌아가기</Link>
-  </div>
-  return <TicketView id={id} title="모바일 티켓">{ticket =>
+  if (!/^[1-9]\d{0,17}$/.test(id)) return <TicketNotice title="모바일 티켓" status={400} />
+  return <TicketView key={id} id={id} title="모바일 티켓">{ticket =>
     <TicketCard ticket={ticket} detail>
+      {ticket.status === 'ACTIVE' && <Link className="secondary" to={'/transfer/new?ticket=' + ticket.ticketId}>이 티켓 양도하기</Link>}
       {!paused && ticket.status === 'ACTIVE' && <AccessCode key={ticket.ticketId} id={ticket.ticketId} />}
     </TicketCard>
   }</TicketView>

@@ -1,5 +1,7 @@
+import ScheduleConsent from '../common/ScheduleConsent'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import api from '../api/axiosInstance'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Armchair, CalendarDays, Clock, Copy, MapPin, RefreshCw, TicketX } from 'lucide-react'
 import { Poster } from '../common/PerformanceCard'
 import CardPayment from './CardPayment'
@@ -7,6 +9,30 @@ import { selectReservation, selectReservations } from '../api/reservationApi'
 import { formatPerformanceTime } from '../api/performanceApi'
 import { money } from '../utils/format'
 import './ReservationOrder.css'
+
+function HoldActions({ id, free }) {
+  const navigate = useNavigate()
+  const [scheduleAgreed, setScheduleAgreed] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  async function submit(action) {
+    if (busy || (action === 'free' && !scheduleAgreed) || (action === 'release' && !window.confirm('선점한 좌석을 모두 해제하시겠습니까?'))) return
+    setBusy(true)
+    try {
+      await api.post('/payments/reservations/' + id + '/' + action, action === 'free' ? {scheduleAgreed} : undefined)
+      navigate(action === 'free' ? '/tickets?reservation=' + id : '/?view=reservations', { replace: true })
+    } catch (e) {
+      setMessage(e.response?.data?.message || '예매 상태를 다시 확인해 주세요.')
+      setBusy(false)
+    }
+  }
+  return <>
+    {free && <ScheduleConsent free checked={scheduleAgreed} onChange={setScheduleAgreed} disabled={busy} />}
+    {free && <button className="primary" disabled={busy || !scheduleAgreed} onClick={() => submit('free')}>무료 예매 확정</button>}
+    <button className="secondary" disabled={busy} onClick={() => submit('release')}>좌석 선점 취소</button>
+    {message && <p role="alert">{message}</p>}
+  </>
+}
 
 const labels = {
   PENDING: '결제 대기', CONFIRMED: '예매 확정', EXPIRED: '선점 만료',
@@ -194,10 +220,10 @@ export default function ReservationOrder({ shows, id, checkout = false, seats, h
           </div>)}
         </div>}
         <div className="order-summary">
-          {checkout && <h3>결제 정보</h3>}
+          {checkout && <h3>{total ? '결제 정보' : '무료 예매'}</h3>}
           {seconds > 0 && <div className="order-timer">
             <Clock size={18} aria-hidden="true"/>
-            {held ? '좌석 선점 완료 · 남은 시간' : '결제 남은 시간'}
+            {held || !total ? '좌석 선점 완료 · 남은 시간' : '결제 남은 시간'}
             <b role="timer">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</b>
           </div>}
           {seconds > 0 && !list && <small>선점 만료 {formatPerformanceTime(utc(order.holdExpiresAt))} (한국시간)</small>}
@@ -207,14 +233,15 @@ export default function ReservationOrder({ shows, id, checkout = false, seats, h
             <span>{seconds > 0 ? '결제 예정 금액' : '주문 금액'}{!checkout && ' · ' + items.length + '매'}</span>
             <strong>{money(total)}</strong>
           </div>
-          {checkout && status === 'PENDING' && <CardPayment order={order} total={total}
+          {checkout && total > 0 && status === 'PENDING' && <CardPayment key={reservationId} order={order} total={total}
             deadline={Date.parse(utc(order.holdExpiresAt))} expired={ended} />}
           <div className="order-actions">
             {!list && !checkout && group(order, now) === 'confirmed' && <Link className="primary" to={'/tickets?reservation=' + reservationId}>티켓 확인</Link>}
             {(list || checkout) && <Link className="secondary" state={{ seats }} to={detail}>예매 상세</Link>}
             {ended && <Link className="secondary" to={show ? '/performances/' + show.id : '/performances'}>회차 다시 선택</Link>}
-            {seconds > 0 && !checkout && <Link className="primary" state={{ seats }}
-              to={'/?view=payment&reservation=' + reservationId}>결제 이어가기</Link>}
+            {seconds > 0 && !list && <HoldActions key={reservationId} id={reservationId} free={total === 0} />}
+            {seconds > 0 && !checkout && (list || total > 0) && <Link className="primary" state={{ seats }}
+              to={'/?view=payment&reservation=' + reservationId}>{total ? '결제 이어가기' : '무료 예매 확인'}</Link>}
           </div>
         </div>
         <div className="order-reference">

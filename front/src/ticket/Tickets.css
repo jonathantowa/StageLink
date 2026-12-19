@@ -32,3 +32,11 @@
   font-size: 15px; font-variant-numeric: tabular-nums; border-radius: 20px;
 }
 .pass-qr p { margin: 0; color: #506081; font-size: 14px; }
+
+.ticket-view.ticket-notice { max-width: 640px; margin-inline: auto; }
+.ticket-notice h1 { font-size: clamp(23px, 4vw, 28px); margin-bottom: 18px; }
+.ticket-notice .panel { padding: clamp(20px, 4vw, 32px); }
+.ticket-notice h2 { margin: 0 0 10px; font-size: clamp(18px, 3vw, 21px); line-height: 1.45; font-weight: 700; word-break: keep-all; }
+.ticket-notice p { margin: 0; font-size: 15px; line-height: 1.75; color: #506081; word-break: keep-all; }
+.ticket-notice nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; padding-top: 18px; border-top: 1px solid #e3e7f0; }
+.ticket-notice nav > .secondary { display: flex; align-items: center; justify-content: center; flex: 1 1 120px; }

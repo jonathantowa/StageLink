@@ -336,7 +336,7 @@ export function isBookingUpcoming(session) {
 }
 
 // 지역 코드 표시명
-const regionNames = {
+export const regionNames = {
   SEOUL: '서울',
   GYEONGGI: '경기',
   INCHEON: '인천',

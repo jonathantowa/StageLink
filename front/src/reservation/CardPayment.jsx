@@ -1,14 +1,11 @@
+import ScheduleConsent from '../common/ScheduleConsent'
 import { useEffect, useRef, useState } from 'react'
-import { BookOpen, Check, CreditCard, Gamepad2, Landmark, Smartphone, Ticket } from 'lucide-react'
+import PaymentOptions from '../common/PaymentOptions'
 import { money } from '../utils/format'
 import { loadCardWindow, openCardWindow, paymentMethods, requestPayment } from '../api/paymentApi'
 
-const methodIcons = {
-  CARD: CreditCard, ACCOUNT_TRANSFER: Landmark, MOBILE: Smartphone,
-  CULTURE_GIFT_CERTIFICATE: Ticket, BOOK_GIFT_CERTIFICATE: BookOpen, GAME_GIFT_CERTIFICATE: Gamepad2,
-}
-
 export default function CardPayment({ order, total, deadline, expired }) {
+  const [scheduleAgreed, setScheduleAgreed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [blocked, setBlocked] = useState(false)
@@ -25,7 +22,7 @@ export default function CardPayment({ order, total, deadline, expired }) {
   }, [])
 
   async function pay() {
-    if (!method || running.current || blocked || Date.now() >= deadline) return
+    if (!scheduleAgreed || !method || running.current || blocked || Date.now() >= deadline) return
     const controller = new AbortController()
     running.current = controller
     setBusy(true)
@@ -38,7 +35,7 @@ export default function CardPayment({ order, total, deadline, expired }) {
       if (attempt.current?.method !== method || attempt.current?.id !== order.reservationId) {
         attempt.current = { method, id: order.reservationId, key: crypto.randomUUID() }
       }
-      const payment = await requestPayment(order.reservationId, method, attempt.current.key, controller.signal)
+      const payment = await requestPayment(order.reservationId, method, attempt.current.key, scheduleAgreed, controller.signal)
       attempt.current = null
       if (controller.signal.aborted || Date.now() >= deadline) return
       if (payment.status !== 'PENDING' || payment.reservationId !== order.reservationId ||
@@ -64,30 +61,18 @@ export default function CardPayment({ order, total, deadline, expired }) {
   }
 
   return <div className="card-payment">
-    <div className="payment-heading">결제수단 <span>테스트 결제</span></div>
-    <div className="payment-options" role="radiogroup" aria-label="결제수단">
-      {methods.map(key => {
-        const Icon = methodIcons[key]
-        return <label key={key} className="payment-option">
-          <input type="radio" name="paymentMethod" value={key} checked={method === key}
-            disabled={busy || expired || blocked} onChange={() => {
-              attempt.current = null
-              setSelected(key)
-              setError('')
-            }} />
-          <span>
-            <Icon size={21} aria-hidden="true" />
-            {paymentMethods[key][0]}
-            {method === key && <Check className="payment-check" size={15} strokeWidth={3} aria-hidden="true" />}
-          </span>
-        </label>
-      })}
-    </div>
+    <PaymentOptions methods={methods} method={method} disabled={busy || expired || blocked}
+      onSelect={key => {
+        attempt.current = null
+        setSelected(key)
+        setError('')
+      }} />
     {!method && <small>현재 이용 가능한 결제수단이 없습니다.</small>}
     {method === 'CARD' && !available.includes('EASY_PAY') &&
       <small>일반 카드 또는 간편결제에 등록한 카드로 전액 결제해 주세요. 계좌·머니·포인트는 제외됩니다.</small>}
     {error && <p role="alert">{error}</p>}
-    <button className="primary" type="button" disabled={!method || busy || expired || blocked} onClick={pay}>
+    <ScheduleConsent checked={scheduleAgreed} onChange={setScheduleAgreed} disabled={busy || expired || blocked} />
+    <button className="primary" type="button" disabled={!scheduleAgreed || !method || busy || expired || blocked} onClick={pay}>
       {expired ? '선점 시간 종료' : blocked ? '결제 진행 불가' : busy ? '결제창 연결 중…' : attempt.current ? '결제 요청 다시 보내기' : money(total) + ' 결제하기'}
     </button>
   </div>

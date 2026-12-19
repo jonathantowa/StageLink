@@ -1,3 +1,4 @@
+import PerformanceIntro from '../performance/PerformanceIntro'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Poster } from '../common/PerformanceCard'
@@ -149,6 +150,8 @@ export default function PerformanceDetail({ user }) {
           </button>
           <small>로그인과 보안문자 인증 후 좌석을 선점할 수 있습니다. 결제는 진행되지 않습니다.</small>
         </> : <p>공개된 공연 회차가 없습니다.</p>}
+        <Link className="secondary" style={{display:'block', textAlign:'center', marginTop:12}}
+          to={'/transfer?performance=' + encodeURIComponent(id)}>공식 양도 티켓 보기</Link>
       </aside>
 
       {!user && seatPath && <dialog ref={loginDialog} className="pd-login"
@@ -170,7 +173,7 @@ export default function PerformanceDetail({ user }) {
           <h2>공연 안내</h2>
           {s.subtitle && <p>{s.subtitle}</p>}
           {s.cast && <p>출연 {s.cast}</p>}
-          <p>{s.description}</p>
+          <PerformanceIntro text={s.description} />
           {t && <dl>
             <dt>선택 회차</dt><dd>{time(t.start)} – {time(t.end).startsWith(date) ? time(t.end).slice(11) : time(t.end)}</dd>
             <dt>예매 시작</dt><dd>{time(t.open)}</dd>
