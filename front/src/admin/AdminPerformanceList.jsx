@@ -38,6 +38,8 @@ export default function AdminPerformanceList({
                 </small>
               </div>
               <div className="row-actions">
+                {s.status === '승인 대기' && <button className="primary" onClick={() =>
+                  setShows(shows.map(row => row.id === s.id ? {...row, status:'공개'} : row))}>승인 및 공개</button>}
                 <Link className="secondary" to={'/admin/edit/' + s.id}>
                   수정
                 </Link>

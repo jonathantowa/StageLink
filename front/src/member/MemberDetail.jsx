@@ -27,6 +27,10 @@ export default function MemberDetail({ user }) {
         </nav>
       </section>
 
+      <div className="row-actions">
+        <Link className="secondary" to="/settlements/account">정산 계좌 관리</Link>
+        <Link className="secondary" to="/settlements">판매대금 정산</Link>
+      </div>
       <h2>예매 관리</h2>
       <div className="sl-my-links">
         <Link to="/cancellations">

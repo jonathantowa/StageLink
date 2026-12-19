@@ -1,8 +1,7 @@
 import { ticketIdFor } from '../api/demoTickets'
 
 export function canManageEntry(user, show) {
-  return user?.role === '관리자' ||
-    (user?.role === '주최자' && user.id === show.organizer)
+  return user?.role === '주최자' && user.id === show.organizer
 }
 
 export function entryHistory({ user, shows, bookings }) {

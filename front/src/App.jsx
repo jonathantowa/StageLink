@@ -12,7 +12,7 @@ import MemberUpdate from './member/MemberUpdate'
 import MemberDelete from './member/MemberDelete'
 import './member/MemberAuth.css'
 import { expireHolds } from './api/reservationApi'
-import { issuedTickets, ticketIdFor } from './api/demoTickets'
+import { ticketIdFor } from './api/demoTickets'
 import { isOpen } from './api/transferApi'
 import Main from './main/Main'
 import PerformanceList from './performance/PerformanceList'
@@ -37,11 +37,15 @@ import TransferList from './transfer/TransferList'
 import TransferDetail from './transfer/TransferDetail'
 import TransferInsert from './transfer/TransferInsert'
 import TransferPayment from './transfer/TransferPayment'
+import SettlementAccount from './transfer/SettlementAccount'
+import SettlementList from './transfer/SettlementList'
 import TransferHistory from './transfer/TransferHistory'
 import CancellationInsert from './cancellation/CancellationInsert'
 import CancellationList from './cancellation/CancellationList'
 import CancellationDetail from './cancellation/CancellationDetail'
 const AiAnalysis = lazy(() => import('./ai/AiAnalysis'))
+const Organizer = lazy(() => import('./admin/AdminPerformanceForm'))
+const OperationsDashboard = lazy(() => import("./admin/OperationsDashboard"))
 const AdminMain = lazy(() => import('./admin/AdminMain'))
 
 // 판매 시연 매물도 원예매와 발급된 티켓을 참조한다.
@@ -184,9 +188,6 @@ export default function App() {
   const { pathname: p, search, hash } = useLocation()
   const [ticketsOpen, setTicketsOpen] = useState(false)
   useEffect(() => { setTicketsOpen(false) }, [p, search, hash, user?.id])
-  const demoTransferTickets = user && /^\/transfer\/new\/?$/i.test(p)
-      ? issuedTickets(allBookings, listings).filter(t => t.memberId === user.id)
-      : []
   // Spring에 등록된 공개 진입점으로 새로고침해도 주문 번호와 화면을 복원한다.
   const query = new URLSearchParams(search)
   const view = p === '/' ? query.get('view') : null
@@ -194,12 +195,17 @@ export default function App() {
   const paymentReturn = p === '/payment/success' || p === '/payment/fail'
   const orderId = query.get('reservation')
   const performanceListPage = p.startsWith('/seats/') || (p === '/' && !orderPage) || /^\/performances\/?$/.test(p)
-  const demoPage = /^\/(seats|payment|reservations|entry|transfer|cancel|cancellations|admin|ai)(\/|$)/i.test(p)
+  const demoPage = /^\/(seats|payment|reservations|entry|cancel|cancellations|admin|organizer|ai)(\/|$)/i.test(p)
+  const scrollKey = p === '/transfer/new' || p === '/transfer' ? p : p + search
   useEffect(() => {
     window.scrollTo(0, 0)
+  }, [scrollKey])
+
+  useEffect(() => {
 
     const titles = {
       '/': orderPage ? (view === 'payment' ? '결제 준비' : '내 예매') : '공연 예매와 티켓 양도',
+      '/settlements': '정산 내역', '/settlements/account': '정산 계좌', '/transfer': '공식 티켓 양도',
       '/login': '로그인',
       '/payment/success': '결제 결과',
       '/payment/fail': '결제 결과',
@@ -217,7 +223,7 @@ export default function App() {
             : '공연 예매와 티켓 양도')
     )
   }, [p, search, orderPage, view])
-  const operatorPage = /^\/(admin|entry)(\/|$)/i.test(p)
+  const operatorPage = /^\/(admin|organizer|entry)(\/|$)/i.test(p)
   const operator = ['관리자', '주최자'].includes(user?.role)
   const admin = user?.role === '관리자'
   const authPage = p === '/login' || p === '/signup'
@@ -229,7 +235,7 @@ export default function App() {
   const adminPage = /^\/admin(\/|$)/i.test(p)
   const gated =
       !user &&
-      (paymentReturn || orderPage || operatorPage || p.startsWith('/seats/') || /^\/(member|tickets|reservations|cancel|cancellations|transfer\/(new|history|orders))\b/i.test(
+      (paymentReturn || orderPage || operatorPage || /^\/transfer\/[^/]+\/payment\/?$/i.test(p) || p.startsWith('/seats/') || /^\/(settlements|member|tickets|reservations|cancel|cancellations|transfer\/(new|history|orders))\b/i.test(
               p,
           ) ||
           /\/payment\/?$/i.test(p))
@@ -262,7 +268,7 @@ export default function App() {
                   replace
                   to={'/login?next=' + encodeURIComponent(p + search + hash)}
               />
-          ) : (adminPage && !admin) || (operatorPage && !operator) ? (
+          ) : (/^\/(organizer|entry)(\/|$)/i.test(p) && user?.role !== '주최자') || (adminPage && !admin) || (operatorPage && !operator) ? (
               <p className="panel">해당 화면에 접근할 권한이 없습니다.</p>
           ) : performanceListPage && performanceData.loading ? (
               <Loading>공연 정보를 불러오고 있습니다.</Loading>
@@ -273,8 +279,9 @@ export default function App() {
               </section>
           ) : (
               <Suspense fallback={<Loading />}>
-                {demoPage && !paymentReturn && !p.startsWith('/seats/') && <p className="text-center small text-secondary">시연 화면 · 실제 예매, 결제 및 권리 이전은 이루어지지 않습니다.</p>}
-                <Routes>
+                {demoPage && !operatorPage && !paymentReturn && !p.startsWith('/seats/') && <p className="text-center small text-secondary">시연 화면 · 실제 예매, 결제 및 권리 이전은 이루어지지 않습니다.</p>}
+                <Routes key={user?.id}>
+                  <Route path="/organizer" element={<OperationsDashboard />} />
                   <Route path="/payment/success" element={<PaymentResult />} />
                   <Route path="/payment/fail" element={<PaymentResult />} />
                   <Route path="/" element={
@@ -307,36 +314,27 @@ export default function App() {
                       path="/tickets/:id"
                       element={<TicketDetail key={user?.id + p} paused={ticketsOpen} />}
                   />
-                  <Route
-                      path="/entry"
-                      element={
-                        <EntryInsert
-                            {...props}
-                            bookings={allBookings}
-                            setBookings={saveBookings}
-                        />
-                      }
-                  />
-                  <Route path="/entry/history" element={<EntryList {...props} bookings={allBookings} />} />
-                  <Route path="/entry/history/:id" element={<EntryDetail {...props} bookings={allBookings} />} />
+                  <Route path="/entry/*" element={<OperationsDashboard entry />} />
                   <Route path="/login" element={<Login {...props} returnTo={returnTo} />} />
                   <Route path="/signup" element={<MemberInsert {...props} returnTo={returnTo} />} />
                   <Route path="/member" element={<MemberDetail user={user} />} />
                   {pendingMenus.map(({ path, title, description }) => (
                       <Route key={path} path={path} element={<ComingSoon title={title} description={description} />} />
                   ))}
+                  <Route path="/settlements" element={<SettlementList />} />
+                  <Route path="/settlements/account" element={<SettlementAccount />} />
                   <Route path="/transfer" element={<TransferList {...props} />} />
                   <Route
                       path="/transfer/:id"
-                      element={<TransferDetail {...props} />}
+                      element={<TransferDetail key={p + user?.id} user={user} />}
                   />
                   <Route
                       path="/transfer/new"
-                      element={<TransferInsert {...props} bookings={demoTransferTickets} />}
+                      element={<TransferInsert />}
                   />
                   <Route
                       path="/transfer/:id/payment"
-                      element={<TransferPayment {...props} />}
+                      element={<TransferPayment key={p} />}
                   />
                   <Route
                       path="/transfer/history"
@@ -349,7 +347,7 @@ export default function App() {
                   <Route path="/ai" element={<AiAnalysis {...props} bookings={bookings.filter((b) => b.status === '예약완료')} />} />
                   <Route
                       path="/admin/*"
-                      element={<AdminMain {...props} shows={shows} venues={venues} bookings={allBookings} />}
+                      element={p.replace(/\/$/, "") === "/admin" && !query.has("demo") ? <OperationsDashboard admin/> : <AdminMain {...props} shows={shows} venues={venues} bookings={allBookings} />}
                   />
                   <Route
                       path="/member/edit"

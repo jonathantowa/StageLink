@@ -1,0 +1,16 @@
+.sl-ops nav,.ops-metrics,.ops-grid {display:flex;flex-wrap:wrap;gap:14px;margin:20px 0}
+.sl-ops nav {border-bottom:1px solid #dde3ef}
+.sl-ops nav a {padding:10px 4px;color:#475779}
+.sl-ops nav a[aria-current] {color:#a32638;border-bottom:3px solid;font-weight:700}
+.sl-ops .panel {margin:0 0 12px;overflow-wrap:anywhere}
+.ops-metrics section {flex:1 1 21%;min-width:156px}
+.ops-metrics h2 {margin:10px 0 0}
+.ops-grid section:first-child {flex:2 1 360px}
+.ops-grid section:last-child {flex:1 1 215px;text-align:center}
+.ops-bar {font-size:14px;margin:12px 0}
+.ops-bar div {height:8px;border-radius:8px;background:#ab263b;margin-top:5px}
+.ops-ring {display:grid;place-items:center;background:conic-gradient(#a52639 var(--used),#eff1f8 0);width:165px;height:165px;border-radius:50%;margin:25px auto}
+.ops-ring b {display:grid;place-items:center;background:white;width:135px;height:135px;border-radius:50%;font-size:28px}
+.sl-ops form,.sl-activity form {display:grid;gap:12px;margin-block:16px}
+.sl-ops :is(input,select,textarea),.sl-activity :is(input,select,textarea) {padding:11px;border:1px solid #ccd5e7;border-radius:9px;min-width:0;width:100%;background:white}
+.sl-ops [role=status] {position:sticky;top:124px;padding:16px;background:#fff1f2;color:#912135;z-index:1}

@@ -1,3 +1,4 @@
+import PerformanceIntro from '../performance/PerformanceIntro'
 import { nextId } from '../utils/demoId'
 import { useState } from 'react'
 import { useNavigate, useParams, Link } from 'react-router'
@@ -17,11 +18,17 @@ export default function AdminPerformanceForm({
     go = useNavigate(),
     [error, set] = useState('')
   const s = shows.find((x) => x.id === id) || {}
-  if (id && !s.id) return <Link to="/admin">공연 목록</Link>
+  const organizer = user.role === '주최자'
+  const [intro, setIntro] = useState(s.description || '')
+  const [poster, setPoster] = useState(s.poster || '')
+  if (id && !s.id) return <Link to={organizer ? '/organizer' : '/admin'}>공연 목록</Link>
   function save(e) {
     e.preventDefault()
     const d = fields(e.target)
-    if (user.role === '주최자') d.organizer = user.id
+    if (organizer) {
+      d.organizer = user.id
+      d.status = '승인 대기'
+    }
     const msg = showError(d, allShows, id)
     if (msg) return set(msg)
     const venue = venues.find((v) => v.id === d.venueId)
@@ -42,7 +49,7 @@ export default function AdminPerformanceForm({
       age: +d.months ? d.months + '개월 이상' : '전체 관람',
     }
     setShows(id ? shows.map((x) => (x.id === id ? next : x)) : [next, ...shows])
-    go(id ? '/admin' : '/admin/sessions?show=' + next.id)
+    go(organizer ? '/organizer' : id ? '/admin' : '/admin/sessions?show=' + next.id)
   }
   return (
     <form className="panel sl-form" onSubmit={save}>
@@ -85,7 +92,10 @@ export default function AdminPerformanceForm({
             disabled={user.role === '주최자'}
             defaultValue={user.role === '주최자' ? user.id : s.organizer}
           >
-            {members
+            {organizer && <option value={user.id}>{user.name}</option>}
+            {!organizer && s.organizer && !members.some(m => m.id === s.organizer) &&
+              <option value={s.organizer}>신청 주최자 #{s.organizer}</option>}
+            {!organizer && members
               .filter((m) => m.role === '주최자' && (user.role === '관리자' || m.id === user.id))
               .map((m) => (
                 <option key={m.id} value={m.id}>
@@ -154,7 +164,8 @@ export default function AdminPerformanceForm({
         </label>
         <label>
           공개 상태
-          <select name="status" defaultValue={s.status || '준비중'}>
+          <select name="status" disabled={organizer} defaultValue={organizer ? "승인 대기" : s.status || '준비중'}>
+            {(organizer || s.status === "승인 대기") && <option>승인 대기</option>}
             <option>준비중</option>
             <option>공개</option>
             <option>비공개</option>
@@ -167,7 +178,7 @@ export default function AdminPerformanceForm({
           name="poster"
           type="url"
           maxLength={1000}
-          defaultValue={s.poster}
+          value={poster} onChange={e => setPoster(e.target.value)}
         />
       </label>
       <label>
@@ -176,14 +187,20 @@ export default function AdminPerformanceForm({
       </label>
       <label>
         공연 소개
-        <textarea name="description" required defaultValue={s.description} />
+        <textarea name="description" required value={intro} onChange={e => setIntro(e.target.value)} />
+        <small>본문에 HTTPS 이미지 주소를 한 줄에 하나씩 입력하세요. JPG, PNG, WEBP, GIF를 지원합니다.</small>
       </label>
+      <details>
+        <summary>포스터와 공연 소개 미리보기</summary>
+        {/^https:\/\//i.test(poster) && <img width="160" referrerPolicy="no-referrer" src={poster} alt="포스터" />}
+        <PerformanceIntro text={intro} />
+      </details>
       <Alert>{error}</Alert>
       <div className="row-actions">
         <button className="primary">
-          {id ? '수정 저장' : '등록 후 회차 설정'}
+          {organizer ? '관리자 승인 요청' : id ? '수정 저장' : '등록 후 회차 설정'}
         </button>
-        <Link to="/admin">목록</Link>
+        <Link to={organizer ? '/organizer' : '/admin'}>목록</Link>
       </div>
     </form>
   )
