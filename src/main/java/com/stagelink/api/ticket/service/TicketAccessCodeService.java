@@ -142,6 +142,138 @@ public class TicketAccessCodeService {
         ticketAccessCodeRepository.save(accessCode);
     }
 
+    // 양도 완료 과정에서 기존 소유자의 입장 인증 권한을 폐기한다.
+    //
+    // ticket_access_code 테이블의 ACTIVE 인증정보를 조회하여
+    // 상태를 REVOKED로 변경하고 폐기 시각을 저장한다.
+    //
+    // 호출하는 서비스에서 Ticket의 비관적 잠금을 먼저 획득하고
+    // 기존 소유권 및 양도 주문 상태를 검증해야 한다.
+    //
+    // MANDATORY를 사용하여 양도 완료 트랜잭션에 참여한다.
+    // 소유권 이전 또는 신규 코드 발급 실패 시 함께 롤백한다.
+    //
+    // 폐기된 코드의 ID는 ticket_transfer_history에 기록한다.
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Long revokeForTransfer(
+            Ticket ticket,
+            LocalDateTime now
+    ) {
+
+        if (ticket.getTicketId() == null
+                || !"LOCKED".equals(ticket.getStatus())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "양도 가능한 티켓 상태가 아닙니다."
+            );
+        }
+
+        TicketAccessCode accessCode = ticketAccessCodeRepository
+                .findByTicketIdAndStatus(
+                        ticket.getTicketId(),
+                        "ACTIVE"
+                )
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "폐기할 입장 인증정보가 없습니다."
+                ));
+
+        accessCode.setStatus("REVOKED");
+        accessCode.setRevokedAt(now);
+
+        // 신규 ACTIVE 인증정보를 저장하기 전에
+        // 기존 인증정보의 폐기 상태를 DB에 반영한다.
+        //
+        // flush는 트랜잭션 커밋이 아니므로
+        // 이후 처리 실패 시 기존 코드 폐기도 롤백된다.
+        ticketAccessCodeRepository.saveAndFlush(accessCode);
+
+        return accessCode.getAccessCodeId();
+    }
+
+    // 티켓 소유권 이전 이후 신규 소유자의 입장 인증 권한을 발급한다.
+    //
+    // 기존 티켓 ID는 유지하고 신규 소유자 ID와
+    // 증가된 code_version을 이용하여 새로운 인증키를 생성한다.
+    //
+    // 호출하는 서비스에서 기존 인증정보 폐기 및
+    // 티켓 소유권 변경을 먼저 수행해야 한다.
+    //
+    // 기존 최초 발급 메서드와 달리 발급 이력을 유지하면서
+    // 가장 최근 발급 버전에 1을 더하여 신규 인증정보를 저장한다.
+    //
+    // 신규 코드의 ID는 ticket_transfer_history에 기록한다.
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Long reissueForTransfer(
+            Ticket ticket,
+            Long oldAccessCodeId,
+            LocalDateTime now
+    ) {
+
+        if (ticket.getTicketId() == null
+                || ticket.getOwnerMemberId() == null
+                || !"LOCKED".equals(ticket.getStatus())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "입장 인증정보를 재발급할 수 없는 티켓입니다."
+            );
+        }
+
+        // 해당 티켓의 가장 최근 입장 인증정보를 조회한다.
+        TicketAccessCode latest = ticketAccessCodeRepository
+                .findFirstByTicketIdOrderByCodeVersionDesc(
+                        ticket.getTicketId()
+                )
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "기존 입장 인증정보가 없습니다."
+                ));
+
+        // 직전에 폐기한 코드가 가장 최근 발급된 코드인지 확인한다.
+        // 기존 ACTIVE 코드가 남아 있으면 신규 발급을 중단한다.
+        if (!latest.getAccessCodeId().equals(oldAccessCodeId)
+                || !"REVOKED".equals(latest.getStatus())
+                || ticketAccessCodeRepository
+                .findByTicketIdAndStatus(
+                        ticket.getTicketId(),
+                        "ACTIVE"
+                ).isPresent()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "기존 입장 인증정보의 폐기 상태가 올바르지 않습니다."
+            );
+        }
+
+        // 가장 최근 발급 버전을 기준으로 다음 버전을 결정한다.
+        int codeVersion = Math.incrementExact(
+                latest.getCodeVersion()
+        );
+
+        // 변경된 티켓 소유자와 신규 발급 버전을 이용하여
+        // 새로운 티켓별 인증키를 생성한다.
+        byte[] ticketKey = createTicketKey(ticket, codeVersion);
+
+        TicketAccessCode accessCode = new TicketAccessCode();
+
+        accessCode.setTicketId(ticket.getTicketId());
+        accessCode.setCodeVersion(codeVersion);
+
+        // 기존 최초 발급과 동일하게 인증키의 해시값만 저장한다.
+        accessCode.setTokenHash(createSha256Hash(ticketKey));
+
+        accessCode.setStatus("ACTIVE");
+        accessCode.setIssuedAt(now);
+        accessCode.setRevokedAt(null);
+        accessCode.setUsedAt(null);
+
+        return ticketAccessCodeRepository
+                .save(accessCode)
+                .getAccessCodeId();
+    }
+
     // 현재 로그인한 티켓 소유자의 동적 QR을 조회한다.
     // TicketRestController의 입장 코드 조회 API에서 호출한다.
     //
