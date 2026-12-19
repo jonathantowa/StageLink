@@ -11,6 +11,8 @@ import java.util.Optional;
 public interface TicketAccessCodeRepository
         extends JpaRepository<TicketAccessCode, Long> {
 
+    java.util.List<TicketAccessCode> findByStatusAndTokenHashStartingWith(String status, String prefix);
+
     // ticket_access_code 테이블에서 ticket_id가 일치하는
     // 입장 인증정보를 code_version 내림차순으로 정렬하여
     // 가장 최근에 발급된 인증정보 1건을 조회한다.

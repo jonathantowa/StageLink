@@ -726,17 +726,17 @@ INSERT INTO ticket_access_code (
 INSERT INTO ticket_access_code (
     access_code_id, ticket_id, code_version, token_hash, status, issued_at, revoked_at, used_at
 ) VALUES (
-    2, 1, 2, '2939ecce0750696ab9136ae2c2a21f6d623774822d7447987f080ab3bbc521d1', 'ACTIVE', DATEADD('SECOND', -86400, @seed_now), NULL, NULL
+    2, 1, 2, 'H2-SEED-2', 'ACTIVE', DATEADD('SECOND', -86400, @seed_now), NULL, NULL
 );
 INSERT INTO ticket_access_code (
     access_code_id, ticket_id, code_version, token_hash, status, issued_at, revoked_at, used_at
 ) VALUES (
-    3, 2, 1, '08236b8ed24b34e2afde2e3e468c448763bab8ff27b931602fffd5a354c51afa', 'ACTIVE', DATEADD('SECOND', -431880, @seed_now), NULL, NULL
+    3, 2, 1, 'H2-SEED-3', 'ACTIVE', DATEADD('SECOND', -431880, @seed_now), NULL, NULL
 );
 INSERT INTO ticket_access_code (
     access_code_id, ticket_id, code_version, token_hash, status, issued_at, revoked_at, used_at
 ) VALUES (
-    4, 3, 1, '9ef51c6ef91e94ebbd99246cddda5e013f4dc13ad6ea758f60c98a720a56c0c9', 'ACTIVE', DATEADD('SECOND', -431280, @seed_now), NULL, NULL
+    4, 3, 1, 'H2-SEED-4', 'ACTIVE', DATEADD('SECOND', -431280, @seed_now), NULL, NULL
 );
 INSERT INTO ticket_access_code (
     access_code_id, ticket_id, code_version, token_hash, status, issued_at, revoked_at, used_at
@@ -796,7 +796,7 @@ INSERT INTO ticket_transfer_history (
 INSERT INTO transfer_status_history (
     history_id, listing_id, transfer_order_id, from_status, to_status, reason_code, actor_id, occurred_at
 ) VALUES (
-    1, 1, NULL, NULL, 'OPEN', 'LISTING_CREATED', 3, DATEADD('SECOND', -172800, @seed_now)
+    1, 1, NULL, NULL, 'OPEN', 'REGISTERED', 3, DATEADD('SECOND', -172800, @seed_now)
 );
 INSERT INTO transfer_status_history (
     history_id, listing_id, transfer_order_id, from_status, to_status, reason_code, actor_id, occurred_at
@@ -826,17 +826,12 @@ INSERT INTO transfer_status_history (
 INSERT INTO transfer_status_history (
     history_id, listing_id, transfer_order_id, from_status, to_status, reason_code, actor_id, occurred_at
 ) VALUES (
-    7, 2, NULL, NULL, 'OPEN', 'LISTING_CREATED', 3, DATEADD('SECOND', -1800, @seed_now)
+    7, 2, NULL, NULL, 'OPEN', 'REGISTERED', 3, DATEADD('SECOND', -1800, @seed_now)
 );
 INSERT INTO transfer_status_history (
     history_id, listing_id, transfer_order_id, from_status, to_status, reason_code, actor_id, occurred_at
 ) VALUES (
-    8, 3, NULL, NULL, 'OPEN', 'LISTING_CREATED', 5, DATEADD('SECOND', -1200, @seed_now)
-);
-INSERT INTO transfer_status_history (
-    history_id, listing_id, transfer_order_id, from_status, to_status, reason_code, actor_id, occurred_at
-) VALUES (
-    9, 3, NULL, 'OPEN', 'LOCKED', 'DESIGNATED_INVITATION', 5, DATEADD('SECOND', -1200, @seed_now)
+    8, 3, NULL, NULL, 'OPEN', 'REGISTERED', 5, DATEADD('SECOND', -1200, @seed_now)
 );
 INSERT INTO transfer_status_history (
     history_id, listing_id, transfer_order_id, from_status, to_status, reason_code, actor_id, occurred_at
@@ -2314,7 +2309,7 @@ SELECT n,n,'APPROVED','PENDING','APPROVED','MOCK_APPROVED',@bought FROM demo_lis
 INSERT INTO ticket (ticket_id,ticket_no,reservation_item_id,owner_member_id,status,issued_at,updated_at)
 SELECT n,'DEMO-T-'||n,n,seller,CASE WHEN pos=3 THEN 'ACTIVE' ELSE 'LOCKED' END,@bought,@seed_now FROM demo_listing;
 INSERT INTO ticket_access_code (access_code_id,ticket_id,code_version,token_hash,status,issued_at)
-SELECT n,n,1,RAWTOHEX(HASH('SHA-256',STRINGTOUTF8(CAST(RANDOM_UUID() AS VARCHAR)))),'ACTIVE',@bought FROM demo_listing;
+SELECT n,n,1,'H2-SEED-'||n,'ACTIVE',@bought FROM demo_listing;
 INSERT INTO transfer_listing (listing_id,ticket_id,seller_id,policy_id,matching_type,price_cap_amount,asking_price,status,expires_at,created_at,updated_at,seller_agreed_at,seller_terms_version)
 SELECT n,n,5,transfer_id,'PUBLIC',price,CASE WHEN MOD(n,11)=0 THEN 0 ELSE FLOOR(price*(65+MOD(n,8)*5)/100) END,
        'OPEN',LEAST(DATEADD('HOUR',-1,starts_at),DATEADD('HOUR',CASE WHEN d=2 THEN 20 ELSE (d-1)*24 END,@seed_now)),
@@ -2322,3 +2317,67 @@ SELECT n,n,5,transfer_id,'PUBLIC',price,CASE WHEN MOD(n,11)=0 THEN 0 ELSE FLOOR(
 INSERT INTO transfer_status_history (history_id,listing_id,to_status,reason_code,actor_id,occurred_at)
 SELECT n,n,'OPEN','REGISTERED',5,DATEADD('MINUTE',7000-n,@seed_now) FROM demo_listing WHERE pos <= 2;
 DROP TABLE demo_listing;
+
+-- 운영 대시보드 검증용 의뢰. 기존 양도 시드가 선택하는 공연과 좌석에는 영향을 주지 않는다.
+INSERT INTO performance (performance_id, organizer_id, category_id, venue_id, slug, title,
+    poster_url, description, status, rejection_reason) VALUES
+    (9101, 1, 3, 130, 'ops-9101', '음악극 설강화 · 서울 특별공연', '/react/images/performance/poster/play/001.jpg',
+     '세종M씨어터 특별공연의 판매 대행을 의뢰합니다.', 'PENDING', NULL),
+    (9102, 1, 3, 134, 'ops-9102', '두 번째 아이 · 대전 특별공연', '/react/images/performance/poster/play/002.jpg',
+     '대전예술의전당 앙상블홀 특별공연입니다.', 'REJECTED', '공연 소개에 관람 권장 연령을 추가해 주세요.'),
+    (9103, 1, 3, 133, 'ops-9103', '슛 더 크로우 · 인천 특별공연', '/react/images/performance/poster/play/003.jpg',
+     '인천문화예술회관 소공연장 특별공연입니다.', 'PUBLISHED', NULL),
+    (9104, 1, 3, 135, 'ops-9104', '포쉬 · 광주 특별공연', '/react/images/performance/poster/play/004.jpg',
+     '광주예술의전당 소극장 특별공연입니다.', 'PUBLISHED', NULL);
+
+-- 초기화 30분 뒤 시작하는 현장 회차와 일주일 뒤의 판매 중 회차
+INSERT INTO performance_session (session_id, performance_id, starts_at, ends_at, booking_opens_at,
+    booking_closes_at, cancel_closes_at, max_tickets_per_member, status) VALUES
+    (9103, 9103, DATEADD('MINUTE',30,@seed_now), DATEADD('MINUTE',150,@seed_now),
+     DATEADD('DAY',-7,@seed_now), DATEADD('MINUTE',-30,@seed_now), DATEADD('DAY',-1,@seed_now), 2, 'CLOSED'),
+    (9104, 9104, DATEADD('DAY',7,@seed_now), DATEADD('HOUR',170,@seed_now),
+     DATEADD('DAY',-7,@seed_now), DATEADD('HOUR',167,@seed_now), DATEADD('DAY',6,@seed_now), 2, 'OPEN');
+
+INSERT INTO seat_grade (grade_id, performance_id, grade_name, sort_order)
+VALUES (9103,9103,'일반',1), (9104,9104,'일반',1);
+INSERT INTO session_price (price_id, session_id, grade_id, base_amount)
+VALUES (9103,9103,9103,45000), (9104,9104,9104,45000);
+INSERT INTO session_seat (session_id, seat_id, grade_id, status)
+SELECT p.performance_id, s.seat_id, p.performance_id, 'AVAILABLE'
+FROM performance p JOIN seat s ON s.venue_id=p.venue_id AND s.status='ACTIVE'
+WHERE p.performance_id IN (9103,9104);
+
+INSERT INTO cancellation_policy (policy_id,performance_id,policy_version,same_day_free,effective_from,status)
+SELECT performance_id,performance_id,1,'Y',booking_opens_at,'ACTIVE'
+FROM performance_session WHERE session_id IN (9103,9104);
+INSERT INTO cancellation_fee_rule (policy_id,days_before_min,days_before_max,fee_type,fee_rate_pct,fee_fixed_amount)
+SELECT cp.policy_id,r.days_before_min,r.days_before_max,r.fee_type,r.fee_rate_pct,r.fee_fixed_amount
+FROM cancellation_policy cp CROSS JOIN cancellation_fee_rule r
+WHERE cp.policy_id IN (9103,9104) AND r.policy_id=1;
+INSERT INTO transfer_policy (policy_id,performance_id,policy_version,allow_free,allow_paid,allow_designated,
+    max_transfer_count,opens_at,closes_at,reissue_fee_amount,buyer_fee_amount,buyer_fee_rate_pct,seller_fee_amount,status)
+SELECT performance_id,performance_id,1,'Y','Y','Y',1,booking_opens_at,starts_at,0,0,10,0,'ACTIVE'
+FROM performance_session WHERE session_id IN (9103,9104);
+
+-- alice의 미입장 티켓과 bob의 입장 완료 티켓을 한 회차에 배치한다.
+INSERT INTO reservation (reservation_id,reservation_no,member_id,session_id,cancel_policy_id,status,hold_expires_at,confirmed_at,created_at,updated_at,idempotency_key)
+SELECT x,'OPS-R-'||x,x-9100,9103,9103,'CONFIRMED',DATEADD('MINUTE',9,@bought),@bought,
+       DATEADD('MINUTE',-1,@bought),@bought,'ops-r-'||x FROM SYSTEM_RANGE(9103,9104);
+INSERT INTO reservation_item (reservation_item_id,reservation_id,session_seat_id,face_amount,status,created_at,updated_at)
+SELECT n,n,session_seat_id,45000,'VALID',@bought,@bought FROM (
+    SELECT 9102 + ROW_NUMBER() OVER (ORDER BY seat_id) AS n, session_seat_id
+    FROM session_seat WHERE session_id=9103
+) chosen WHERE n<=9104;
+UPDATE session_seat SET status='SOLD' WHERE session_seat_id IN
+    (SELECT session_seat_id FROM reservation_item WHERE reservation_item_id IN (9103,9104));
+INSERT INTO payment (payment_id,payment_no,reservation_id,payer_member_id,payment_method,amount,status,idempotency_key,provider_transaction_id,approved_at,created_at,updated_at)
+SELECT x,'OPS-P-'||x,x,x-9100,'CARD',45000,'APPROVED','ops-p-'||x,'MOCK-OPS-'||x,@bought,@bought,@bought
+FROM SYSTEM_RANGE(9103,9104);
+INSERT INTO payment_history (event_id,payment_id,event_type,from_status,to_status,result_code,occurred_at)
+SELECT x,x,'APPROVED','PENDING','APPROVED','MOCK_APPROVED',@bought FROM SYSTEM_RANGE(9103,9104);
+INSERT INTO ticket (ticket_id,ticket_no,reservation_item_id,owner_member_id,status,issued_at,used_at,updated_at)
+VALUES (9103,'OPS-T-9103',9103,3,'ACTIVE',@bought,NULL,@seed_now),
+       (9104,'OPS-T-9104',9104,4,'USED',@bought,@seed_now,@seed_now);
+INSERT INTO ticket_access_code (access_code_id,ticket_id,code_version,token_hash,status,issued_at,used_at)
+VALUES (9103,9103,1,'H2-SEED-9103','ACTIVE',@bought,NULL),
+       (9104,9104,1,'H2-USED-9104','USED',@bought,@seed_now);

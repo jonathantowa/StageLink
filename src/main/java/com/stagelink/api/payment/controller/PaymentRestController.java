@@ -25,6 +25,12 @@ public class PaymentRestController {
 
     private final PaymentService paymentService;
 
+    // 예매 결제와 양도 결제 화면에서 점검 시작 및 종료 시각에 다시 조회한다.
+    @GetMapping("/maintenance")
+    public ResponseEntity<PaymentService.Maintenance> maintenance() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(paymentService.maintenance());
+    }
+
     // ==================================================
     // 1. 결제 요청
     // ==================================================

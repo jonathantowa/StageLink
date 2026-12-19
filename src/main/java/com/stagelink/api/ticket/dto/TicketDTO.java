@@ -16,6 +16,7 @@ public class TicketDTO {
     private String ticketNo;
     private String reservationItemId;
     private String ownerMemberId;
+    private boolean transferred;
     private String status;
     private LocalDateTime issuedAt;
     private LocalDateTime usedAt;

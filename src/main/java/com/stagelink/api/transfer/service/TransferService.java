@@ -160,7 +160,9 @@ public class TransferService {
             order.setExpiresAt(listing.getExpiresAt()); order.setCreatedAt(time); order.setUpdatedAt(time);
             order.setIdempotencyKey(UUID.randomUUID().toString());
             order = transferOrderRepository.save(order);
-            history(null, order.getTransferOrderId(), null, "PENDING_ACCEPTANCE", "REGISTERED", seller.getMemberId(), time);
+            history(null, order.getTransferOrderId(), null, "PENDING_ACCEPTANCE", "DESIGNATED_INVITATION", seller.getMemberId(), time);
+            notices.create(buyerId, "TRANSFER", "지정 양도 요청이 도착했습니다",
+                    "주문 " + order.getTransferOrderId() + " · 지정 양도에서 티켓과 금액을 확인한 뒤 수락하거나 거절해 주세요.");
         }
         TransferListingDTO result = listingDTO(listing, false);
         if (order != null) result.setTransferOrderId(id(order.getTransferOrderId()));
@@ -275,6 +277,8 @@ public class TransferService {
             ticket.setStatus("ACTIVE"); ticket.setUpdatedAt(now);
             history(null, transferOrderId, "PENDING_ACCEPTANCE", "DECLINED", "DESIGNATED_DECLINED", buyerId, now);
             history(listing.getListingId(), null, "OPEN", "CANCELLED", "DESIGNATED_DECLINED", buyerId, now);
+            notices.create(listing.getSellerId(), "TRANSFER", "지정 양도 요청이 거절되었습니다",
+                    "주문 " + transferOrderId + " · 티켓은 회원님께 그대로 남아 있습니다. 양도 가능 기간에 다시 등록할 수 있습니다.");
             return orderDTO(order);
         }
         requirePurchaseConsent(listing, request.getAgreed(), request.getAgreedItems(), request.getTermsVersion());
@@ -331,7 +335,9 @@ public class TransferService {
         PerformanceSession session = performanceSessionRepository.findById(reservation.getSessionId()).orElseThrow();
         if (!"VALID".equals(item.getStatus()) || !List.of("CONFIRMED", "PARTIALLY_CANCELLED").contains(reservation.getStatus()))
             throw error(HttpStatus.CONFLICT, "유효하지 않은 예매 티켓입니다.");
-        if (List.of("DRAFT", "CANCELLED", "COMPLETED").contains(session.getStatus()) || !session.getStartsAt().isAfter(now))
+        // 등록 후 회차가 앞당겨진 경우에도 현재 회차의 양도 마감을 적용한다.
+        if (List.of("DRAFT", "CANCELLED", "COMPLETED").contains(session.getStatus())
+                || !session.getStartsAt().minusMinutes(closingBeforeStartMinutes).isAfter(now))
             throw error(HttpStatus.CONFLICT, "양도할 수 없는 공연 회차입니다.");
     }
 

@@ -245,6 +245,8 @@ public class TicketService {
         dto.setTicketNo(ticket.getTicketNo());
         dto.setReservationItemId(ticket.getReservationItemId().toString());
         dto.setOwnerMemberId(ticket.getOwnerMemberId().toString());
+        // 티켓당 1회 양도이므로 원예매자와 현재 소유자가 다르면 양도받은 티켓이다.
+        dto.setTransferred(!reservation.getMemberId().equals(ticket.getOwnerMemberId()));
         dto.setStatus(ticket.getStatus());
         dto.setIssuedAt(ticket.getIssuedAt());
         dto.setUsedAt(ticket.getUsedAt());

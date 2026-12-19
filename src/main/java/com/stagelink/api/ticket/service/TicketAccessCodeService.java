@@ -30,7 +30,7 @@ import java.util.HexFormat;
 
 // 모바일 티켓의 입장 인증 권한 발급 및 동적 QR 조회를 담당한다.
 // ticket, ticket_access_code, member 테이블을 사용한다.
-// 실제 현장 입장 처리 및 중복 입장 검증은 후속 회차에서 구현한다.
+// 현장 입장 처리는 EntryService에서 현재 인증정보를 검증한 뒤 처리한다.
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -82,6 +82,18 @@ public class TicketAccessCodeService {
         }
 
         masterKey = new SecretKeySpec(decodedKey, "HmacSHA256");
+    }
+
+    // 시드에 표시된 미발급 건만 초기화한다. 기존 인증키가 불일치해도 덮어쓰지 않는다.
+    @Transactional
+    public void initializeDemoCodes() {
+        for (TicketAccessCode code : ticketAccessCodeRepository
+                .findByStatusAndTokenHashStartingWith("ACTIVE", "H2-SEED-")) {
+            if (!code.getTokenHash().equals("H2-SEED-" + code.getAccessCodeId()))
+                throw new IllegalStateException("시연 티켓의 입장 인증정보를 확인해 주세요.");
+            Ticket ticket = ticketRepository.findById(code.getTicketId()).orElseThrow();
+            code.setTokenHash(createSha256Hash(createTicketKey(ticket, code.getCodeVersion())));
+        }
     }
 
     // 신규 모바일 티켓의 최초 입장 인증 권한을 발급한다.

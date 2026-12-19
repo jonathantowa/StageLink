@@ -55,6 +55,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -89,6 +90,9 @@ public class PaymentService {
     private String successUrl;
     @Value("${toss.payments.fail-url}")
     private String failUrl;
+    @Value("${transfer.closing-before-start-minutes:60}")
+    private long closingBeforeStartMinutes;
+
     @Value("${toss.payments.maintenance.enabled}")
     private boolean maintenanceEnabled;
     @Value("${toss.payments.maintenance.start}")
@@ -302,7 +306,8 @@ public class PaymentService {
         PerformanceSession session = performanceService.findNonDraftSession(reservation.getSessionId());
         performanceService.findPublishedPerformance(session.getPerformanceId());
         if (!"VALID".equals(item.getStatus()) || !List.of("CONFIRMED", "PARTIALLY_CANCELLED").contains(reservation.getStatus())
-                || List.of("CANCELLED", "COMPLETED").contains(session.getStatus()) || !session.getStartsAt().isAfter(now)) {
+                || List.of("CANCELLED", "COMPLETED").contains(session.getStatus())
+                || !session.getStartsAt().minusMinutes(closingBeforeStartMinutes).isAfter(now)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "유효하지 않은 양도 대상 티켓입니다.");
         }
     }
@@ -606,17 +611,31 @@ public class PaymentService {
         return amount;
     }
 
-    // 점검 시작 시각 포함, 종료 시각 제외. 자정 경계 및 종일 점검을 처리한다.
-    private void validateMaintenance() {
-        if (!maintenanceEnabled) return;
-        LocalTime now = LocalTime.now(ZoneId.of(maintenanceZone));
+    public record Maintenance(boolean active, String start, String end, long refreshAfterMillis) {}
+
+    // 화면과 결제 요청에서 같은 서버 시각을 기준으로 점검 여부를 판단한다.
+    public Maintenance maintenance() {
+        if (!maintenanceEnabled) return new Maintenance(false, maintenanceStart, maintenanceEnd, 0);
+        ZonedDateTime current = ZonedDateTime.now(ZoneId.of(maintenanceZone));
+        LocalTime now = current.toLocalTime();
         LocalTime start = LocalTime.parse(maintenanceStart);
         LocalTime end = LocalTime.parse(maintenanceEnd);
-        boolean maintenance;
-        if (start.equals(end)) maintenance = true;
-        else if (start.isBefore(end)) maintenance = !now.isBefore(start) && now.isBefore(end);
-        else maintenance = !now.isBefore(start) || now.isBefore(end);
-        if (maintenance) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "결제 시스템 점검시간입니다.");
+        boolean maintenance = isMaintenanceTime(now, start, end);
+        ZonedDateTime next = current.with(maintenance ? end : start);
+        if (!next.isAfter(current)) next = next.plusDays(1);
+        return new Maintenance(maintenance, maintenanceStart, maintenanceEnd,
+                Duration.between(current, next).toMillis() + 1);
+    }
+
+    // 시작 시각은 포함하고 종료 시각은 제외한다. 시작과 종료가 같으면 종일 점검이다.
+    static boolean isMaintenanceTime(LocalTime now, LocalTime start, LocalTime end) {
+        if (start.isBefore(end)) return !now.isBefore(start) && now.isBefore(end);
+        return !now.isBefore(start) || now.isBefore(end);
+    }
+
+    private void validateMaintenance() {
+        if (maintenance().active())
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "결제 시스템 점검시간입니다.");
     }
 
     // payment_history에 상태 변경 이력을 추가하며 웹훅 식별자는 NULL로 유지한다.
