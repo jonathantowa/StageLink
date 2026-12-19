@@ -59,6 +59,12 @@ public class MemberRestController {
         return memberService.updateMember(principal.getName(), dto);
     }
 
+    @GetMapping("/me/withdrawal")
+    public Map<String, String> withdrawal(Principal principal) {
+        String reason = memberService.withdrawalBlock(principal.getName());
+        return Map.of("reason", reason == null ? "" : reason);
+    }
+
     // 회원탈퇴
     @DeleteMapping("/me")
     public void deleteMember(Principal principal, jakarta.servlet.http.HttpServletRequest request) {

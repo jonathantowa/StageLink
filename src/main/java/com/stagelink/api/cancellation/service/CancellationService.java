@@ -66,8 +66,7 @@ import java.util.List;
 // 2. cancellation_fee_rule
 // 3. cancellation, cancellation_item, refund (본인 예매 내역 조회)
 //
-// 21회차에서는 예상 환불금액과 권장 양도 마감 시각만 계산한다.
-// 실제 예매 취소, 결제 취소 및 환불은 24회차에서 구현한다.
+// 원예매자가 직접 보유한 티켓의 부분 취소와 회차별 자동 모의 환불을 처리한다.
 //
 // 자동 환불은 수행하지 않는다.
 @Service
@@ -682,10 +681,26 @@ public class CancellationService {
                 .getMemberId();
     }
 
+    @Transactional(readOnly = true)
+    public List<CancellationDTO> myCancellations(String loginId) {
+        Long memberId = findActiveMemberId(loginId);
+        var reservationIds = reservationRepository.findByMemberIdOrderByCreatedAtDescReservationIdDesc(memberId)
+                .stream().map(Reservation::getReservationId).toList();
+        var orderIds = orders.findByBuyerIdOrderByCreatedAtDescTransferOrderIdDesc(memberId)
+                .stream().map(order -> order.getTransferOrderId()).toList();
+        return cancellationRepository.findByReservationIdInOrTransferOrderIdInOrderByCancellationIdDesc(
+                reservationIds, orderIds).stream().map(this::toCancellationDTO).toList();
+    }
+
     private void validateCancellationOwner(String loginId, Long cancellationId) {
         Long memberId = findActiveMemberId(loginId);
         Cancellation cancellation = cancellationRepository.findById(cancellationId)
                 .orElseThrow(this::notFound);
+        if (cancellation.getTransferOrderId() != null) {
+            orders.findById(cancellation.getTransferOrderId())
+                    .filter(order -> memberId.equals(order.getBuyerId())).orElseThrow(this::notFound);
+            return;
+        }
         if (cancellation.getReservationId() == null) throw notFound();
         reservationRepository.findByReservationIdAndMemberId(cancellation.getReservationId(), memberId)
                 .orElseThrow(this::notFound);
@@ -699,7 +714,9 @@ public class CancellationService {
         CancellationDTO dto = new CancellationDTO();
         dto.setCancellationId(cancellation.getCancellationId().toString());
         dto.setCancellationNo(cancellation.getCancellationNo());
-        dto.setReservationId(cancellation.getReservationId().toString());
+        if (cancellation.getReservationId() != null) dto.setReservationId(cancellation.getReservationId().toString());
+        if (cancellation.getTransferOrderId() != null) dto.setTransferOrderId(cancellation.getTransferOrderId().toString());
+        dto.setReasonDetail(cancellation.getReasonDetail());
         dto.setReasonCode(cancellation.getReasonCode());
         dto.setStatus(cancellation.getStatus());
         if (cancellation.getCompletedAt() != null) {
@@ -771,6 +788,9 @@ public class CancellationService {
             return toCancellationDTO(saved);
         }
         List<Quote> selected = quote(booking, request.getReservationItemIds(), true);
+        if (request.getExpectedRefundAmount() != null
+                && selected.stream().mapToLong(Quote::refundAmount).sum() != request.getExpectedRefundAmount())
+            throw conflict("예상 환불액이 변경되었습니다. 금액을 다시 확인해 주세요.");
         Cancellation result = complete(booking, null, owner, owner, selected, "USER_REQUEST",
                 request.getReasonDetail(), request.getIdempotencyKey());
         updateBooking(booking);

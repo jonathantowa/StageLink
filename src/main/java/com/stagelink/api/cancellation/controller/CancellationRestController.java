@@ -25,6 +25,11 @@ public class CancellationRestController {
         return service.requestCancellation(principal.getName(), id, dto);
     }
 
+    @GetMapping("/api/cancellations")
+    public List<CancellationDTO> mine(Principal principal) {
+        return service.myCancellations(principal.getName());
+    }
+
     @GetMapping("/api/reservations/{id}/cancellations")
     public List<CancellationDTO> history(@PathVariable Long id, Principal principal) {
         return service.selectCancellations(principal.getName(), id);

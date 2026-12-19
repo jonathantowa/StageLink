@@ -28,4 +28,9 @@ public class PerformanceDTO {
     private Integer minAgeMonths;
     private VenueDTO venue;
     private List<PerformanceSessionDTO> sessions;
+    private boolean sameDayFree;
+    private List<Fee> cancellationFees;
+    private Integer transferLimit;
+
+    public record Fee(Integer min, Integer max, java.math.BigDecimal rate, Long fixed) {}
 }

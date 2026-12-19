@@ -25,6 +25,10 @@ public interface CancellationRepository
             Long transferOrderId
     );
 
+    // 원예매 취소와 양수인이 돌려받은 양도 결제를 한 목록으로 조회한다.
+    List<Cancellation> findByReservationIdInOrTransferOrderIdInOrderByCancellationIdDesc(
+            List<Long> reservationIds, List<Long> orderIds);
+
     // 회원탈퇴 전에 진행 중인 거래를 확인한다.
     boolean existsByRequestedByAndStatus(Long memberId, String status);
 }

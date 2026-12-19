@@ -1,6 +1,9 @@
 package com.stagelink.api.performance.service;
 
 import com.stagelink.api.performance.dto.*;
+import com.stagelink.api.cancellation.repository.CancellationPolicyRepository;
+import com.stagelink.api.cancellation.repository.CancellationFeeRuleRepository;
+import com.stagelink.api.transfer.repository.TransferPolicyRepository;
 import com.stagelink.api.performance.entity.*;
 import com.stagelink.api.performance.repository.*;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +33,9 @@ public class PerformanceService {
     private final SeatGradeRepository seatGradeRepository;
     private final SessionPriceRepository sessionPriceRepository;
     private final DiscountRuleRepository discountRuleRepository;
+    private final CancellationPolicyRepository policies;
+    private final CancellationFeeRuleRepository rules;
+    private final TransferPolicyRepository transfers;
 
 
     // ==================================================
@@ -58,7 +64,20 @@ public class PerformanceService {
     // 사용자가 선택한 공연의 상세정보를 반환한다.
     // 사용 화면: 공연 상세 페이지
     public PerformanceDTO selectPerformance(Long performanceId) {
-        return toDTO(findPublishedPerformance(performanceId));
+        var dto = toDTO(findPublishedPerformance(performanceId));
+        // 상세 화면에서만 현재 예매에 적용되는 수수료 구간을 조회한다.
+        var now = LocalDateTime.now(ZoneOffset.UTC);
+        policies.findFirstByPerformanceIdAndStatusAndEffectiveFromLessThanEqualOrderByPolicyVersionDesc(
+                performanceId, "ACTIVE", now).ifPresent(policy -> {
+            dto.setSameDayFree("Y".equals(policy.getSameDayFree()));
+            dto.setCancellationFees(rules.findByPolicyIdOrderByDaysBeforeMinDesc(policy.getPolicyId()).stream()
+                    .map(r -> new PerformanceDTO.Fee(r.getDaysBeforeMin(), r.getDaysBeforeMax(),
+                            r.getFeeRatePct(), r.getFeeFixedAmount())).toList());
+        });
+        transfers.findByPerformanceIdAndStatus(performanceId, "ACTIVE")
+                .filter(p -> "Y".equals(p.getAllowFree()) || "Y".equals(p.getAllowPaid()))
+                .ifPresent(p -> dto.setTransferLimit(Math.min(1, p.getMaxTransferCount())));
+        return dto;
     }
 
     // 공연장 정보 조회

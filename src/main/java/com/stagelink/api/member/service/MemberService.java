@@ -101,6 +101,13 @@ public class MemberService implements UserDetailsService {
     }
 
     // 회원탈퇴
+    @Transactional(readOnly = true)
+    public String withdrawalBlock(String loginId) {
+        Member member = findActiveMember(loginId);
+        if (!"USER".equals(member.getRole())) return "일반 회원만 탈퇴할 수 있습니다.";
+        return withdrawalService.withdrawalBlock(member.getMemberId());
+    }
+
     @Transactional
     public void deleteMember(String loginId) {
 

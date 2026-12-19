@@ -40,6 +40,16 @@ public class OperationsRestController {
         return service.submit(principal.getName(), id, dto);
     }
 
+    @GetMapping("/api/admin/shows/{id}/sections")
+    public java.util.Map<String, Long> sections(Principal principal, @PathVariable Long id) {
+        return service.sections(principal.getName(), id);
+    }
+
+    @PostMapping("/api/admin/shows/{id}/sessions")
+    public String open(Principal principal, @PathVariable Long id, @RequestBody OperationsService.Sale sale) {
+        return service.open(principal.getName(), id, sale);
+    }
+
     public record Decision(String status, String reason) {}
 
     @PostMapping("/api/admin/shows/{id}/decision")

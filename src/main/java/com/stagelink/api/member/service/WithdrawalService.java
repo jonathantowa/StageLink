@@ -40,24 +40,30 @@ public class WithdrawalService {
     private final PerformanceSessionRepository performanceSessionRepository;
 
     public void validateWithdrawal(Long id) {
+        String reason = withdrawalBlock(id);
+        if (reason != null) throw new ResponseStatusException(HttpStatus.CONFLICT, reason);
+    }
+
+    // 탈퇴 화면의 사전 안내와 최종 탈퇴 시점에 같은 제한 조건을 확인한다.
+    public String withdrawalBlock(Long id) {
         if (reservationRepository.existsByMemberIdAndStatus(id, "PENDING")
                 || paymentRepository.existsByPayerMemberIdAndStatus(id, "PENDING"))
-            blocked("결제 대기 중인 예매나 결제가 있습니다.");
+            return "결제 대기 중인 예매나 결제가 있습니다.";
 
         var listings = transferListingRepository.findBySellerId(id);
         if (listings.stream().anyMatch(l -> List.of("OPEN", "LOCKED").contains(l.getStatus()))
                 || transferOrderRepository.existsByBuyerIdAndStatusIn(id, List.of("PENDING_ACCEPTANCE", "PENDING_PAYMENT", "PAID")))
-            blocked("진행 중인 양도 거래가 있습니다.");
+            return "진행 중인 양도 거래가 있습니다.";
 
         var accounts = settlementAccountRepository.findByMemberId(id).stream().map(a -> a.getSettlementAccountId()).toList();
         if (!accounts.isEmpty() && settlementRepository.existsBySettlementAccountIdInAndStatusIn(
                 accounts, List.of("PENDING", "PROCESSING", "HELD", "FAILED")))
-            blocked("정산이 끝나지 않은 거래가 있습니다.");
+            return "정산이 끝나지 않은 거래가 있습니다.";
 
         var payments = paymentRepository.findByPayerMemberId(id).stream().map(p -> p.getPaymentId()).toList();
         if (cancellationRepository.existsByRequestedByAndStatus(id, "REQUESTED")
                 || (!payments.isEmpty() && refundRepository.existsByPaymentIdInAndStatusIn(payments, List.of("REQUESTED", "PROCESSING", "FAILED"))))
-            blocked("취소 또는 환불 처리를 확인해 주세요.");
+            return "취소 또는 환불 처리를 확인해 주세요.";
 
         // 분쟁을 신청한 회원뿐 아니라 거래 상대방도 확인한다.
         var open = List.of("OPEN", "REVIEWING");
@@ -67,7 +73,7 @@ public class WithdrawalService {
         if (disputeRepository.existsByReporterIdAndStatusIn(id, open)
                 || (!orders.isEmpty() && disputeRepository.existsByTransferOrderIdInAndStatusIn(
                 orders.stream().map(o -> o.getTransferOrderId()).toList(), open)))
-            blocked("처리 중인 분쟁이 있습니다.");
+            return "처리 중인 분쟁이 있습니다.";
 
         // 양도받은 티켓은 예매자 대신 현재 소유자를 기준으로 확인한다.
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
@@ -77,11 +83,8 @@ public class WithdrawalService {
             var reservation = reservationRepository.findById(item.getReservationId()).orElseThrow();
             var session = performanceSessionRepository.findById(reservation.getSessionId()).orElseThrow();
             if ("LOCKED".equals(ticket.getStatus()) || session.getEndsAt().isAfter(now))
-                blocked("보유 중인 티켓이 있습니다.");
+                return "보유 중인 티켓이 있습니다.";
         }
-    }
-
-    private void blocked(String message) {
-        throw new ResponseStatusException(HttpStatus.CONFLICT, message);
+        return null;
     }
 }

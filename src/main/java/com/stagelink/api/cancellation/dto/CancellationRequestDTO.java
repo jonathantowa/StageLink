@@ -30,6 +30,10 @@ public class CancellationRequestDTO {
     @Size(max = 500)
     private String reasonDetail;
 
+    // 미리보기 이후 수수료 구간이 바뀌었는지 확인한다. 실제 금액은 서버가 다시 계산한다.
+    @jakarta.validation.constraints.PositiveOrZero
+    private Long expectedRefundAmount;
+
     @NotBlank(message = "취소 요청 식별자가 필요합니다.")
     @Size(max = 100)
     private String idempotencyKey;
