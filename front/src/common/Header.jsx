@@ -1,10 +1,14 @@
+import { useMessage } from '../common/ConfirmDialog'
 import { useState } from 'react'
 import { logoutMember } from '../api/memberApi'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
-import { Search, UserRound, CalendarDays, Ticket } from 'lucide-react'
+import { Search, UserRound, CalendarDays, Ticket, LayoutDashboard, Home } from 'lucide-react'
 export default function Header({ user, setUser, onTickets }) {
+  const showMessage = useMessage()
   const go = useNavigate()
   const { pathname, search, hash } = useLocation()
+  const dashboard = user?.role === '관리자' ? '/admin' : user?.role === '주최자' ? '/organizer' : null
+  const operating = /^\/(admin|organizer|entry)(\/|$)/.test(pathname)
   const orders = pathname === '/' && ['reservations', 'payment'].includes(new URLSearchParams(search).get('view'))
   const [pending, setPending] = useState(false)
 
@@ -15,7 +19,7 @@ export default function Header({ user, setUser, onTickets }) {
       setUser(null)
       go('/', { replace: true })
     } catch {
-      window.alert('로그아웃에 실패했습니다. 다시 시도해 주세요.')
+      await showMessage('로그아웃에 실패했습니다. 다시 시도해 주세요.')
     } finally {
       setPending(false)
     }
@@ -67,6 +71,10 @@ export default function Header({ user, setUser, onTickets }) {
             <UserRound size={18} />
             <span>{user?.name || '로그인'}</span>
           </Link>
+          {dashboard && <Link className="sl-header-action sl-mode" to={operating ? '/' : dashboard}>
+            {operating ? <Home size={16}/> : <LayoutDashboard size={16}/>}
+            {operating ? '일반 사용자 화면' : user.role + ' 대시보드'}
+          </Link>}
           {user && (
             <button
               className="sl-header-action"

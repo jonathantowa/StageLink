@@ -179,6 +179,21 @@ pre {
 .sl-header-account { min-width: 0; }
 .sl-header-account span { overflow: hidden; text-overflow: ellipsis; }
 .sl-header-actions button { flex: none; }
+.sl-site .sl-header-actions .sl-mode {
+  flex:none; color:#9e2638; border:1px solid #eed2d7; background:#fff5f6;
+  border-radius:10px; padding-inline:.7rem; font-weight:700;
+}
+.sl-site .sl-header-actions .sl-mode:hover { background:#9e2638; color:white; }
+@media (max-width: 760px) {
+  .sl-site .sl-header-inner:has(.sl-mode) {
+    grid-template-columns:auto minmax(0,1fr);
+    grid-template-areas:'brand search' 'actions actions' 'nav nav';
+    row-gap:.4rem;
+  }
+  .sl-site .sl-header-actions:has(.sl-mode) { width:100%; justify-content:space-between; flex-wrap:wrap; }
+  .sl-site .sl-header-actions:has(.sl-mode) .sl-header-account { flex:1; min-width:42px; }
+  .sl-site .sl-header-actions:has(.sl-mode) .sl-header-action-desktop { display:none; }
+}
 .sl-site[data-view='mobile'] .sl-header-action-desktop { display: none; }
 .sl-site[data-view='mobile'] .sl-header-action { min-height: 44px; padding-inline: .5rem; }
 .sl-site[data-view='mobile'] .sl-header-inner > .sl-brand { margin-inline-start: .5rem; }
