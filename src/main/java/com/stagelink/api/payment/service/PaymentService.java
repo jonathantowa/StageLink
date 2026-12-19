@@ -300,6 +300,7 @@ public class PaymentService {
         Member member = findPaymentMember(principal, false);
         TransferOrder order = lockTransferOrder(reference.getTransferOrderId());
         Payment payment = paymentRepository.findByPaymentId(reference.getPaymentId()).orElseThrow(this::transferNotFound);
+        entityManager.refresh(payment, LockModeType.PESSIMISTIC_WRITE);
         if (!member.getMemberId().equals(order.getBuyerId()) || !member.getMemberId().equals(payment.getPayerMemberId())) throw transferNotFound();
         if (!payment.getAmount().equals(request.getAmount()) || (payment.getProviderTransactionId() != null
                 && !payment.getProviderTransactionId().equals(request.getPaymentKey()))) {
@@ -324,6 +325,7 @@ public class PaymentService {
         if (reference.getTransferOrderId() == null) return applyApprovedPayment(reference.getPaymentId(), reference.getReservationId(), response);
         TransferOrder order = lockTransferOrder(reference.getTransferOrderId());
         Payment payment = paymentRepository.findByPaymentId(reference.getPaymentId()).orElseThrow(this::transferNotFound);
+        entityManager.refresh(payment, LockModeType.PESSIMISTIC_WRITE);
         validateTossApproval(payment, response);
         if ("APPROVED".equals(payment.getStatus())) return toPaymentDTO(payment);
         TransferListing listing = transferListingRepository.findById(order.getListingId()).orElseThrow();
@@ -361,6 +363,7 @@ public class PaymentService {
     private void finishTransferFailure(Payment candidate, String target, String code) {
         lockTransferOrder(candidate.getTransferOrderId());
         Payment payment = paymentRepository.findByPaymentId(candidate.getPaymentId()).orElseThrow();
+        entityManager.refresh(payment, LockModeType.PESSIMISTIC_WRITE);
         if (!"PENDING".equals(payment.getStatus()) || !sameRecoveryIdentity(candidate, payment)
                 || !Objects.equals(candidate.getTransferOrderId(), payment.getTransferOrderId())) return;
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
@@ -656,14 +659,21 @@ public class PaymentService {
     private void recoverPayment(Payment candidate) {
         TossPaymentResponseDTO response = tossRestClient.get().uri("/v1/payments/orders/{orderId}", candidate.getPaymentNo())
                 .retrieve().body(TossPaymentResponseDTO.class);
-        if (!matchesRecoveryPayment(candidate, response)) return;
+        if (!matchesRecoveryPayment(candidate, response)) {
+            // 조회 불일치는 확정 실패가 아니다. 결제키나 외부 응답은 로그에 남기지 않는다.
+            LOG.log(System.Logger.Level.WARNING, "결제 복구 응답 불일치: payment_id=" + candidate.getPaymentId());
+            return;
+        }
         if (candidate.getTransferOrderId() != null) {
+            // 미확정 상태는 그대로 유지한다. 확정 실패 및 전액 취소만 종료한다.
             if ("ABORTED".equals(response.getStatus()) || "EXPIRED".equals(response.getStatus())) {
                 writeTransaction().executeWithoutResult(status -> finishTransferFailure(candidate, "FAILED", "TOSS_" + response.getStatus()));
             } else if ("CANCELED".equals(response.getStatus()) && Long.valueOf(0L).equals(response.getBalanceAmount())) {
                 writeTransaction().executeWithoutResult(status -> finishTransferFailure(candidate, "CANCELLED", "TOSS_CANCELED"));
             } else if ("DONE".equals(response.getStatus())) {
                 writeTransaction().execute(status -> applyApproval(candidate, response));
+            } else {
+                LOG.log(System.Logger.Level.WARNING, "양도 결제 결과 미확정: payment_id=" + candidate.getPaymentId());
             }
             return;
         }
@@ -701,7 +711,8 @@ public class PaymentService {
         }
 
         // 승인 실패 또는 만료 상태에서는 결제수단이 확정되지 않아 NULL일 수 있다.
-        if ("ABORTED".equals(response.getStatus()) || "EXPIRED".equals(response.getStatus())) {
+        if ("ABORTED".equals(response.getStatus()) || "EXPIRED".equals(response.getStatus())
+                || ("CANCELED".equals(response.getStatus()) && Long.valueOf(0L).equals(response.getBalanceAmount()))) {
             return response.getMethod() == null || matchesMethod(payment, response);
         }
         return matchesMethod(payment, response);
@@ -723,6 +734,8 @@ public class PaymentService {
 
     private boolean sameRecoveryIdentity(Payment candidate, Payment payment) {
         return Objects.equals(candidate.getReservationId(), payment.getReservationId())
+                && Objects.equals(candidate.getTransferOrderId(), payment.getTransferOrderId())
+                && Objects.equals(candidate.getPayerMemberId(), payment.getPayerMemberId())
                 && Objects.equals(candidate.getProviderTransactionId(), payment.getProviderTransactionId())
                 && Objects.equals(candidate.getPaymentNo(), payment.getPaymentNo())
                 && Objects.equals(candidate.getAmount(), payment.getAmount());

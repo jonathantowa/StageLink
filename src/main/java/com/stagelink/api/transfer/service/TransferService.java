@@ -16,6 +16,8 @@ import com.stagelink.api.payment.entity.Payment;
 import com.stagelink.api.payment.entity.PaymentHistory;
 import com.stagelink.api.payment.repository.PaymentRepository;
 import com.stagelink.api.payment.repository.PaymentHistoryRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -33,7 +35,8 @@ import java.util.*;
 
 // 공식 양도 등록, 조회, 철회 및 만료를 담당한다.
 // 쓰기 업무의 잠금 순서: ticket -> transfer_listing -> transfer_order.
-// 결제 및 소유권 이전은 후속 회차에서 구현한다.
+// 잠금 조회 후 refresh로 영속성 컨텍스트의 이전 상태를 갱신한다.
+// 결제 연동은 22회차, 소유권 이전은 23회차에서 처리한다.
 @Service
 @RequiredArgsConstructor
 public class TransferService {
@@ -54,6 +57,7 @@ public class TransferService {
     private final CancellationService cancellationService;
     private final TransferMailService transferMailService;
     private final PlatformTransactionManager transactionManager;
+    private final EntityManager entityManager;
     private final PaymentRepository paymentRepository;
     private final PaymentHistoryRepository paymentHistoryRepository;
     private static final List<String> ACTIVE_LISTINGS = List.of("OPEN", "LOCKED");
@@ -80,6 +84,7 @@ public class TransferService {
     public TransferListingDTO register(String loginId, TransferListingRequestDTO request) {
         Member seller = member(loginId);
         Ticket ticket = ticketRepository.findLockedByTicketId(Long.valueOf(request.getTicketId())).orElseThrow();
+        entityManager.refresh(ticket, LockModeType.PESSIMISTIC_WRITE);
         if (!seller.getMemberId().equals(ticket.getOwnerMemberId()))
             throw error(HttpStatus.FORBIDDEN, "본인 티켓만 양도할 수 있습니다.");
         Instant now = Instant.now();
@@ -169,7 +174,9 @@ public class TransferService {
         TransferListing initial = transferListingRepository.findById(listingId)
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "양도 매물을 찾을 수 없습니다."));
         Ticket ticket = ticketRepository.findLockedByTicketId(initial.getTicketId()).orElseThrow();
+        entityManager.refresh(ticket, LockModeType.PESSIMISTIC_WRITE);
         TransferListing listing = transferListingRepository.findLockedByListingId(listingId).orElseThrow();
+        entityManager.refresh(listing, LockModeType.PESSIMISTIC_WRITE);
         TransferOrder existing = transferOrderRepository.findByBuyerIdAndIdempotencyKey(buyerId, request.getIdempotencyKey()).orElse(null);
         if (existing != null) {
             if (!listingId.equals(existing.getListingId())) throw error(HttpStatus.CONFLICT, "이미 사용된 구매 요청 식별자입니다.");
@@ -208,9 +215,14 @@ public class TransferService {
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "양도 주문을 찾을 수 없습니다."));
         TransferListing initial = transferListingRepository.findById(initialOrder.getListingId()).orElseThrow();
         Ticket ticket = ticketRepository.findLockedByTicketId(initial.getTicketId()).orElseThrow();
+        entityManager.refresh(ticket, LockModeType.PESSIMISTIC_WRITE);
         TransferListing listing = transferListingRepository.findLockedByListingId(initial.getListingId()).orElseThrow();
+        entityManager.refresh(listing, LockModeType.PESSIMISTIC_WRITE);
         TransferOrder order = transferOrderRepository.findLockedByTransferOrderId(transferOrderId).orElseThrow();
-        if (!"DESIGNATED".equals(listing.getMatchingType()) || !buyerId.equals(order.getBuyerId())
+        entityManager.refresh(order, LockModeType.PESSIMISTIC_WRITE);
+        if (!listing.getListingId().equals(order.getListingId())
+                || !ticket.getTicketId().equals(listing.getTicketId())
+                || !"DESIGNATED".equals(listing.getMatchingType()) || !buyerId.equals(order.getBuyerId())
                 || !buyerId.equals(listing.getDesignatedMemberId()))
             throw error(HttpStatus.NOT_FOUND, "양도 주문을 찾을 수 없습니다.");
         String decision = request.getDecision();
@@ -262,7 +274,8 @@ public class TransferService {
     private void validatePurchasable(Ticket ticket, TransferListing listing, LocalDateTime now) {
         if (!"OPEN".equals(listing.getStatus()) || !listing.getExpiresAt().isAfter(now))
             throw error(HttpStatus.CONFLICT, "현재 구매할 수 없는 양도 매물입니다.");
-        if (!"LOCKED".equals(ticket.getStatus()) || !listing.getSellerId().equals(ticket.getOwnerMemberId()))
+        if (!ticket.getTicketId().equals(listing.getTicketId())
+                || !"LOCKED".equals(ticket.getStatus()) || !listing.getSellerId().equals(ticket.getOwnerMemberId()))
             throw error(HttpStatus.CONFLICT, "양도 대상 티켓의 상태가 변경되었습니다.");
         ReservationItem item = reservationItemRepository.findById(ticket.getReservationItemId()).orElseThrow();
         Reservation reservation = reservationRepository.findById(item.getReservationId()).orElseThrow();
@@ -299,7 +312,9 @@ public class TransferService {
         Long actor = member(loginId).getMemberId();
         TransferListing initial = transferListingRepository.findById(listingId).orElseThrow();
         Ticket ticket = ticketRepository.findLockedByTicketId(initial.getTicketId()).orElseThrow();
+        entityManager.refresh(ticket, LockModeType.PESSIMISTIC_WRITE);
         TransferListing listing = transferListingRepository.findLockedByListingId(listingId).orElseThrow();
+        entityManager.refresh(listing, LockModeType.PESSIMISTIC_WRITE);
         if (!actor.equals(listing.getSellerId())) throw error(HttpStatus.FORBIDDEN, "판매자만 철회할 수 있습니다.");
         if (!close(ticket, listing, "CANCELLED", actor, utc(Instant.now())))
             throw error(HttpStatus.CONFLICT, "현재 철회할 수 없는 매물입니다.");
@@ -324,7 +339,9 @@ public class TransferService {
             try {
                 tx.executeWithoutResult(status -> {
                     Ticket ticket = ticketRepository.findLockedByTicketId(candidate.getTicketId()).orElseThrow();
+                    entityManager.refresh(ticket, LockModeType.PESSIMISTIC_WRITE);
                     TransferListing listing = transferListingRepository.findLockedByListingId(candidate.getListingId()).orElseThrow();
+                    entityManager.refresh(listing, LockModeType.PESSIMISTIC_WRITE);
                     Instant now = Instant.now();
                     if (listing.getExpiresAt().isAfter(utc(now)) || !close(ticket, listing, "EXPIRED", null, utc(now))) return;
                     expiredAt[0] = now;
@@ -360,16 +377,23 @@ public class TransferService {
                 Long expiredListingId = tx.execute(status -> {
                     TransferListing initial = transferListingRepository.findById(candidate.getListingId()).orElseThrow();
                     Ticket ticket = ticketRepository.findLockedByTicketId(initial.getTicketId()).orElseThrow();
+                    entityManager.refresh(ticket, LockModeType.PESSIMISTIC_WRITE);
                     TransferListing listing = transferListingRepository.findLockedByListingId(candidate.getListingId()).orElseThrow();
+                    entityManager.refresh(listing, LockModeType.PESSIMISTIC_WRITE);
                     TransferOrder order = transferOrderRepository.findLockedByTransferOrderId(candidate.getTransferOrderId()).orElseThrow();
+                    entityManager.refresh(order, LockModeType.PESSIMISTIC_WRITE);
                     LocalDateTime now = utc(Instant.now());
-                    if (!"PENDING_PAYMENT".equals(order.getStatus()) || order.getExpiresAt().isAfter(now)
+                    if (!listing.getListingId().equals(order.getListingId())
+                            || !ticket.getTicketId().equals(listing.getTicketId())
+                            || !"PENDING_PAYMENT".equals(order.getStatus()) || order.getExpiresAt().isAfter(now)
                             || !"LOCKED".equals(listing.getStatus()) || !"LOCKED".equals(ticket.getStatus())
                             || !listing.getSellerId().equals(ticket.getOwnerMemberId())) return null;
                     Payment payment = paymentRepository.findByTransferOrderIdAndStatusIn(
                             order.getTransferOrderId(), List.of("PENDING", "APPROVED")).orElse(null);
                     // 결제키가 저장된 거래는 외부 승인 결과가 확정될 때까지 잠금을 유지한다.
                     if (payment != null) {
+                        entityManager.refresh(payment, LockModeType.PESSIMISTIC_WRITE);
+                        if (!List.of("PENDING", "APPROVED").contains(payment.getStatus())) return null;
                         if ("APPROVED".equals(payment.getStatus()) || payment.getProviderTransactionId() != null) return null;
                         payment.setStatus("FAILED");
                         payment.setFailureCode("TRANSFER_ORDER_EXPIRED");
@@ -421,9 +445,11 @@ public class TransferService {
 
     // ticket, listing 잠금 이후 주문을 잠근다. 결제 상태가 불확실하면 변경하지 않는다.
     private boolean close(Ticket ticket, TransferListing listing, String target, Long actor, LocalDateTime now) {
-        if (!"OPEN".equals(listing.getStatus()) || !"LOCKED".equals(ticket.getStatus())
+        if (!ticket.getTicketId().equals(listing.getTicketId())
+                || !"OPEN".equals(listing.getStatus()) || !"LOCKED".equals(ticket.getStatus())
                 || !listing.getSellerId().equals(ticket.getOwnerMemberId())) return false;
         var order = transferOrderRepository.findLockedByListingIdAndStatusIn(listing.getListingId(), ACTIVE_ORDERS).orElse(null);
+        if (order != null) entityManager.refresh(order, LockModeType.PESSIMISTIC_WRITE);
         if (order != null && !"PENDING_ACCEPTANCE".equals(order.getStatus())) return false;
         if (order != null) {
             history(null, order.getTransferOrderId(), order.getStatus(), target, target, actor, now);

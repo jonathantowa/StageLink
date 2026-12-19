@@ -763,8 +763,8 @@ INSERT INTO transfer_listing (
 INSERT INTO transfer_listing (
     listing_id, ticket_id, seller_id, policy_id, matching_type, designated_member_id, price_cap_amount, asking_price, status, expires_at, created_at, updated_at
 ) VALUES (
-    3, 3, 5, 1, 'DESIGNATED', 3, 80000, 50000, 'LOCKED', DATEADD('SECOND', 86400, @seed_now), DATEADD('SECOND', -1200, @seed_now), DATEADD('SECOND', -1200, @seed_now)
-);
+             3, 3, 5, 1, 'DESIGNATED', 3, 80000, 50000, 'OPEN', DATEADD('SECOND', 86400, @seed_now), DATEADD('SECOND', -1200, @seed_now), DATEADD('SECOND', -1200, @seed_now)
+         );
 
 -- review: 관람 후기
 INSERT INTO review (
@@ -782,8 +782,8 @@ INSERT INTO transfer_order (
 INSERT INTO transfer_order (
     transfer_order_id, order_no, listing_id, buyer_id, sale_amount, buyer_fee_amount, seller_fee_amount, reissue_fee_amount, status, expires_at, accepted_at, completed_at, created_at, updated_at, idempotency_key
 ) VALUES (
-    2, 'DEV-O-0002', 3, 3, 50000, 500, 1000, 500, 'PENDING_ACCEPTANCE', DATEADD('SECOND', 86400, @seed_now), NULL, NULL, DATEADD('SECOND', -1200, @seed_now), DATEADD('SECOND', -1200, @seed_now), 'dev-transfer-2'
-);
+             2, 'DEV-O-0002', 3, 3, 50000, 5000, 0, 0, 'PENDING_ACCEPTANCE', DATEADD('SECOND', 86400, @seed_now), NULL, NULL, DATEADD('SECOND', -1200, @seed_now), DATEADD('SECOND', -1200, @seed_now), 'dev-transfer-2'
+         );
 
 -- ticket_transfer_history: 티켓 소유권 이전 이력
 INSERT INTO ticket_transfer_history (
