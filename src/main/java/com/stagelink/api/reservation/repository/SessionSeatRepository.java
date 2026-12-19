@@ -28,4 +28,7 @@ public interface SessionSeatRepository extends JpaRepository<SessionSeat, Long> 
     // Service의 트랜잭션 내부에서 호출하며 트랜잭션 종료 시 잠금이 해제된다.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<SessionSeat> findBySessionSeatId(Long sessionSeatId);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    java.util.Optional<SessionSeat> findLockedBySessionSeatId(Long id);
 }

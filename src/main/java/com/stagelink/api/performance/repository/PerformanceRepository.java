@@ -9,4 +9,9 @@ public interface PerformanceRepository extends JpaRepository<Performance, Long> 
     List<Performance> findByStatusOrderByPerformanceIdAsc(String status);
 
     Optional<Performance> findByPerformanceIdAndStatus(Long performanceId, String status);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    java.util.Optional<Performance> findLockedByPerformanceId(Long id);
+
+    java.util.List<Performance> findByOrganizerId(Long organizerId);
 }

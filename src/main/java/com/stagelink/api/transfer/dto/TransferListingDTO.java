@@ -57,6 +57,11 @@ public class TransferListingDTO {
     // 공연 및 회차 정보
     private String performanceId;
     private String performanceTitle;
+    private String posterUrl;
+    private String categoryName;
+    private String regionCode;
+    private String castDescription;
+    private Long faceAmount;
     private String sessionId;
     private Instant startsAt;
 

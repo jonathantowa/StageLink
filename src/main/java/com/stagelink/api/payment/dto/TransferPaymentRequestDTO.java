@@ -43,6 +43,11 @@ public class TransferPaymentRequestDTO {
     )
     private String paymentMethod;
 
+    // 구매자가 선택한 결제수단과 최종 금액을 확인했는지 검증한다.
+    private Boolean paymentAgreed;
+    private Long confirmedAmount;
+    private String termsVersion;
+
     // payment.idempotency_key
     //
     // 동일 결제 요청의 재전송에는 기존 키를 사용한다.
@@ -53,4 +58,9 @@ public class TransferPaymentRequestDTO {
             message = "멱등성 키는 100자 이하여야 합니다."
     )
     private String idempotencyKey;
+
+    // 주최 측 취소 및 일정 변경 시 자동 환불 조건 확인
+    @jakarta.validation.constraints.NotNull
+    @jakarta.validation.constraints.AssertTrue(message = "공연 취소 및 일정 변경 시 자동 환불 조건을 확인해 주세요.")
+    private Boolean scheduleAgreed;
 }

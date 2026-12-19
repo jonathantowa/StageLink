@@ -24,4 +24,6 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
     // 이후 티켓 소유권 이전, 예매 취소 및 현장 입장 검증에서도 재사용한다.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Ticket> findLockedByTicketId(Long ticketId);
+
+    java.util.List<Ticket> findByReservationItemIdInOrderByTicketIdAsc(java.util.List<Long> ids);
 }

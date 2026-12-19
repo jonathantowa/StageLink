@@ -33,4 +33,9 @@ public class PaymentRequestDTO {
     @NotBlank(message = "멱등성 키는 필수입니다.")
     @Size(max = 100, message = "멱등성 키는 100자 이하여야 합니다.")
     private String idempotencyKey;
+
+    // 주최 측 취소 및 일정 변경 시 자동 환불 조건 확인
+    @jakarta.validation.constraints.NotNull
+    @jakarta.validation.constraints.AssertTrue(message = "공연 취소 및 일정 변경 시 자동 환불 조건을 확인해 주세요.")
+    private Boolean scheduleAgreed;
 }

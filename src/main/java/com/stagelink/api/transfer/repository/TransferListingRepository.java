@@ -75,4 +75,9 @@ public interface TransferListingRepository
             Long ticketId,
             String status
     );
+
+    // 회원탈퇴 전에 진행 중인 거래를 확인한다.
+    java.util.List<TransferListing> findBySellerId(Long memberId);
+
+    java.util.Optional<TransferListing> findByTicketIdAndStatusIn(Long ticketId, java.util.List<String> statuses);
 }

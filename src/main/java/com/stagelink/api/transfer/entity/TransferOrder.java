@@ -82,4 +82,10 @@ public class TransferOrder {
     // 동일 구매자의 중복 양도 주문 생성을 방지하는 멱등성 식별자
     @Column(name = "idempotency_key", nullable = false, length = 100)
     private String idempotencyKey;
+
+    @Column(name = "buyer_agreed_at")
+    private LocalDateTime buyerAgreedAt;
+
+    @Column(name = "buyer_terms_version", length = 30)
+    private String buyerTermsVersion;
 }

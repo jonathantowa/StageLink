@@ -73,4 +73,22 @@ public class Settlement {
     // 판매자 정산 정보 최종 변경 시각
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
+
+    @Column(name = "settlement_account_id", nullable = false)
+    private Long settlementAccountId;
+
+    @Column(name = "provider_payout_id", length = 150)
+    private String providerPayoutId;
+
+    @Column(name = "idempotency_key", nullable = false, length = 100)
+    private String idempotencyKey;
+
+    @Column(name = "failure_code", length = 50)
+    private String failureCode;
+
+    @Column(name = "retry_count", nullable = false)
+    private Integer retryCount;
+
+    @Column(name = "next_retry_at")
+    private LocalDateTime nextRetryAt;
 }

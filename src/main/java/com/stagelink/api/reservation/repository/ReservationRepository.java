@@ -63,4 +63,12 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     // 단순 조회이므로 비관적 잠금을 적용하지 않는다.
     Optional<Reservation> findByReservationIdAndMemberId(Long reservationId, Long memberId);
 
+
+    // 회원탈퇴 전에 진행 중인 거래를 확인한다.
+    boolean existsByMemberIdAndStatus(Long memberId, String status);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    java.util.Optional<Reservation> findLockedByReservationId(Long id);
+
+    java.util.List<Reservation> findBySessionIdIn(java.util.List<Long> ids);
 }

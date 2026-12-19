@@ -70,4 +70,10 @@ public class TransferListing {
 
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
+
+    @Column(name = "seller_agreed_at", nullable = false)
+    private LocalDateTime sellerAgreedAt;
+
+    @Column(name = "seller_terms_version", nullable = false, length = 30)
+    private String sellerTermsVersion;
 }

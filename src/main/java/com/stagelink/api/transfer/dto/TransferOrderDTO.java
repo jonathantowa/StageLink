@@ -43,4 +43,6 @@ public class TransferOrderDTO {
 
     private Instant createdAt;
     private Instant updatedAt;
+
+    private TransferListingDTO listing;
 }

@@ -102,4 +102,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
             String status,
             LocalDateTime updatedAt
     );
+
+    // 회원탈퇴 전에 진행 중인 거래를 확인한다.
+    boolean existsByPayerMemberIdAndStatus(Long memberId, String status);
+    java.util.List<Payment> findByPayerMemberId(Long memberId);
 }

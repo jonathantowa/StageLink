@@ -23,4 +23,16 @@ public interface SettlementRepository
     Optional<Settlement> findByTransferOrderId(
             Long transferOrderId
     );
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    Optional<Settlement> findLockedBySettlementId(Long settlementId);
+
+    java.util.List<Settlement> findBySettlementAccountIdInOrderBySettlementIdDesc(java.util.List<Long> accountIds);
+
+    java.util.List<Settlement> findTop30ByNextRetryAtLessThanEqualOrderByNextRetryAtAsc(java.time.LocalDateTime now);
+
+    // 회원탈퇴 전에 진행 중인 거래를 확인한다.
+    boolean existsBySettlementAccountIdInAndStatusIn(java.util.List<Long> ids, java.util.List<String> statuses);
+
+    long countByStatusIn(java.util.List<String> statuses);
 }

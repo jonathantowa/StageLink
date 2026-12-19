@@ -38,4 +38,6 @@ public interface ReservationItemRepository extends JpaRepository<ReservationItem
     // 이전 주문의 만료 처리로 다른 주문이 선점한 좌석이 복구되는 것을 방지한다.
     // 실제 좌석 상태 변경은 session_seat의 비관적 잠금 획득 후 처리한다.
     Optional<ReservationItem> findBySessionSeatIdAndStatusIn(Long sessionSeatId, List<String> statuses);
+
+    java.util.List<ReservationItem> findByReservationIdIn(java.util.List<Long> ids);
 }

@@ -1,4 +1,4 @@
--- StageLink H2 development samples for all 41 tables.
+-- StageLink H2 development samples for all 42 tables.
 -- Relative UTC timestamps keep future sessions bookable and past sessions completed.
 -- Snapshot scenarios only: this script does not implement service transactions.
 -- Fresh database only; constraints stay enabled. Explicit IDs are below 10000.
@@ -6,7 +6,7 @@
 -- Development member password: password (raw BCrypt). No login endpoint is implemented.
 -- BCrypt sample source: https://docs.spring.io/spring-security/reference/features/authentication/password-storage.html
 -- /dev-assets URLs are illustrative paths; no image files are supplied.
-SET @seed_now = CAST(CURRENT_TIMESTAMP AT TIME ZONE 'UTC' AS TIMESTAMP);
+SET @seed_now = CAST(FORMATDATETIME(CURRENT_TIMESTAMP, 'yyyy-MM-dd HH:mm:ss.SSSSSS', 'en', 'UTC') AS TIMESTAMP);
 
 -- member: 회원
 INSERT INTO member (
@@ -493,7 +493,7 @@ INSERT INTO discount_rule (
 INSERT INTO transfer_policy (
     policy_id, performance_id, policy_version, allow_free, allow_paid, allow_designated, max_transfer_count, opens_at, closes_at, reissue_fee_amount, buyer_fee_amount, buyer_fee_rate_pct, seller_fee_amount, status, created_at, updated_at
 ) VALUES (
-             1, 1, 1, 'Y', 'Y', 'Y', 2, DATEADD('SECOND', -3456000, @seed_now), DATEADD('SECOND', 2505600, @seed_now), 0, 0, 10.00, 0, 'ACTIVE', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
+             1, 1, 1, 'Y', 'Y', 'Y', 1, DATEADD('SECOND', -3456000, @seed_now), DATEADD('SECOND', 2505600, @seed_now), 0, 0, 10.00, 0, 'ACTIVE', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
          );
 INSERT INTO transfer_policy (
     policy_id, performance_id, policy_version, allow_free, allow_paid, allow_designated, max_transfer_count, opens_at, closes_at, reissue_fee_amount, buyer_fee_amount, buyer_fee_rate_pct, seller_fee_amount, status, created_at, updated_at
@@ -751,19 +751,19 @@ INSERT INTO ticket_access_code (
 
 -- transfer_listing: 공식 양도 등록
 INSERT INTO transfer_listing (
-    listing_id, ticket_id, seller_id, policy_id, matching_type, designated_member_id, price_cap_amount, asking_price, status, expires_at, created_at, updated_at
+    seller_agreed_at, seller_terms_version, listing_id, ticket_id, seller_id, policy_id, matching_type, designated_member_id, price_cap_amount, asking_price, status, expires_at, created_at, updated_at
 ) VALUES (
-    1, 1, 3, 1, 'PUBLIC', NULL, 80000, 70000, 'CLOSED', DATEADD('SECOND', -84600, @seed_now), DATEADD('SECOND', -172800, @seed_now), DATEADD('SECOND', -86400, @seed_now)
+    DATEADD('SECOND', -172800, @seed_now), '1.0', 1, 1, 3, 1, 'PUBLIC', NULL, 80000, 70000, 'CLOSED', DATEADD('SECOND', -84600, @seed_now), DATEADD('SECOND', -172800, @seed_now), DATEADD('SECOND', -86400, @seed_now)
 );
 INSERT INTO transfer_listing (
-    listing_id, ticket_id, seller_id, policy_id, matching_type, designated_member_id, price_cap_amount, asking_price, status, expires_at, created_at, updated_at
+    seller_agreed_at, seller_terms_version, listing_id, ticket_id, seller_id, policy_id, matching_type, designated_member_id, price_cap_amount, asking_price, status, expires_at, created_at, updated_at
 ) VALUES (
-    2, 2, 3, 1, 'PUBLIC', NULL, 72000, 60000, 'OPEN', DATEADD('SECOND', 86400, @seed_now), DATEADD('SECOND', -1800, @seed_now), DATEADD('SECOND', -1800, @seed_now)
+    DATEADD('SECOND', -1800, @seed_now), '1.2', 2, 2, 3, 1, 'PUBLIC', NULL, 72000, 60000, 'OPEN', DATEADD('SECOND', 86400, @seed_now), DATEADD('SECOND', -1800, @seed_now), DATEADD('SECOND', -1800, @seed_now)
 );
 INSERT INTO transfer_listing (
-    listing_id, ticket_id, seller_id, policy_id, matching_type, designated_member_id, price_cap_amount, asking_price, status, expires_at, created_at, updated_at
+    seller_agreed_at, seller_terms_version, listing_id, ticket_id, seller_id, policy_id, matching_type, designated_member_id, price_cap_amount, asking_price, status, expires_at, created_at, updated_at
 ) VALUES (
-             3, 3, 5, 1, 'DESIGNATED', 3, 80000, 50000, 'OPEN', DATEADD('SECOND', 86400, @seed_now), DATEADD('SECOND', -1200, @seed_now), DATEADD('SECOND', -1200, @seed_now)
+             DATEADD('SECOND', -1200, @seed_now), '1.2', 3, 3, 5, 1, 'DESIGNATED', 3, 80000, 80000, 'OPEN', DATEADD('SECOND', 86400, @seed_now), DATEADD('SECOND', -1200, @seed_now), DATEADD('SECOND', -1200, @seed_now)
          );
 
 -- review: 관람 후기
@@ -775,14 +775,14 @@ INSERT INTO review (
 
 -- transfer_order: 공식 양도 주문
 INSERT INTO transfer_order (
-    transfer_order_id, order_no, listing_id, buyer_id, sale_amount, buyer_fee_amount, seller_fee_amount, reissue_fee_amount, status, expires_at, accepted_at, completed_at, created_at, updated_at, idempotency_key
+    buyer_agreed_at, buyer_terms_version, transfer_order_id, order_no, listing_id, buyer_id, sale_amount, buyer_fee_amount, seller_fee_amount, reissue_fee_amount, status, expires_at, accepted_at, completed_at, created_at, updated_at, idempotency_key
 ) VALUES (
-    1, 'DEV-O-0001', 1, 4, 70000, 500, 1000, 500, 'COMPLETED', DATEADD('SECOND', -85200, @seed_now), NULL, DATEADD('SECOND', -86400, @seed_now), DATEADD('SECOND', -86700, @seed_now), DATEADD('SECOND', -86400, @seed_now), 'dev-transfer-1'
+    DATEADD('SECOND', -86700, @seed_now), '1.0', 1, 'DEV-O-0001', 1, 4, 70000, 500, 1000, 500, 'COMPLETED', DATEADD('SECOND', -85200, @seed_now), NULL, DATEADD('SECOND', -86400, @seed_now), DATEADD('SECOND', -86700, @seed_now), DATEADD('SECOND', -86400, @seed_now), 'dev-transfer-1'
 );
 INSERT INTO transfer_order (
-    transfer_order_id, order_no, listing_id, buyer_id, sale_amount, buyer_fee_amount, seller_fee_amount, reissue_fee_amount, status, expires_at, accepted_at, completed_at, created_at, updated_at, idempotency_key
+    buyer_agreed_at, buyer_terms_version, transfer_order_id, order_no, listing_id, buyer_id, sale_amount, buyer_fee_amount, seller_fee_amount, reissue_fee_amount, status, expires_at, accepted_at, completed_at, created_at, updated_at, idempotency_key
 ) VALUES (
-             2, 'DEV-O-0002', 3, 3, 50000, 5000, 0, 0, 'PENDING_ACCEPTANCE', DATEADD('SECOND', 86400, @seed_now), NULL, NULL, DATEADD('SECOND', -1200, @seed_now), DATEADD('SECOND', -1200, @seed_now), 'dev-transfer-2'
+             NULL, NULL, 2, 'DEV-O-0002', 3, 3, 80000, 8000, 0, 0, 'PENDING_ACCEPTANCE', DATEADD('SECOND', 86400, @seed_now), NULL, NULL, DATEADD('SECOND', -1200, @seed_now), DATEADD('SECOND', -1200, @seed_now), 'dev-transfer-2'
          );
 
 -- ticket_transfer_history: 티켓 소유권 이전 이력
@@ -879,10 +879,15 @@ INSERT INTO payment (
 );
 
 -- settlement: 양도 거래 정산
+-- 테스트 전용 지급 참조값만 저장한다.
+INSERT INTO settlement_account (settlement_account_id, member_id, bank_code, account_number, account_holder, status, verified_at, created_at, updated_at)
+SELECT member_id, member_id, '004', 'MOCK-SEED-' || member_id || '-0001', member_name, 'VERIFIED', @seed_now, @seed_now, @seed_now
+FROM member WHERE member_id IN (3, 5);
+
 INSERT INTO settlement (
-    settlement_id, transfer_order_id, net_amount, status, payable_at, hold_reason, paid_at, created_at, updated_at
+    settlement_account_id, idempotency_key, settlement_id, transfer_order_id, net_amount, status, payable_at, hold_reason, paid_at, created_at, updated_at
 ) VALUES (
-    1, 1, 69000, 'HELD', DATEADD('SECOND', 2678400, @seed_now), '개발용 분쟁 검토 대기', NULL, DATEADD('SECOND', -86400, @seed_now), DATEADD('SECOND', -600, @seed_now)
+    3, 'seed-payout-1', 1, 1, 69000, 'HELD', DATEADD('SECOND', -86400, @seed_now), '개발용 분쟁 검토 대기', NULL, DATEADD('SECOND', -86400, @seed_now), DATEADD('SECOND', -600, @seed_now)
 );
 
 -- inquiry: 고객 문의
@@ -2257,3 +2262,63 @@ INSERT INTO dispute (
     1, 1, 4, 'PAYMENT', '개발용 양도 수수료 확인 요청', 'REVIEWING', 1, NULL, NULL, NULL, DATEADD('SECOND', -900, @seed_now), DATEADD('SECOND', -600, @seed_now)
 );
 
+
+-- 개발용 공연에도 양도 등록과 구매를 검증할 수 있는 정책을 연결한다.
+INSERT INTO transfer_policy (performance_id, policy_version, allow_free, allow_paid, allow_designated,
+    max_transfer_count, opens_at, closes_at, reissue_fee_amount, buyer_fee_amount,
+    buyer_fee_rate_pct, seller_fee_amount, status, created_at, updated_at)
+SELECT performance_id, 1, 'Y', 'Y', 'Y', 1, DATEADD('DAY', -365, @seed_now), MAX(starts_at),
+       0, 0, 10, 0, 'ACTIVE', @seed_now, @seed_now
+FROM performance_session WHERE performance_id > 2 AND starts_at > @seed_now GROUP BY performance_id;
+
+-- 서버 기동일(한국 날짜) 기준으로 취소 수수료 구간별 공연을 배치한다.
+-- carol은 공연별 2매를 판매하고 alice는 환불액 비교용 미등록 티켓을 보유한다.
+CREATE LOCAL TEMPORARY TABLE demo_listing AS
+SELECT CASE WHEN pos = 3 THEN 8000 + d ELSE 7000 + ROW_NUMBER() OVER (ORDER BY pos, d) END AS n,
+       CASE WHEN pos = 3 THEN 3 ELSE 5 END AS seller, seats.*
+FROM (
+    SELECT ps.session_id, ss.session_seat_id, ps.starts_at, sp.base_amount AS price,
+           cp.policy_id AS cancel_id, tp.policy_id AS transfer_id, ps.d,
+           ROW_NUMBER() OVER (PARTITION BY ps.session_id ORDER BY ss.session_seat_id) AS pos
+    FROM (
+        SELECT session_id, performance_id, starts_at, d
+        FROM (
+            SELECT ps.*, p.category_id, DATEDIFF('DAY', @schedule_date, DATEADD('HOUR',9,ps.starts_at)) AS d,
+                   ROW_NUMBER() OVER (PARTITION BY ps.performance_id ORDER BY ps.starts_at) AS seq
+            FROM performance_session ps JOIN performance p ON p.performance_id = ps.performance_id
+            WHERE ps.performance_id >= 1100 AND ps.status = 'OPEN' AND p.status = 'PUBLISHED'
+              AND ps.booking_opens_at <= DATEADD('DAY', -3, @seed_now)
+              AND EXISTS (SELECT 1 FROM session_price pr WHERE pr.session_id = ps.session_id AND pr.base_amount > 0)
+        ) WHERE seq = 1 AND d IN (3,4,5,7,8,10,12,14,18,21,28,
+            CASE WHEN @schedule_date = DATE '2026-12-19' THEN 6 ELSE 2 END)
+          AND DATEADD('HOUR',9,starts_at) >= TIMESTAMP '2026-12-22 00:00:00'
+        QUALIFY ROW_NUMBER() OVER (PARTITION BY d ORDER BY MOD(category_id+d,7), performance_id) = 1
+    ) ps
+    JOIN session_seat ss ON ss.session_id = ps.session_id AND ss.status = 'AVAILABLE'
+    JOIN session_price sp ON sp.session_id = ss.session_id AND sp.grade_id = ss.grade_id
+    JOIN cancellation_policy cp ON cp.performance_id = ps.performance_id
+    JOIN transfer_policy tp ON tp.performance_id = ps.performance_id
+    WHERE sp.base_amount > 0
+) seats WHERE pos <= 2 OR (pos = 3 AND d IN (2,3,5,6,7,10,14));
+
+SET @bought = DATEADD('DAY',-2,@seed_now);
+UPDATE session_seat SET status = 'SOLD' WHERE session_seat_id IN (SELECT session_seat_id FROM demo_listing);
+INSERT INTO reservation (reservation_id,reservation_no,member_id,session_id,cancel_policy_id,status,hold_expires_at,confirmed_at,created_at,updated_at,idempotency_key)
+SELECT n,'DEMO-R-'||n,seller,session_id,cancel_id,'CONFIRMED',DATEADD('MINUTE',9,@bought),@bought,DATEADD('MINUTE',-1,@bought),@bought,'demo-r-'||n FROM demo_listing;
+INSERT INTO reservation_item (reservation_item_id,reservation_id,session_seat_id,face_amount,status,created_at,updated_at)
+SELECT n,n,session_seat_id,price,'VALID',@bought,@bought FROM demo_listing;
+INSERT INTO payment (payment_id,payment_no,reservation_id,payer_member_id,payment_method,amount,status,idempotency_key,provider_transaction_id,approved_at,created_at,updated_at)
+SELECT n,'DEMO-P-'||n,n,seller,'CARD',price,'APPROVED','demo-p-'||n,'MOCK-P-'||n,@bought,@bought,@bought FROM demo_listing;
+INSERT INTO payment_history (event_id,payment_id,event_type,from_status,to_status,result_code,occurred_at)
+SELECT n,n,'APPROVED','PENDING','APPROVED','MOCK_APPROVED',@bought FROM demo_listing;
+INSERT INTO ticket (ticket_id,ticket_no,reservation_item_id,owner_member_id,status,issued_at,updated_at)
+SELECT n,'DEMO-T-'||n,n,seller,CASE WHEN pos=3 THEN 'ACTIVE' ELSE 'LOCKED' END,@bought,@seed_now FROM demo_listing;
+INSERT INTO ticket_access_code (access_code_id,ticket_id,code_version,token_hash,status,issued_at)
+SELECT n,n,1,RAWTOHEX(HASH('SHA-256',STRINGTOUTF8(CAST(RANDOM_UUID() AS VARCHAR)))),'ACTIVE',@bought FROM demo_listing;
+INSERT INTO transfer_listing (listing_id,ticket_id,seller_id,policy_id,matching_type,price_cap_amount,asking_price,status,expires_at,created_at,updated_at,seller_agreed_at,seller_terms_version)
+SELECT n,n,5,transfer_id,'PUBLIC',price,CASE WHEN MOD(n,11)=0 THEN 0 ELSE FLOOR(price*(65+MOD(n,8)*5)/100) END,
+       'OPEN',LEAST(DATEADD('HOUR',-1,starts_at),DATEADD('HOUR',CASE WHEN d=2 THEN 20 ELSE (d-1)*24 END,@seed_now)),
+       DATEADD('MINUTE',7000-n,@seed_now),DATEADD('MINUTE',7000-n,@seed_now),DATEADD('MINUTE',7000-n,@seed_now),'1.2' FROM demo_listing WHERE pos <= 2;
+INSERT INTO transfer_status_history (history_id,listing_id,to_status,reason_code,actor_id,occurred_at)
+SELECT n,n,'OPEN','REGISTERED',5,DATEADD('MINUTE',7000-n,@seed_now) FROM demo_listing WHERE pos <= 2;
+DROP TABLE demo_listing;

@@ -25,4 +25,9 @@ public class TransferDecisionRequestDTO {
     @NotBlank
     @Pattern(regexp = "ACCEPT|DECLINE")
     private String decision;
+
+    // 화면에서 실제로 확인한 약관 버전을 서버 기준과 대조한다.
+    private Boolean agreed;
+    private java.util.Set<String> agreedItems;
+    private String termsVersion;
 }

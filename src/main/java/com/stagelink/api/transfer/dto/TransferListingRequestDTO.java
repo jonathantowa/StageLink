@@ -56,4 +56,9 @@ public class TransferListingRequestDTO {
     @NotNull(message = "양도 마감 시각을 선택해 주세요.")
     @Future(message = "양도 마감 시각은 현재 시각 이후여야 합니다.")
     private Instant expiresAt;
+
+    // 화면에서 실제로 확인한 약관 버전을 서버 기준과 대조한다.
+    private Boolean agreed;
+    private java.util.Set<String> agreedItems;
+    private String termsVersion;
 }

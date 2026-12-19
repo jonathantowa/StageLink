@@ -65,4 +65,8 @@ public class Performance {
 
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
+
+    // 관리자 반려 시 주최자가 확인할 사유
+    @Column(name = "rejection_reason", length = 500)
+    private String rejectionReason;
 }
