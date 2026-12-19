@@ -1,4 +1,4 @@
-import { pendingMenus } from './ComingSoon'
+import { memberMenus } from './ComingSoon'
 import { Link } from 'react-router'
 import { CalendarDays, Clock, ArrowLeftRight, ChevronRight, ReceiptText, Sparkles } from 'lucide-react'
 
@@ -42,12 +42,12 @@ export default function MemberDetail({ user }) {
         </Link>
       </div>
 
-      {Array.from(new Set(pendingMenus.map(menu => menu.group))).map(group => (
+      {Array.from(new Set(memberMenus.map(menu => menu.group))).map(group => (
         <section key={group}>
           <h2>{group}</h2>
           <div className="sl-my-links">
-            {pendingMenus.filter(menu => menu.group === group).map(({ path, title }) => (
-              <Link key={path} to={path}>{title}<small>준비 중</small></Link>
+            {memberMenus.filter(menu => menu.group === group).map(({ path, title }) => (
+              <Link key={path} to={path}>{title}</Link>
             ))}
           </div>
         </section>

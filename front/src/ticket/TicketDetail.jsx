@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { QRCodeSVG } from 'qrcode.react'
 import { selectAccessCode } from '../api/ticketApi'
 import { TicketCard, TicketNotice, TicketView } from './TicketList'
@@ -92,7 +92,6 @@ export default function TicketDetail({ paused }) {
   if (!/^[1-9]\d{0,17}$/.test(id)) return <TicketNotice title="모바일 티켓" status={400} />
   return <TicketView key={id} id={id} title="모바일 티켓">{ticket =>
     <TicketCard ticket={ticket} detail>
-      {ticket.status === 'ACTIVE' && <Link className="secondary" to={'/transfer/new?ticket=' + ticket.ticketId}>이 티켓 양도하기</Link>}
       {!paused && ticket.status === 'ACTIVE' && <AccessCode key={ticket.ticketId} id={ticket.ticketId} />}
     </TicketCard>
   }</TicketView>

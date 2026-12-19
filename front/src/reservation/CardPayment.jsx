@@ -1,4 +1,5 @@
 import ScheduleConsent from '../common/ScheduleConsent'
+import PaymentButton from '../common/PaymentButton'
 import { useEffect, useRef, useState } from 'react'
 import PaymentOptions from '../common/PaymentOptions'
 import { money } from '../utils/format'
@@ -72,8 +73,8 @@ export default function CardPayment({ order, total, deadline, expired }) {
       <small>일반 카드 또는 간편결제에 등록한 카드로 전액 결제해 주세요. 계좌·머니·포인트는 제외됩니다.</small>}
     {error && <p role="alert">{error}</p>}
     <ScheduleConsent checked={scheduleAgreed} onChange={setScheduleAgreed} disabled={busy || expired || blocked} />
-    <button className="primary" type="button" disabled={!scheduleAgreed || !method || busy || expired || blocked} onClick={pay}>
+    <PaymentButton disabled={!scheduleAgreed || !method || busy || expired || blocked} onClick={pay}>
       {expired ? '선점 시간 종료' : blocked ? '결제 진행 불가' : busy ? '결제창 연결 중…' : attempt.current ? '결제 요청 다시 보내기' : money(total) + ' 결제하기'}
-    </button>
+    </PaymentButton>
   </div>
 }

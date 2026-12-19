@@ -1,3 +1,4 @@
+import { useMessage } from '../common/ConfirmDialog'
 import ScheduleConsent from '../common/ScheduleConsent'
 import { useEffect, useMemo, useState } from 'react'
 import api from '../api/axiosInstance'
@@ -11,12 +12,13 @@ import { money } from '../utils/format'
 import './ReservationOrder.css'
 
 function HoldActions({ id, free }) {
+  const showMessage = useMessage()
   const navigate = useNavigate()
   const [scheduleAgreed, setScheduleAgreed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   async function submit(action) {
-    if (busy || (action === 'free' && !scheduleAgreed) || (action === 'release' && !window.confirm('선점한 좌석을 모두 해제하시겠습니까?'))) return
+    if (busy || (action === 'free' && !scheduleAgreed) || (action === 'release' && !await showMessage('해제한 좌석은 다른 회원이 예매할 수 있습니다.', '선점 해제', '선점한 좌석을 모두 해제할까요?'))) return
     setBusy(true)
     try {
       await api.post('/payments/reservations/' + id + '/' + action, action === 'free' ? {scheduleAgreed} : undefined)
@@ -237,6 +239,10 @@ export default function ReservationOrder({ shows, id, checkout = false, seats, h
             deadline={Date.parse(utc(order.holdExpiresAt))} expired={ended} />}
           <div className="order-actions">
             {!list && !checkout && group(order, now) === 'confirmed' && <Link className="primary" to={'/tickets?reservation=' + reservationId}>티켓 확인</Link>}
+            {!list && !checkout && group(order, now) === 'confirmed' &&
+              <Link className="secondary" to={'/cancel/' + reservationId}>취소할 티켓 선택</Link>}
+            {!list && !checkout && ['CANCELLED', 'PARTIALLY_CANCELLED'].includes(status) &&
+              <Link className="secondary" to={'/cancellations?reservation=' + reservationId}>취소·환불 내역</Link>}
             {(list || checkout) && <Link className="secondary" state={{ seats }} to={detail}>예매 상세</Link>}
             {ended && <Link className="secondary" to={show ? '/performances/' + show.id : '/performances'}>회차 다시 선택</Link>}
             {seconds > 0 && !list && <HoldActions key={reservationId} id={reservationId} free={total === 0} />}

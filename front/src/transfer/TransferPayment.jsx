@@ -1,4 +1,5 @@
 import ScheduleConsent from '../common/ScheduleConsent'
+import PaymentButton from '../common/PaymentButton'
 import PaymentOptions from '../common/PaymentOptions'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
@@ -49,7 +50,9 @@ export default function TransferPayment() {
             onChange={e => confirm(e.target.checked ? selection : '')} />
           <span><em>필수</em>선택한 티켓과 수수료를 확인했으며 {paymentMethods[method][0]}로 총 {money(order.totalAmount)} 결제에 동의합니다.</span>
         </label>
-        <button disabled={busy || !paymentAgreed || !scheduleAgreed} className="primary" onClick={pay}>{money(order.totalAmount)} 결제하기</button>
+        <PaymentButton disabled={busy || !paymentAgreed || !scheduleAgreed} onClick={pay}>
+          {money(order.totalAmount)} 결제하기
+        </PaymentButton>
       </>}
       {error && order.status === 'PENDING_PAYMENT' && <p role="alert">{error}</p>}
       <Link className="secondary" to={'/transfer/orders/'+id}>주문 상태 확인</Link>

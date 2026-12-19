@@ -1,3 +1,4 @@
+import DateField from '../common/Calendar'
 import { Link, useSearchParams } from 'react-router'
 import { Search, Ticket, SlidersHorizontal } from 'lucide-react'
 import { formatPerformanceTime, regionNames } from '../api/performanceApi'
@@ -85,7 +86,7 @@ export default function TransferList({ user }) {
         <aside className="panel">
           <div className="tx-actions"><strong><SlidersHorizontal size={16}/> 상세 조건</strong>
             <button onClick={() => setParams(selected ? {performance:selected} : {})}>초기화</button></div>
-          <label>공연 날짜<input type="date" value={get('date')} onChange={e => update('date',e.target.value)}/></label>
+          <label>공연 날짜<DateField dateOnly value={get('date')} onChange={e => update('date',e.target.value)}/></label>
           <div>공연까지 남은 기간<FilterMenu name="period" label="공연까지 남은 기간" value={get('period')}
             onSelect={update} options={[[ '', '전체'],['3','3일 이내'],['5','5일 이내'],['week','7일 이상']]} /></div>
           {filter('region',all.map(region),'지역')}

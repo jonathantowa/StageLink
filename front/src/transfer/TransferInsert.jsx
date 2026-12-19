@@ -1,3 +1,4 @@
+import DateField from '../common/Calendar'
 import { useEffect, useRef, useState } from 'react'
 import { Poster } from '../common/PerformanceCard'
 import ConfirmDialog from '../common/ConfirmDialog'
@@ -25,7 +26,6 @@ function ListingForm({ ticketId, preview, direct, ticket }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   if (direct && policy?.allowDesignated !== 'Y') return <p role="alert">지정 양도가 허용되지 않는 티켓입니다.</p>
-  if (!preview.transferable) return <p className="panel" role="alert">{preview.unavailableReason || '현재 양도할 수 없는 티켓입니다.'}</p>
   async function submit(e) {
     e.preventDefault()
     if (busy || !agreed) return
@@ -33,7 +33,7 @@ function ListingForm({ ticketId, preview, direct, ticket }) {
     try {
       await api.post('/transfers', { ticketId, matchingType: mode, designatedLoginId: mode === 'DESIGNATED' ? recipient.trim() : null,
         askingPrice: Number(price), expiresAt: new Date(until + ':00+09:00').toISOString(), agreed, agreedItems: checks, termsVersion: terms })
-      navigate('/transfer/history', {replace: true})
+      navigate('/transfer/history?tab=sales', {replace: true})
     } catch (e) { setError(errorText(e)); setBusy(false) }
   }
   return <form className="panel tx-form" onSubmit={submit}>
@@ -48,7 +48,7 @@ function ListingForm({ ticketId, preview, direct, ticket }) {
       max={policy.allowPaid === 'Y' ? preview.priceCapAmount : 0} value={price} required
       onChange={e => {setPrice(e.target.value); agree([])}} /></label>
     {designated ? <p>지정 양도는 구매 수수료를 제외한 실구매가로만 가능합니다.</p> : <p>상한 {money(preview.priceCapAmount)} · 판매자 수수료 0원{policy.allowFree === 'Y' && ' · 0원 입력 시 무료 양도'}</p>}
-    <label>양도 마감 (한국 시간)<input type="datetime-local" value={until} max={deadline(preview.latestExpiresAt)}
+    <label>양도 마감 (한국 시간)<DateField value={until} min={deadline(Date.now() + 60000)} max={deadline(preview.latestExpiresAt)}
       required onChange={e => {setUntil(e.target.value); agree([])}} /></label>
     <small>최종 마감 {formatPerformanceTime(preview.latestExpiresAt)} · 마감 후 자동 환불되지 않습니다.</small>
     {preview.cancellable && <div className="tx-terms">
@@ -61,7 +61,7 @@ function ListingForm({ ticketId, preview, direct, ticket }) {
           {Number(price) > preview.currentRefundAmount ? ' 더 받습니다.' : ' 덜 받습니다.'}</>}</strong>}
     </div>}
     <div className="tx-actions"><b>판매자 수령액 {money(Number(price))}</b><span>구매자 총액 {money(Number(price) + Math.floor(Number(price) / 10))}</span></div>
-    <Consent seller checks={checks} onChange={agree} />
+    <Consent seller designated={designated} checks={checks} onChange={agree} />
     {error && <p role="alert">{error}</p>}
     <button disabled={!agreed || busy} className="primary">{busy ? '등록 중…' : '양도 등록하기'}</button>
   </form>
@@ -78,15 +78,18 @@ export default function TransferInsert() {
   }
   const account = useData('/settlements/account')
   const tickets = useData(account.data?.verified ? '/tickets' : null)
-  const rows = tickets.data?.filter(t => t.status === 'ACTIVE')
+  const rows = tickets.data?.filter(t => t.status === 'ACTIVE' && !t.transferred)
   const selected = rows?.find(t => t.ticketId === id)
   const preview = useData(selected ? '/transfers/preview/' + id : null)
+  const reason = preview.data?.completedTransferCount > 0
+    ? '양도받은 티켓 · 다시 양도할 수 없습니다.'
+    : preview.data?.unavailableReason || '현재 양도할 수 없는 티켓입니다.'
   useEffect(() => {
-    if (preview.data || preview.error) moveToForm()
+    if (preview.data?.transferable || preview.error) moveToForm()
   }, [preview.data, preview.error, direct])
   return <Page title={direct ? '지정 양도 등록' : '티켓 양도 등록'} query={account}>
     {!account.data?.verified ? (
-      <ConfirmDialog onClose={() => navigate('/transfer', {replace:true})}
+      <ConfirmDialog title="정산 계좌가 필요합니다" label="계좌 등록하기" onClose={() => navigate('/transfer', {replace:true})}
         onConfirm={() => navigate('/settlements/account?from=listing' + (direct ? '&mode=designated' : '') + (id ? '&ticket=' + encodeURIComponent(id) : ''), {replace:true})}>
         판매 등록을 하려면 먼저 본인 명의의 정산 계좌를 등록해 주세요. 확인을 누르면 계좌 등록 화면으로 이동합니다.
       </ConfirmDialog>
@@ -94,21 +97,24 @@ export default function TransferInsert() {
       : !rows ? <p role="status">보유 티켓을 확인하고 있습니다.</p>
       : !rows.length ? <p className="panel">현재 양도할 수 있는 보유 티켓이 없습니다.</p>
       : <>
-        <h2>보유 티켓 {rows.length}매</h2>
-        <p>판매할 티켓을 선택해 주세요.</p>
+        <h2>직접 예매한 티켓 {rows.length}매</h2>
+        <p>직접 예매한 티켓을 선택해 주세요. 양도 가능 여부는 티켓별로 확인합니다.</p>
         <div className="tx-tickets">{rows.map(t =>
           <button type="button" key={t.ticketId} className="panel tx-choice" aria-pressed={id === t.ticketId}
-            onClick={() => id === t.ticketId ? moveToForm() : setParams({...Object.fromEntries(params),ticket:t.ticketId}, {replace:true})}>
+            onClick={() => id !== t.ticketId ? setParams({...Object.fromEntries(params),ticket:t.ticketId}, {replace:true})
+              : preview.data?.transferable ? moveToForm() : preview.reload()}>
             <div className="tx-poster"><Poster show={{poster:t.posterUrl, title:t.performanceTitle,
               artwork:'STAGE', colors:['#354a74','#161d39']}} /></div>
             <div><strong>{t.performanceTitle}</strong>
               <span>{formatPerformanceTime(t.startsAt.replace(/Z?$/, 'Z'))} · {t.venueName}</span>
               <b>{t.gradeName} · {t.seatLabel}</b>
-              <span>{id === t.ticketId ? '✓ 선택 완료' : '티켓 선택 ›'}</span></div>
+              <span aria-live="polite">{id !== t.ticketId ? '티켓 선택 ›'
+                : preview.error ? '다시 확인 ›' : !preview.data ? '양도 가능 여부 확인 중…'
+                : preview.data.transferable ? '✓ 선택 완료' : reason}</span></div>
           </button>)}</div>
         <div className="tx-destination" ref={form}>
           {preview.error && <p role="alert">{preview.error}</p>}
-          {selected && preview.data && <ListingForm key={id + direct} ticketId={id} ticket={selected}
+          {selected && preview.data?.transferable && <ListingForm key={id + direct} ticketId={id} ticket={selected}
             direct={direct} preview={preview.data} />}
         </div>
       </>}

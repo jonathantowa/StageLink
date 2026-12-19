@@ -392,6 +392,9 @@ function toPerformance(data) {
     id: data.performanceId,
     category: data.categoryName,
     venue: data.venue.venueName,
+    sameDayFree: data.sameDayFree,
+    cancellationFees: data.cancellationFees,
+    transferLimit: data.transferLimit,
     venueInfo: data.venue,
     venueId: data.venue.venueId,
     region:

@@ -1,9 +1,22 @@
 import { Link, useParams } from 'react-router'
-import { Checkout, Page, useData } from './TransferUI'
+import { OrderTicket, Checkout, Page, useData } from './TransferUI'
 export default function TransferOrderDetail() {
   const {id} = useParams()
   const q = useData('/transfers/orders/' + id)
   const o = q.data
+  if (o?.status === 'DECLINED') return <Page title="지정 양도 거절 완료" query={q}>
+    <section className="panel tx-checkout">
+      <div><OrderTicket listing={o.listing}><span className="tx-tag">요청 거절</span></OrderTicket>
+        <small>양도 주문 #{o.transferOrderId}</small>
+      </div>
+      <div className="tx-form">
+        <strong role="status">지정 양도 요청을 거절했습니다.</strong>
+        <p>결제된 금액은 없습니다. 티켓과 입장 권리는 보낸 분에게 그대로 남습니다.</p>
+        <Link className="primary" to="/transfer/history?mode=designated">지정 양도 내역 보기</Link>
+        <Link className="secondary" to="/transfer/history?tab=ended">취소·만료 내역 보기</Link>
+      </div>
+    </section>
+  </Page>
   return <Page title="양도 주문 상세" query={q}>
     {o && <Checkout query={q}>
       {o.status === 'PENDING_ACCEPTANCE' && <Link className="primary" to={'/transfer/' + o.listingId}>지정 양도 확인</Link>}

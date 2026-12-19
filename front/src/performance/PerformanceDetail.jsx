@@ -1,14 +1,15 @@
+import { useMessage } from '../common/ConfirmDialog'
 import PerformanceIntro from '../performance/PerformanceIntro'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Poster } from '../common/PerformanceCard'
 import { money } from '../utils/format'
-import { inPeriod } from '../utils/commonValidation'
-import { samplePolicy as policy } from '../api/cancellationApi'
+import { useData } from '../transfer/TransferUI'
 import Loading from '../common/Loading'
 import { previewSession, selectPerformance, formatPerformanceTime, isBookingOpen, isBookingUpcoming } from '../api/performanceApi'
 
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft } from 'lucide-react'
+import { Calendar, weekdays } from '../common/Calendar'
 import './PerformanceDetail.css'
 import VenueMap from './VenueMap'
 import api from '../api/axiosInstance'
@@ -29,7 +30,6 @@ function Prices({ id, session }) {
   ])}</dl> : <p>등록된 가격이 없습니다.</p>
 }
 
-const weekdays = '일월화수목금토'
 const dayOf = (row) => formatPerformanceTime(row.start).slice(0, 10)
 const preferred = (rows) => rows.find(isBookingOpen) || rows.find(isBookingUpcoming) || rows[0]
 
@@ -37,28 +37,11 @@ function Schedule({ dates, date, choose }) {
   const month = date.slice(0, 7)
   const months = [...new Set(dates.map(d => d.slice(0, 7)))]
   const index = months.indexOf(month)
-  const [year, number] = month.split('-').map(Number)
-  const offset = new Date(Date.UTC(year, number - 1, 1)).getUTCDay()
-  const count = new Date(Date.UTC(year, number, 0)).getUTCDate()
   const move = (step) => choose(dates.find(d => d.startsWith(months[index + step])))
 
   return <>
-    <div className="pd-calendar">
-      <div className="pd-month">
-        <button aria-label="이전 공연 월" disabled={!index} onClick={() => move(-1)}><ChevronLeft size={18}/></button>
-        <strong>{year}년 {number}월</strong>
-        <button aria-label="다음 공연 월" disabled={index === months.length - 1} onClick={() => move(1)}><ChevronRight size={18}/></button>
-      </div>
-      <div className="pd-days">
-        {[...weekdays].map(w => <span key={w}>{w}</span>)}
-        {Array.from({ length: count }, (_, i) => {
-          const day = month + '-' + String(i + 1).padStart(2, '0')
-          return <button key={day} style={i ? undefined : { gridColumnStart: offset + 1 }}
-            aria-label={day} disabled={!dates.includes(day)} aria-pressed={day === date}
-            onClick={() => choose(day)}>{i + 1}</button>
-        })}
-      </div>
-    </div>
+    <Calendar month={month} date={date} choose={choose} available={day => dates.includes(day)}
+      previous={index > 0 && (() => move(-1))} next={index < months.length - 1 && (() => move(1))}/>
     <div className="pd-options pd-dates">
       {dates.map(d => <button key={d} aria-label={d} aria-pressed={d === date} onClick={() => choose(d)}>
         {d.slice(5).replace('-', '.')} ({weekdays[new Date(d).getUTCDay()]})
@@ -68,14 +51,30 @@ function Schedule({ dates, date, choose }) {
 }
 
 export default function PerformanceDetail({ user }) {
-  const loginDialog = useRef(null)
+  const showMessage = useMessage()
   const go = useNavigate()
   const { id } = useParams()
+  const saved = useData(user ? '/wishlists' : null)
+  const liked = saved.data?.some(row=>row.performanceId===id)
+  const [saving, save] = useState(false)
+  const [notice, notify] = useState('')
+  async function favorite() {
+    save(true)
+    notify('')
+    try {
+      const path = '/wishlists/'+id
+      if (liked) await api.delete(path)
+      else await api.post(path)
+      saved.reload()
+    } catch {notify('찜한 공연을 변경하지 못했습니다.')}
+    finally {save(false)}
+  }
   const [show, setShow] = useState(null)
   const [error, setError] = useState('')
   const [selected, select] = useState('')
 
   const [tab, setTab] = useState('공연 정보')
+  const discounts = useData(tab==='가격·할인' ? '/performances/'+id+'/discounts' : null)
 
   useEffect(() => {
     let active = true
@@ -121,6 +120,8 @@ export default function PerformanceDetail({ user }) {
         </div>
         <div className="pd-genre">{s.category} · {s.region}</div>
         <h1>{s.title}</h1>
+        {user && saved.data && <button className="secondary" disabled={saving} aria-pressed={liked} onClick={favorite}>{liked?'찜 해제':'공연 찜하기'}</button>}
+        {notice && <p role="alert">{notice}</p>}
         <dl>
           <dt>장소</dt><dd>{s.venue}</dd>
           <dt>기간</dt><dd>{s.period || '미정'}</dd>
@@ -145,7 +146,13 @@ export default function PerformanceDetail({ user }) {
             <span>{statusText(t)}</span><span>최대 {t.limit}석</span>
           </div>
           <button className="pd-seat" disabled={!isBookingOpen(t)}
-            onClick={() => isBookingOpen(t) && (user ? go(seatPath) : loginDialog.current.showModal())}>
+            onClick={async () => {
+              if (!isBookingOpen(t)) return
+              if (user) go(seatPath)
+              else if (await showMessage('로그인 후 선택하신 회차에서 좌석 선택을 이어갈 수 있습니다.', '로그인하기', '로그인이 필요합니다')) {
+                go('/login?next=' + encodeURIComponent(seatPath))
+              }
+            }}>
             {isBookingOpen(t) ? '좌석 선택' : statusText(t)}
           </button>
           <small>로그인과 보안문자 인증 후 좌석을 선점할 수 있습니다. 결제는 진행되지 않습니다.</small>
@@ -153,16 +160,6 @@ export default function PerformanceDetail({ user }) {
         <Link className="secondary" style={{display:'block', textAlign:'center', marginTop:12}}
           to={'/transfer?performance=' + encodeURIComponent(id)}>공식 양도 티켓 보기</Link>
       </aside>
-
-      {!user && seatPath && <dialog ref={loginDialog} className="pd-login"
-        aria-labelledby="pd-login-title" aria-describedby="pd-login-info">
-        <h2 id="pd-login-title">로그인이 필요합니다</h2>
-        <p id="pd-login-info">로그인 후 선택하신 회차에서 좌석 선택을 이어갈 수 있습니다.</p>
-        <div>
-          <button type="button" onClick={() => loginDialog.current.close()}>취소</button>
-          <button type="button" onClick={() => go('/login?next=' + encodeURIComponent(seatPath))}>로그인하기</button>
-        </div>
-      </dialog>}
 
       <section className="pd-info">
         <div className="pd-tabs" role="group" aria-label="상세 안내">
@@ -184,7 +181,7 @@ export default function PerformanceDetail({ user }) {
         {tab === '가격·할인' && <>
           <h2>좌석별 가격 및 할인 (시연용)</h2>
           {t ? <Prices key={t.id} id={id} session={t.id}/> : <p>회차가 없어 가격을 확인할 수 없습니다.</p>}
-          <p>적용 할인 · {policy.discounts.filter(d => inPeriod(d.start, d.end)).map(d => d.name).join(', ') || '없음'}</p>
+          <p>적용 할인 · {discounts.error ? '조회 실패' : !discounts.data ? '조회 중' : discounts.data.map(d=>d.discountName).join(', ') || '없음'}</p>
         </>}
         {tab === '공연장' && <>
           <h2>{venue.venueName}</h2>
@@ -194,13 +191,15 @@ export default function PerformanceDetail({ user }) {
           <VenueMap key={id} id={id} name={venue.venueName}/>
         </>}
         {tab === '취소·양도' && <>
-          <h2>취소 및 양도 조건 (시연용)</h2>
+          <h2>취소 및 양도 안내</h2>
           {t && <p>선택 회차 취소 마감 · {time(t.cancel)}</p>}
-          {policy.rules.map(r => <div className="pd-row" key={r.days}>
-            <span>공연 {r.days}일 전 이상</span>
-            <span>취소 수수료 {r.type === 'RATE' ? r.value + '%' : money(r.value)}</span>
+          {s.sameDayFree && <p>예매한 날에는 취소 마감 전까지 수수료가 없습니다.</p>}
+          {s.cancellationFees?.map(r => <div className="pd-row" key={r.min}>
+            <span>{r.max===0?'공연 당일':'공연 '+(r.max==null?r.min+'일 전까지':r.max+'~'+r.min+'일 전')}</span>
+            <span>취소 수수료 {r.rate!=null?r.rate+'%':money(r.fixed)}</span>
           </div>)}
-          <p>양도 {policy.count && (policy.free || policy.paid) ? '최대 ' + policy.count + '회' : '불가'} · 판매 수수료 {money(policy.sellerFee)}</p>
+          {!s.cancellationFees?.length && <p>등록된 취소 수수료 정보가 없습니다.</p>}
+          <p>{s.transferLimit?'티켓당 최대 '+s.transferLimit+'회 양도할 수 있습니다. 양도 가능 기간과 금액은 등록 시 확인해 주세요.':'양도 가능 여부는 티켓별로 확인해 주세요.'}</p>
         </>}
         <Link to="/performances"><ChevronLeft size={16}/> 공연 목록</Link>
       </section>

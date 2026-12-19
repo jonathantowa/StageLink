@@ -1,0 +1,16 @@
+.page.sl-account {max-width:820px;overflow-wrap:anywhere}
+.sl-account .panel {margin:16px 0}
+.sl-account small {display:block;color:#546487;font-size:14px;margin:6px 0}
+.sl-account .sl-choice,.sl-account .sl-amount {display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 0;border-bottom:1px solid #dee4f1}
+.sl-account .sl-choice span:first-of-type,.sl-account .sl-choice a {flex:1;min-width:130px}
+.sl-account input[type=checkbox] {width:19px;height:19px;accent-color:#aa253b;margin:0}
+.sl-account .sl-amount {justify-content:space-between;background:#f5f7fc;border-radius:10px;padding:18px;margin:16px 0}
+.sl-account .sl-amount b {color:#a2253a;font-size:20px}
+.sl-account .panel button {margin:10px 8px 0 0}
+.sl-account [role=alert] {color:#a2253a}
+.sl-activity summary {cursor:pointer;font-weight:700}
+.sl-activity p,.sl-activity blockquote {white-space:pre-wrap;line-height:1.75}
+.sl-activity blockquote {margin:16px 0;padding:18px;background:#f5f7fc;border-radius:10px}
+.sl-activity form,.sl-activity label {display:grid;gap:10px}
+.sl-activity :is(input,textarea,select) {padding:12px;background:#fff;border:1px solid #ccd5e7;border-radius:9px;width:100%;min-width:0}
+@media(max-width:540px) {.sl-account .panel {padding:18px}.sl-account .sl-choice {gap:10px}}

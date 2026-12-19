@@ -30,7 +30,10 @@ import EntryList from './entry/EntryList'
 import EntryDetail from './entry/EntryDetail'
 import TransferOrderDetail from './transfer/TransferOrderDetail'
 import MemberDetail from './member/MemberDetail'
-import ComingSoon, { pendingMenus } from './member/ComingSoon'
+import TransferNotifications from './member/TransferNotifications'
+import { memberMenus } from './member/ComingSoon'
+import MemberActivity from './member/MemberActivity'
+import './member/Account.css'
 import Login from './member/Login'
 import MemberInsert from './member/MemberInsert'
 import TransferList from './transfer/TransferList'
@@ -195,7 +198,7 @@ export default function App() {
   const paymentReturn = p === '/payment/success' || p === '/payment/fail'
   const orderId = query.get('reservation')
   const performanceListPage = p.startsWith('/seats/') || (p === '/' && !orderPage) || /^\/performances\/?$/.test(p)
-  const demoPage = /^\/(seats|payment|reservations|entry|cancel|cancellations|admin|organizer|ai)(\/|$)/i.test(p)
+  const demoPage = /^\/(seats|payment|reservations|entry|admin|organizer|ai)(\/|$)/i.test(p)
   const scrollKey = p === '/transfer/new' || p === '/transfer' ? p : p + search
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -318,8 +321,9 @@ export default function App() {
                   <Route path="/login" element={<Login {...props} returnTo={returnTo} />} />
                   <Route path="/signup" element={<MemberInsert {...props} returnTo={returnTo} />} />
                   <Route path="/member" element={<MemberDetail user={user} />} />
-                  {pendingMenus.map(({ path, title, description }) => (
-                      <Route key={path} path={path} element={<ComingSoon title={title} description={description} />} />
+                  <Route path="/member/notifications/transfers" element={<TransferNotifications key={user?.id} />} />
+                  {memberMenus.filter(menu => !menu.ready).map(({ path, title }) => (
+                      <Route key={path} path={path} element={<MemberActivity key={path+user?.id} path={path} title={title} shows={performanceData.shows} />} />
                   ))}
                   <Route path="/settlements" element={<SettlementList />} />
                   <Route path="/settlements/account" element={<SettlementAccount />} />

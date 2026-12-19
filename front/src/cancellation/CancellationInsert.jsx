@@ -1,89 +1,84 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { refundAmount, cancellationReason } from '../api/cancellationApi'
+import api from '../api/axiosInstance'
+import { useMessage } from '../common/ConfirmDialog'
+import { requestKey, useData } from '../transfer/TransferUI'
 import { money } from '../utils/format'
-import ConfirmDialog from '../common/ConfirmDialog'
-import Alert from '../common/Alert'
-export default function CancellationInsert({
-  bookings,
-  setBookings,
-  listings,
-  shows,
-}) {
-  const { id } = useParams(),
-    go = useNavigate(),
-    [reason, set] = useState(''),
-    [open, ask] = useState(false)
-  const b = bookings.find((x) => x.id === id)
-  if (!b) return <Link to="/reservations">내 예매</Link>
-  const error = cancellationReason(b, listings),
-    refund = error || !b.amount ? 0 : refundAmount(b)
-  function cancel() {
-    ask(false)
-    if (!reason || cancellationReason(b, listings)) return
-    const cancelledAt = new Date().toISOString()
-    setBookings(
-      bookings.map((x) =>
-        x.id === id ? { ...x, status: '취소완료', refund, reason, cancelledAt } : x,
-      ),
-    )
-    go('/cancellations/' + id, { replace: true })
+import { seatName } from '../ticket/TicketList'
+
+export default function CancellationInsert() {
+  const { id } = useParams()
+  return <Selection key={id} id={id} />
+}
+
+function Selection({ id }) {
+  const tickets = useData('/tickets')
+  const path = '/reservations/' + id + '/cancellations'
+  const back = '/?view=reservations&reservation=' + id
+  const rows = tickets.data?.filter(t => t.reservationId === id && !t.transferred && t.status === 'ACTIVE')
+  const [selected, select] = useState([])
+  const [quote, setQuote] = useState(null)
+  const [busy, lock] = useState(false)
+  const [error, setError] = useState('')
+  const confirm = useMessage()
+  const navigate = useNavigate()
+
+  function change(ids) {
+    select(ids)
+    setQuote(null)
+    setError('')
   }
-  return (
-    <div className="page">
-      <h1>전체 취소 및 환불</h1>
-      <section className="panel">
-        <h2>{shows.find((s) => s.id === b.showId)?.title}</h2>
-        <p>
-          {b.date} {b.time} · {b.seat}
-        </p>
-        <Alert>{error}</Alert>
-        {!error && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              ask(true)
-            }}
-          >
-            <p>
-              결제 {money(b.amount)} · 수수료 {money(b.amount - refund)}
-            </p>
-            <h2>예상 환불액 {money(refund)}</h2>
-            <p>
-              {refund ? '결제 수단으로 모의 환불됩니다.' : '무료 예매는 환불 절차가 없습니다.'}
-              {' '}모든 좌석의 입장 코드가 무효화됩니다.
-            </p>
-            <label>
-              취소 사유{' '}
-              <select
-                required
-                value={reason}
-                onChange={(e) => set(e.target.value)}
-              >
-                <option value="">선택하세요</option>
-                <option>일정 변경</option>
-                <option>예매 정보 변경</option>
-                <option>기타</option>
-              </select>
+
+  async function submit() {
+    if (busy || !selected.length) return
+    if (quote && !await confirm('선택한 티켓은 사용할 수 없으며 취소를 되돌릴 수 없습니다.',
+      '티켓 취소 확정', selected.length + '매를 취소하고 ' + money(quote.amount) + '을 환불받으시겠어요?')) return
+    lock(true)
+    setError('')
+    try {
+      if (!quote) {
+        const { data } = await api.post(path + '/preview', selected)
+        setQuote({ rows: data, amount: data.reduce((sum, q) => sum + q.refundAmount, 0), key: requestKey() })
+      } else {
+        const { data } = await api.post(path, {
+          reservationItemIds: selected, reasonCode: 'USER_REQUEST',
+          expectedRefundAmount: quote.amount, idempotencyKey: quote.key
+        })
+        navigate('/cancellations/' + data.cancellationId, { replace: true })
+      }
+    } catch (e) {
+      if (e.response?.status === 409) setQuote(null)
+      setError(quote && (!e.response || e.response.status >= 500)
+        ? '처리 결과를 확인하지 못했습니다. 취소 내역을 확인하거나 같은 요청을 다시 보내 주세요.'
+        : '취소 가능 시간, 티켓 상태 또는 환불 금액을 확인해 주세요.')
+    } finally { lock(false) }
+  }
+
+  return <main className="page sl-account">
+    <h1>예매 취소</h1>
+    <section className="panel">
+      <h2>{rows?.[0]?.performanceTitle || '취소할 티켓 선택'}</h2>
+      <p>직접 예매하고 보유 중인 티켓만 표시됩니다. 환불은 모의 처리됩니다.</p>
+      {tickets.error ? <p role="alert">{tickets.error}</p> : !rows ? <p>티켓을 조회하고 있습니다.</p> :
+        !rows.length ? <p>이 예매에서 취소할 수 있는 티켓이 없습니다.</p> : <>
+          {rows.length > 1 && <label className="sl-choice"><input type="checkbox" disabled={busy}
+            checked={selected.length === rows.length} onChange={e => change(e.target.checked ? rows.map(t => t.reservationItemId) : [])} />전체 선택</label>}
+          {rows.map(t => {
+            const key = t.reservationItemId
+            const q = quote?.rows.find(q => q.reservationItemId === key)
+            return <label key={key} className="sl-choice">
+              <input type="checkbox" checked={selected.includes(key)} disabled={busy}
+                onChange={e => change(e.target.checked ? [...selected,key] : selected.filter(n => n !== key))}/>
+              <span>{t.gradeName} · {seatName(t.seatLabel)}<small>티켓 {t.ticketNo}</small></span>
+              {q && <span>환불 {money(q.refundAmount)}<small>취소 수수료 {money(q.fee)}</small></span>}
             </label>
-            <div className="row-actions">
-              <button className="primary">전체 취소</button>
-              <Link className="secondary" to={'/reservations/' + id}>예매 상세</Link>
-            </div>
-          </form>
-        )}
-        <Link to="/reservations">예매 내역</Link>
-      </section>
-      {open && !error && (
-        <ConfirmDialog
-          label="전체 취소 확정"
-          onClose={() => ask(false)}
-          onConfirm={cancel}
-        >
-          {b.seat} 모두 취소하시겠습니까?
-          {refund > 0 && <span> 모의 환불액 {money(refund)}</span>}
-        </ConfirmDialog>
-      )}
-    </div>
-  )
+          })}
+          {quote && <div className="sl-amount" role="status">예상 환불액 <b>{money(quote.amount)}</b></div>}
+          {error && <p role="alert">{error} <Link to="/cancellations">취소 내역 확인</Link></p>}
+          <button className="primary" disabled={busy || !selected.length} onClick={submit}>
+            {busy ? '확인 중' : quote ? '선택한 티켓 취소' : '예상 환불액 확인'}</button>
+        </>}
+    </section>
+    <Link className="secondary" to={back}>예매 상세로 돌아가기</Link>
+  </main>
 }
