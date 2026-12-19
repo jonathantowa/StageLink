@@ -22,6 +22,8 @@ import com.stagelink.api.reservation.repository.ReservationItemRepository;
 import com.stagelink.api.reservation.repository.SessionSeatRepository;
 import com.stagelink.api.ticket.service.TicketService;
 import com.stagelink.api.payment.dto.TransferPaymentRequestDTO;
+import static com.stagelink.api.transfer.service.TransferService.TERMS_VERSION;
+
 import com.stagelink.api.transfer.entity.TransferOrder;
 import com.stagelink.api.transfer.entity.TransferListing;
 import com.stagelink.api.transfer.entity.TransferStatusHistory;
@@ -65,6 +67,9 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class PaymentService {
+
+    private final org.springframework.context.ApplicationEventPublisher events;
+    private final com.stagelink.api.notification.service.NotificationService notices;
     private final MemberRepository memberRepository;
     private final ReservationRepository reservationRepository;
     private final ReservationItemRepository reservationItemRepository;
@@ -211,6 +216,10 @@ public class PaymentService {
             Long orderId = Long.valueOf(request.getTransferOrderId());
             TransferOrder order = lockTransferOrder(orderId);
             if (!member.getMemberId().equals(order.getBuyerId())) throw transferNotFound();
+            if (!Boolean.TRUE.equals(request.getPaymentAgreed()) || !TERMS_VERSION.equals(request.getTermsVersion())
+                    || request.getConfirmedAmount() == null || request.getConfirmedAmount() != transferAmount(order)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "양도 약관과 최종 결제금액을 다시 확인해 주세요.");
+            }
             if (!List.of("CARD", "ACCOUNT_TRANSFER", "MOBILE", "CULTURE_GIFT_CERTIFICATE",
                     "BOOK_GIFT_CERTIFICATE", "GAME_GIFT_CERTIFICATE").contains(request.getPaymentMethod())) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "지원하지 않는 결제수단입니다.");
@@ -220,6 +229,8 @@ public class PaymentService {
                 if (!orderId.equals(existing.getTransferOrderId()) || !request.getPaymentMethod().equals(existing.getPaymentMethod())) {
                     throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 사용된 멱등성 키입니다.");
                 }
+                // 재요청 시에도 주문의 결제 가능 시간을 확인한다.
+                if ("PENDING".equals(existing.getStatus())) validatePayableTransfer(order);
                 return toPaymentDTO(paymentRepository.findByPaymentId(existing.getPaymentId()).orElseThrow());
             }
             validateMaintenance();
@@ -272,6 +283,13 @@ public class PaymentService {
     // 결제 요청 및 최초 승인 전에 주문과 매물 마감, 티켓 소유권 및 회차를 확인한다.
     private void validatePayableTransfer(TransferOrder order) {
         TransferListing listing = transferListingRepository.findById(order.getListingId()).orElseThrow(this::transferNotFound);
+        if (transferListingRepository.existsByTicketIdAndStatusIn(listing.getTicketId(), List.of("CLOSED")))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 양도된 티켓입니다.");
+        if (listing.getSellerAgreedAt() == null || order.getBuyerAgreedAt() == null
+                || !TERMS_VERSION.equals(listing.getSellerTermsVersion())
+                || !TERMS_VERSION.equals(order.getBuyerTermsVersion())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "양도 거래 동의 내역을 확인할 수 없습니다.");
+        }
         Ticket ticket = ticketRepository.findById(listing.getTicketId()).orElseThrow(this::transferNotFound);
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         if (!"PENDING_PAYMENT".equals(order.getStatus()) || !"LOCKED".equals(listing.getStatus())
@@ -344,6 +362,7 @@ public class PaymentService {
         payment.setFailureCode(null);
         payment.setUpdatedAt(now);
         order.setStatus("PAID");
+        events.publishEvent(new com.stagelink.api.transfer.service.TransferService.PaidOrder(order.getTransferOrderId()));
         order.setUpdatedAt(now);
         savePaymentHistory(payment, "APPROVED", "PENDING", "APPROVED", null, now);
         TransferStatusHistory history = new TransferStatusHistory();
@@ -501,27 +520,8 @@ public class PaymentService {
         payment.setApprovedAt(approvedAt);
         payment.setFailureCode(null);
         payment.setUpdatedAt(now);
-        reservation.setStatus("CONFIRMED");
-        reservation.setConfirmedAt(now);
-        reservation.setUpdatedAt(now);
-        for (ReservationItem item : items) {
-            item.setStatus("VALID");
-            item.setUpdatedAt(now);
-        }
-        for (SessionSeat seat : seats) {
-            seat.setStatus("SOLD");
-            seat.setUpdatedAt(now);
-        }
-        paymentRepository.save(payment);
-        reservationRepository.save(reservation);
-        reservationItemRepository.saveAll(items);
-        sessionSeatRepository.saveAll(seats);
         savePaymentHistory(payment, "APPROVED", "PENDING", "APPROVED", null, now);
-
-        // 예매 상세(reservation_item) 1건당 모바일 티켓(ticket) 1건을 발급한다.
-        // 기존 TX3에 참여하므로 티켓 발급 실패 시 결제 승인 결과의 내부 DB 반영도 롤백된다.
-        ticketService.issueTickets(reservation, items);
-
+        confirmTickets(reservation, items, seats, now);
         paymentRepository.flush();
         return toPaymentDTO(payment);
     }
@@ -861,5 +861,88 @@ public class PaymentService {
         dto.setSuccessUrl(successUrl);
         dto.setFailUrl(failUrl);
         return dto;
+    }
+
+    // 무료 예매는 결제 행을 생성하지 않는다. 금액과 소유권은 DB에서 다시 확인한다.
+    public void confirmFree(Long id, Principal principal) {
+        writeTransaction().executeWithoutResult(status -> {
+            Reservation reservation = lockOwned(id, principal);
+            List<ReservationItem> items = reservationItemRepository.findByReservationIdOrderBySessionSeatIdAsc(id);
+            if (items.isEmpty() || items.stream().anyMatch(item ->
+                    item.getFaceAmount() - item.getDiscountAmount() + item.getBookingFeeAmount() != 0)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "무료 예매 대상이 아닙니다.");
+            }
+            if ("CONFIRMED".equals(reservation.getStatus())) return;
+            validatePayableReservation(reservation);
+            if (paymentRepository.findByReservationIdAndStatusIn(id, List.of("PENDING", "APPROVED")).isPresent())
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "진행 중인 결제를 확인해 주세요.");
+            List<SessionSeat> seats = lockAndValidateSeats(reservation, items);
+            confirmTickets(reservation, items, seats, LocalDateTime.now(ZoneOffset.UTC));
+        });
+    }
+
+    private Reservation lockOwned(Long id, Principal principal) {
+        Member member = findPaymentMember(principal, true);
+        return reservationRepository.findByReservationId(id)
+                .filter(r -> r.getMemberId().equals(member.getMemberId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "예매 주문을 찾을 수 없습니다."));
+    }
+
+    // 승인 요청이 시작된 결제는 좌석을 임의로 풀지 않는다.
+    public void releaseHold(Long id, Principal principal) {
+        writeTransaction().executeWithoutResult(status -> {
+            Reservation reservation = lockOwned(id, principal);
+            if ("CANCELLED".equals(reservation.getStatus())) return;
+            if (!"PENDING".equals(reservation.getStatus()))
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "선점 중인 예매만 해제할 수 있습니다.");
+            Payment payment = paymentRepository.findByReservationIdAndStatusIn(id, List.of("PENDING", "APPROVED")).orElse(null);
+            LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+            if (payment != null) {
+                if (!"PENDING".equals(payment.getStatus()) || payment.getProviderTransactionId() != null)
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "승인 결과 확인 중에는 해제할 수 없습니다.");
+                payment.setStatus("FAILED");
+                payment.setFailureCode("HOLD_RELEASED");
+                payment.setUpdatedAt(now);
+                savePaymentHistory(payment, "FAILED", "PENDING", "FAILED", "HOLD_RELEASED", now);
+            }
+            List<ReservationItem> items = reservationItemRepository.findByReservationIdOrderBySessionSeatIdAsc(id);
+            List<SessionSeat> seats = lockAndValidateSeats(reservation, items);
+            reservation.setStatus("CANCELLED");
+            reservation.setUpdatedAt(now);
+            items.forEach(item -> {
+                item.setStatus("CANCELLED");
+                item.setUpdatedAt(now);
+            });
+            seats.forEach(seat -> {
+                seat.setStatus("AVAILABLE");
+                seat.setUpdatedAt(now);
+            });
+        });
+    }
+
+    private void confirmTickets(Reservation reservation, List<ReservationItem> items,
+                                List<SessionSeat> seats, LocalDateTime now) {
+        reservation.setStatus("CONFIRMED");
+        reservation.setConfirmedAt(now);
+        reservation.setUpdatedAt(now);
+        for (ReservationItem item : items) {
+            item.setStatus("VALID");
+            item.setUpdatedAt(now);
+        }
+        for (SessionSeat seat : seats) {
+            seat.setStatus("SOLD");
+            seat.setUpdatedAt(now);
+        }
+
+        reservationRepository.save(reservation);
+        reservationItemRepository.saveAll(items);
+        sessionSeatRepository.saveAll(seats);
+
+
+        // 예매 상세(reservation_item) 1건당 모바일 티켓(ticket) 1건을 발급한다.
+        // 기존 TX3에 참여하므로 티켓 발급 실패 시 결제 승인 결과의 내부 DB 반영도 롤백된다.
+        ticketService.issueTickets(reservation, items);
+        notices.create(reservation.getMemberId(), "TICKET", "예매 및 티켓 발급 완료",
+                "예매 " + reservation.getReservationId() + " · 모바일 티켓 " + items.size() + "매를 발급했습니다.");
     }
 }

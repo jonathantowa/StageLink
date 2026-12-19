@@ -22,6 +22,7 @@ import java.time.ZoneOffset;
 public class MemberService implements UserDetailsService {
 
     private final MemberRepository memberRepository;
+    private final WithdrawalService withdrawalService;
     private final PasswordEncoder passwordEncoder;
 
     // 로그인 회원 정보 조회
@@ -103,7 +104,10 @@ public class MemberService implements UserDetailsService {
     @Transactional
     public void deleteMember(String loginId) {
 
-        Member member = findActiveMember(loginId);
+        Member member = memberRepository.findMemberByLoginId(loginId)
+                .filter(m -> "ACTIVE".equals(m.getStatus()) && "USER".equals(m.getRole()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "일반 회원만 탈퇴할 수 있습니다."));
+        withdrawalService.validateWithdrawal(member.getMemberId());
 
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
 

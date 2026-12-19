@@ -12,7 +12,10 @@ public class MemberReactController {
             "/signup",
             "/member",
             "/member/edit",
-            "/member/delete"
+            "/member/delete",
+            "/member/favorites", "/member/reviews", "/member/inquiries",
+            "/member/notifications/reservations", "/member/notifications/transfers",
+            "/member/notices", "/member/faq", "/member/contact"
     })
     public String memberView() {
         return "member/member_axiosreact";

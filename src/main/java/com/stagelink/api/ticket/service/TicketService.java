@@ -258,6 +258,7 @@ public class TicketService {
         // performance 및 performance_session 정보
         dto.setPerformanceId(performance.getPerformanceId().toString());
         dto.setPerformanceTitle(performance.getTitle());
+        dto.setPosterUrl(performance.getPosterUrl());
         dto.setSessionId(session.getSessionId().toString());
         dto.setStartsAt(session.getStartsAt());
 

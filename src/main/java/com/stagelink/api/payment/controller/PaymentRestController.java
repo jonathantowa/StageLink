@@ -142,4 +142,19 @@ public class PaymentRestController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(paymentService.selectTransferPayments(transferOrderId, principal));
     }
+
+    @PostMapping("/reservations/{reservationId}/free")
+    public ResponseEntity<Void> confirmFree(@PathVariable Long reservationId,
+            @RequestBody java.util.Map<String, Boolean> consent, Principal principal) {
+        if (!Boolean.TRUE.equals(consent.get("scheduleAgreed")))
+            return ResponseEntity.badRequest().build();
+        paymentService.confirmFree(reservationId, principal);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/reservations/{reservationId}/release")
+    public ResponseEntity<Void> releaseHold(@PathVariable Long reservationId, Principal principal) {
+        paymentService.releaseHold(reservationId, principal);
+        return ResponseEntity.noContent().build();
+    }
 }

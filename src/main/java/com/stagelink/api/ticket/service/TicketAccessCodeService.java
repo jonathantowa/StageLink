@@ -359,25 +359,7 @@ public class TicketAccessCodeService {
 
         // 티켓별 인증키와 현재 시간 구간을 이용하여
         // HMAC-SHA256 기반의 동적 QR 서명을 생성한다.
-        String qrPayload =
-                "STAGELINK-QR-V1"
-                        + ":" + ticket.getTicketId()
-                        + ":" + accessCode.getCodeVersion()
-                        + ":" + timeWindow;
-
-        SecretKeySpec qrKey =
-                new SecretKeySpec(ticketKey, "HmacSHA256");
-
-        byte[] signature = createHmac(qrKey, qrPayload);
-
-        // QR에 포함되는 서명은 URL-safe Base64 형식으로 변환한다.
-        String encodedSignature = Base64.getUrlEncoder()
-                .withoutPadding()
-                .encodeToString(signature);
-
-        // 티켓 식별정보, 발급 버전, 시간 구간, 인증 서명을 결합한다.
-        // 향후 현장 입장 처리 시 각 정보를 분리하여 검증할 수 있다.
-        String qrToken = qrPayload + ":" + encodedSignature;
+        String qrToken = createQrToken(ticket, accessCode, ticketKey, timeWindow);
 
         TicketAccessCodeDTO dto = new TicketAccessCodeDTO();
 
@@ -515,5 +497,42 @@ public class TicketAccessCodeService {
                     e
             );
         }
+    }
+
+    // 발급과 검증이 동일한 형식과 시간 구간을 사용한다.
+    private String createQrToken(Ticket ticket, TicketAccessCode accessCode, byte[] ticketKey, long timeWindow) {
+        String qrPayload =
+                "STAGELINK-QR-V1"
+                        + ":" + ticket.getTicketId()
+                        + ":" + accessCode.getCodeVersion()
+                        + ":" + timeWindow;
+
+        SecretKeySpec qrKey =
+                new SecretKeySpec(ticketKey, "HmacSHA256");
+
+        byte[] signature = createHmac(qrKey, qrPayload);
+
+        // QR에 포함되는 서명은 URL-safe Base64 형식으로 변환한다.
+        String encodedSignature = Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(signature);
+
+        // 티켓 식별정보, 발급 버전, 시간 구간, 인증 서명을 결합한다.
+        // 향후 현장 입장 처리 시 각 정보를 분리하여 검증할 수 있다.
+        return qrPayload + ":" + encodedSignature;
+
+    }
+
+    // 티켓 잠금 후 현재 소유자와 활성 발급 버전으로 검증한다.
+    public TicketAccessCode validateAccessCode(Ticket ticket, String token) {
+        TicketAccessCode code = ticketAccessCodeRepository.findByTicketIdAndStatus(ticket.getTicketId(), "ACTIVE")
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "활성 입장 코드가 없습니다."));
+        byte[] key = createTicketKey(ticket, code.getCodeVersion());
+        long window = Math.floorDiv(Instant.now().getEpochSecond(), refreshIntervalSeconds);
+        String expected = createQrToken(ticket, code, key, window);
+        if (!"ACTIVE".equals(ticket.getStatus()) || !createSha256Hash(key).equals(code.getTokenHash())
+                || !MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8)))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "유효하지 않거나 만료된 QR입니다.");
+        return code;
     }
 }

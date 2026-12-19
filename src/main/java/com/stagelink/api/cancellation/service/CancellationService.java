@@ -7,7 +7,41 @@ import com.stagelink.api.cancellation.repository.CancellationFeeRuleRepository;
 import com.stagelink.api.cancellation.repository.CancellationPolicyRepository;
 import com.stagelink.api.transfer.dto.TransferPreviewDTO;
 
+import com.stagelink.api.cancellation.dto.CancellationDTO;
+import com.stagelink.api.cancellation.dto.CancellationItemDTO;
+import com.stagelink.api.cancellation.dto.RefundDTO;
+import com.stagelink.api.cancellation.entity.Cancellation;
+import com.stagelink.api.cancellation.repository.CancellationRepository;
+import com.stagelink.api.cancellation.repository.CancellationItemRepository;
+import com.stagelink.api.cancellation.repository.RefundRepository;
+import com.stagelink.api.member.repository.MemberRepository;
+import com.stagelink.api.reservation.repository.ReservationRepository;
+
+import com.stagelink.api.cancellation.dto.CancellationRequestDTO;
+import com.stagelink.api.cancellation.entity.CancellationItem;
+import com.stagelink.api.cancellation.entity.Refund;
+import com.stagelink.api.reservation.entity.Reservation;
+import com.stagelink.api.reservation.entity.ReservationItem;
+import com.stagelink.api.reservation.repository.ReservationItemRepository;
+import com.stagelink.api.reservation.repository.SessionSeatRepository;
+import com.stagelink.api.ticket.entity.Ticket;
+import com.stagelink.api.ticket.repository.TicketRepository;
+import com.stagelink.api.ticket.repository.TicketAccessCodeRepository;
+import com.stagelink.api.transfer.repository.TicketTransferHistoryRepository;
+import com.stagelink.api.transfer.repository.TransferListingRepository;
+import com.stagelink.api.transfer.repository.TransferOrderRepository;
+import com.stagelink.api.transfer.repository.TransferStatusHistoryRepository;
+import com.stagelink.api.transfer.entity.TransferStatusHistory;
+import com.stagelink.api.payment.repository.PaymentRepository;
+import com.stagelink.api.performance.repository.PerformanceSessionRepository;
+import com.stagelink.api.performance.entity.PerformanceSession;
+import com.stagelink.api.notification.service.NotificationService;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -30,6 +64,7 @@ import java.util.List;
 // 사용 테이블:
 // 1. cancellation_policy
 // 2. cancellation_fee_rule
+// 3. cancellation, cancellation_item, refund (본인 예매 내역 조회)
 //
 // 21회차에서는 예상 환불금액과 권장 양도 마감 시각만 계산한다.
 // 실제 예매 취소, 결제 취소 및 환불은 24회차에서 구현한다.
@@ -39,6 +74,23 @@ import java.util.List;
 @RequiredArgsConstructor
 public class CancellationService {
 
+    private final ReservationItemRepository items;
+    private final SessionSeatRepository seats;
+    private final TicketRepository tickets;
+    private final TicketAccessCodeRepository codes;
+    private final TicketTransferHistoryRepository transfers;
+    private final TransferListingRepository listings;
+    private final TransferOrderRepository orders;
+    private final TransferStatusHistoryRepository history;
+    private final PaymentRepository payments;
+    private final PerformanceSessionRepository sessions;
+    private final NotificationService notifications;
+    private final EntityManager entityManager;
+    private final MemberRepository memberRepository;
+    private final ReservationRepository reservationRepository;
+    private final CancellationRepository cancellationRepository;
+    private final CancellationItemRepository cancellationItemRepository;
+    private final RefundRepository refundRepository;
     private final CancellationPolicyRepository cancellationPolicyRepository;
     private final CancellationFeeRuleRepository cancellationFeeRuleRepository;
 
@@ -570,5 +622,325 @@ public class CancellationService {
         return first.isBefore(second)
                 ? first
                 : second;
+    }
+
+    // 로그인 회원의 원예매에 연결된 취소 이력만 조회한다.
+    // 양도로 취득한 티켓의 환불은 원예매자에게 공개하지 않는다.
+    @Transactional(readOnly = true)
+    public List<CancellationDTO> selectCancellations(String loginId, Long reservationId) {
+        Long memberId = findActiveMemberId(loginId);
+        reservationRepository.findByReservationIdAndMemberId(reservationId, memberId)
+                .orElseThrow(this::notFound);
+
+        return cancellationRepository.findByReservationIdOrderByCancellationIdDesc(reservationId)
+                .stream()
+                .map(this::toCancellationDTO)
+                .toList();
+    }
+
+    // 부분 취소에 포함된 예매 상세별 환불 기준 금액과 취소 수수료를 조회한다.
+    @Transactional(readOnly = true)
+    public List<CancellationItemDTO> selectCancellationItems(String loginId, Long cancellationId) {
+        validateCancellationOwner(loginId, cancellationId);
+        return cancellationItemRepository.findByCancellationIdOrderByReservationItemIdAsc(cancellationId)
+                .stream()
+                .map(item -> new CancellationItemDTO(
+                        item.getCancellationItemId().toString(),
+                        item.getCancellationId().toString(),
+                        item.getReservationItemId().toString(),
+                        item.getRefundableBaseAmount(),
+                        item.getCancelFeeAmount(),
+                        toInstant(item.getCreatedAt())
+                ))
+                .toList();
+    }
+
+    // 무료 예매 등 환불 대상 금액이 없는 경우 빈 목록을 반환한다.
+    @Transactional(readOnly = true)
+    public List<RefundDTO> selectRefunds(String loginId, Long cancellationId) {
+        validateCancellationOwner(loginId, cancellationId);
+        return refundRepository.findByCancellationIdOrderByRefundIdAsc(cancellationId)
+                .stream()
+                .map(refund -> new RefundDTO(
+                        refund.getRefundId().toString(),
+                        refund.getRefundNo(),
+                        refund.getCancellationId().toString(),
+                        refund.getPaymentId().toString(),
+                        refund.getAmount(),
+                        refund.getStatus(),
+                        refund.getFailureCode(),
+                        refund.getCompletedAt() == null ? null : toInstant(refund.getCompletedAt()),
+                        toInstant(refund.getCreatedAt()),
+                        toInstant(refund.getUpdatedAt())
+                ))
+                .toList();
+    }
+
+    private Long findActiveMemberId(String loginId) {
+        return memberRepository.findByLoginIdAndStatus(loginId, "ACTIVE")
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."))
+                .getMemberId();
+    }
+
+    private void validateCancellationOwner(String loginId, Long cancellationId) {
+        Long memberId = findActiveMemberId(loginId);
+        Cancellation cancellation = cancellationRepository.findById(cancellationId)
+                .orElseThrow(this::notFound);
+        if (cancellation.getReservationId() == null) throw notFound();
+        reservationRepository.findByReservationIdAndMemberId(cancellation.getReservationId(), memberId)
+                .orElseThrow(this::notFound);
+    }
+
+    private ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "예매 또는 취소 내역을 찾을 수 없습니다.");
+    }
+
+    private CancellationDTO toCancellationDTO(Cancellation cancellation) {
+        CancellationDTO dto = new CancellationDTO();
+        dto.setCancellationId(cancellation.getCancellationId().toString());
+        dto.setCancellationNo(cancellation.getCancellationNo());
+        dto.setReservationId(cancellation.getReservationId().toString());
+        dto.setReasonCode(cancellation.getReasonCode());
+        dto.setStatus(cancellation.getStatus());
+        if (cancellation.getCompletedAt() != null) {
+            dto.setCompletedAt(toInstant(cancellation.getCompletedAt()));
+        }
+        dto.setCreatedAt(toInstant(cancellation.getCreatedAt()));
+        dto.setUpdatedAt(toInstant(cancellation.getUpdatedAt()));
+        return dto;
+    }
+
+    // 예매 상세별 금액을 먼저 계산하고 선택한 티켓의 결과만 합산한다.
+    public record Quote(String reservationItemId, long baseAmount, long fee, long refundAmount) {}
+
+    private ResponseStatusException conflict(String message) {
+        return new ResponseStatusException(HttpStatus.CONFLICT, message);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Quote> previewCancellation(String loginId, Long id, List<String> selected) {
+        Reservation booking = reservationRepository.findByReservationIdAndMemberId(id, findActiveMemberId(loginId))
+                .orElseThrow(this::notFound);
+        return quote(booking, selected, false);
+    }
+
+    private List<Quote> quote(Reservation booking, List<String> selected, boolean lock) {
+        if (!List.of("CONFIRMED", "PARTIALLY_CANCELLED").contains(booking.getStatus())
+                || selected == null || selected.isEmpty() || selected.stream().distinct().count() != selected.size())
+            throw conflict("취소할 티켓을 다시 선택해 주세요.");
+        var session = sessions.findById(booking.getSessionId()).orElseThrow(this::notFound);
+        if (List.of("DRAFT", "CANCELLED", "COMPLETED").contains(session.getStatus())) throw notFound();
+        var rows = items.findByReservationIdOrderBySessionSeatIdAsc(booking.getReservationId()).stream()
+                .filter(i -> selected.contains(i.getReservationItemId().toString())).toList();
+        if (rows.size() != selected.size()) throw notFound();
+        var issued = tickets.findByReservationItemIdInOrderByTicketIdAsc(rows.stream().map(ReservationItem::getReservationItemId).toList());
+        if (issued.size() != rows.size()) throw conflict("발급된 티켓을 확인해 주세요.");
+        for (Ticket ticket : issued) {
+            if (lock) entityManager.refresh(ticket, LockModeType.PESSIMISTIC_WRITE);
+            if (!booking.getMemberId().equals(ticket.getOwnerMemberId()) || !"ACTIVE".equals(ticket.getStatus())
+                    || !transfers.findByTicketIdOrderByOccurredAtDescEventIdDesc(ticket.getTicketId()).isEmpty())
+                throw conflict("양도 중이거나 양도·사용이 완료된 티켓은 취소할 수 없습니다.");
+        }
+        Instant now = Instant.now();
+        return rows.stream().map(item -> {
+            if (!"VALID".equals(item.getStatus())) throw conflict("취소할 수 없는 예매 상세입니다.");
+            long base = item.getFaceAmount() - item.getDiscountAmount();
+            TransferPreviewDTO preview = new TransferPreviewDTO();
+            applyRefundPreview(preview, booking.getCancelPolicyId(), base, booking.getConfirmedAt(),
+                    session.getStartsAt(), session.getCancelClosesAt(), now);
+            if (!Boolean.TRUE.equals(preview.getCancellable())) throw conflict("취소 가능 시간이 지났습니다.");
+            return new Quote(item.getReservationItemId().toString(), base,
+                    preview.getCurrentCancelFeeAmount(), preview.getCurrentRefundAmount());
+        }).toList();
+    }
+
+    @Transactional
+    public CancellationDTO requestCancellation(String loginId, Long id, CancellationRequestDTO request) {
+        Long owner = findActiveMemberId(loginId);
+        var booking = reservationRepository.findLockedByReservationId(id)
+                .filter(r -> owner.equals(r.getMemberId())).orElseThrow(this::notFound);
+        var old = cancellationRepository.findByIdempotencyKey(request.getIdempotencyKey());
+        if (old.isPresent()) {
+            Cancellation saved = old.get();
+            var prior = cancellationItemRepository.findByCancellationIdOrderByReservationItemIdAsc(saved.getCancellationId())
+                    .stream().map(i -> i.getReservationItemId().toString()).sorted().toList();
+            if (!id.equals(saved.getReservationId()) || !owner.equals(saved.getRequestedBy())
+                    || !"USER_REQUEST".equals(saved.getReasonCode())
+                    || !prior.equals(request.getReservationItemIds().stream().sorted().toList()))
+                throw conflict("다른 취소에 사용된 요청 번호입니다.");
+            return toCancellationDTO(saved);
+        }
+        List<Quote> selected = quote(booking, request.getReservationItemIds(), true);
+        Cancellation result = complete(booking, null, owner, owner, selected, "USER_REQUEST",
+                request.getReasonDetail(), request.getIdempotencyKey());
+        updateBooking(booking);
+        return toCancellationDTO(result);
+    }
+
+    private void updateBooking(Reservation booking) {
+        boolean remaining = items.findByReservationIdOrderBySessionSeatIdAsc(booking.getReservationId())
+                .stream().anyMatch(i -> "VALID".equals(i.getStatus()));
+        booking.setStatus(remaining ? "PARTIALLY_CANCELLED" : "CANCELLED");
+        booking.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
+    }
+
+    // 모의 환불, 티켓 무효화, 좌석 반환과 알림 등록을 동일 트랜잭션에서 처리한다.
+    private Cancellation complete(Reservation booking, Long orderId, Long actor, Long owner,
+                                  List<Quote> selected, String reason, String detail, String key) {
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        Cancellation row = new Cancellation();
+        row.setCancellationNo(UUID.randomUUID().toString());
+        if (orderId == null) row.setReservationId(booking.getReservationId());
+        else row.setTransferOrderId(orderId);
+        row.setRequestedBy(actor);
+        row.setReasonCode(reason);
+        row.setReasonDetail(detail);
+        row.setIdempotencyKey(key);
+        row.setStatus("COMPLETED");
+        row.setCreatedAt(now);
+        row.setUpdatedAt(now);
+        row.setCompletedAt(now);
+        cancellationRepository.save(row);
+        long amount = 0;
+        for (Quote q : selected) {
+            Long itemId = Long.valueOf(q.reservationItemId());
+            var item = items.findById(itemId).orElseThrow(this::notFound);
+            var ticket = tickets.findByReservationItemId(itemId).orElseThrow(this::notFound);
+            if (!owner.equals(ticket.getOwnerMemberId()) || !"VALID".equals(item.getStatus()))
+                throw conflict("소유자가 변경되었거나 이미 취소되었습니다.");
+            CancellationItem part = new CancellationItem();
+            part.setCancellationId(row.getCancellationId());
+            part.setReservationItemId(itemId);
+            part.setRefundableBaseAmount(q.baseAmount());
+            part.setCancelFeeAmount(q.fee());
+            part.setCreatedAt(now);
+            cancellationItemRepository.save(part);
+            item.setStatus("CANCELLED");
+            item.setUpdatedAt(now);
+            ticket.setStatus("VOID");
+            ticket.setUpdatedAt(now);
+            codes.findByTicketIdAndStatus(ticket.getTicketId(), "ACTIVE").ifPresent(code -> {
+                code.setStatus("REVOKED");
+                code.setRevokedAt(now);
+            });
+            var seat = seats.findLockedBySessionSeatId(item.getSessionSeatId()).orElseThrow(this::notFound);
+            if (!"SOLD".equals(seat.getStatus())) throw conflict("판매 좌석 상태를 확인해 주세요.");
+            seat.setStatus("USER_REQUEST".equals(reason) ? "AVAILABLE" : "BLOCKED");
+            seat.setUpdatedAt(now);
+            amount += q.refundAmount();
+        }
+        if (amount > 0) {
+            var approved = List.of("APPROVED");
+            var payment = (orderId == null
+                    ? payments.findByReservationIdAndStatusIn(booking.getReservationId(), approved)
+                    : payments.findByTransferOrderIdAndStatusIn(orderId, approved))
+                    .filter(p -> owner.equals(p.getPayerMemberId()))
+                    .orElseThrow(() -> conflict("승인된 결제를 확인해 주세요."));
+            entityManager.refresh(payment, LockModeType.PESSIMISTIC_WRITE);
+            long reserved = refundRepository.findByPaymentId(payment.getPaymentId()).stream()
+                    .filter(r -> !"FAILED".equals(r.getStatus())).mapToLong(Refund::getAmount).sum();
+            if (!"APPROVED".equals(payment.getStatus()) || amount > payment.getAmount() - reserved)
+                throw conflict("결제 잔액을 초과한 환불입니다.");
+            Refund refund = new Refund();
+            refund.setRefundNo(UUID.randomUUID().toString());
+            refund.setIdempotencyKey("REFUND-" + row.getCancellationId());
+            refund.setPaymentId(payment.getPaymentId());
+            refund.setCancellationId(row.getCancellationId());
+            refund.setAmount(amount);
+            refund.setStatus("COMPLETED");
+            refund.setCreatedAt(now);
+            refund.setUpdatedAt(now);
+            refund.setCompletedAt(now);
+            refundRepository.save(refund);
+        }
+        notifications.create(owner, amount > 0 ? "REFUND" : "CANCELLATION", "티켓 취소 완료",
+                "취소 " + selected.size() + "매 · 모의 환불 " + amount + "원 · 취소 번호 " + row.getCancellationNo());
+        return row;
+    }
+
+    // 일정 변경 시 기존 회차를 종료하고 변경 회차는 별도로 등록한다.
+    // 예매 당시 일정은 덮어쓰지 않는다. 미확정 승인 건은 중복 환불을 막기 위해 먼저 확인한다.
+    @Transactional
+    public int cancelSession(String loginId, Long sessionId, String reason, String detail) {
+        var actor = memberRepository.findByLoginIdAndStatus(loginId, "ACTIVE")
+                .filter(m -> "ADMIN".equals(m.getRole())).orElseThrow(this::notFound);
+        if (!List.of("SCHEDULE_CHANGE", "PERFORMANCE_CANCELLED").contains(reason)
+                || detail == null || detail.isBlank() || detail.length() > 300)
+            throw conflict("변경 사유와 안내 문구를 확인해 주세요.");
+        PerformanceSession session = sessions.findLockedBySessionId(sessionId).orElseThrow(this::notFound);
+        if ("CANCELLED".equals(session.getStatus())) return 0;
+        if (!session.getStartsAt().isAfter(LocalDateTime.now(ZoneOffset.UTC))) throw conflict("이미 시작된 회차입니다.");
+        session.setStatus("CANCELLED");
+        session.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
+        int count = 0;
+        var ids = reservationRepository.findBySessionIdIn(List.of(sessionId)).stream()
+                .map(Reservation::getReservationId).sorted().toList();
+        for (Long id : ids) {
+            Reservation booking = reservationRepository.findLockedByReservationId(id).orElseThrow(this::notFound);
+            entityManager.refresh(booking, LockModeType.PESSIMISTIC_WRITE);
+            if ("PENDING".equals(booking.getStatus())) throw conflict("선점 또는 결제 대기 건이 있습니다. 만료 후 다시 확인해 주세요.");
+            if (!List.of("CONFIRMED", "PARTIALLY_CANCELLED").contains(booking.getStatus())) continue;
+            for (var item : items.findByReservationIdOrderBySessionSeatIdAsc(id)) {
+                if (!"VALID".equals(item.getStatus())) continue;
+                Ticket ticket = tickets.findByReservationItemId(item.getReservationItemId()).orElseThrow(this::notFound);
+                entityManager.refresh(ticket, LockModeType.PESSIMISTIC_WRITE);
+                if ("LOCKED".equals(ticket.getStatus())) cancelListing(ticket, actor.getMemberId(), reason);
+                if (!"ACTIVE".equals(ticket.getStatus())) throw conflict("사용되었거나 상태 확인이 필요한 티켓이 있습니다.");
+                Long owner = ticket.getOwnerMemberId();
+                Long orderId = null;
+                long amount = item.getFaceAmount() - item.getDiscountAmount() + item.getBookingFeeAmount();
+                var events = transfers.findByTicketIdOrderByOccurredAtDescEventIdDesc(ticket.getTicketId());
+                if (!events.isEmpty()) {
+                    var last = orders.findById(events.getFirst().getTransferOrderId())
+                            .filter(o -> owner.equals(o.getBuyerId()) && "COMPLETED".equals(o.getStatus()))
+                            .orElseThrow(this::notFound);
+                    orderId = last.getTransferOrderId();
+                    amount = last.getSaleAmount() + last.getBuyerFeeAmount() + last.getReissueFeeAmount();
+                } else if (!booking.getMemberId().equals(owner)) throw notFound();
+                notifications.create(owner, "CANCELLATION",
+                        "SCHEDULE_CHANGE".equals(reason) ? "공연 일정 변경 안내" : "공연 취소 안내",
+                        "회차 " + sessionId + " · " + detail + " · 수수료 없이 자동 취소됩니다.");
+                complete(booking, orderId, actor.getMemberId(), owner,
+                        List.of(new Quote(item.getReservationItemId().toString(), amount, 0, amount)),
+                        reason, detail, "SESSION-" + sessionId + "-" + ticket.getTicketId());
+                count++;
+            }
+            updateBooking(booking);
+        }
+        return count;
+    }
+
+    private void cancelListing(Ticket ticket, Long actor, String reason) {
+        var listing = listings.findByTicketIdAndStatusIn(ticket.getTicketId(), List.of("LOCKED", "OPEN"))
+                .orElseThrow(this::notFound);
+        entityManager.refresh(listing, LockModeType.PESSIMISTIC_WRITE);
+        var now = LocalDateTime.now(ZoneOffset.UTC);
+        var active = orders.findLockedByListingIdAndStatusIn(listing.getListingId(),
+                List.of("PENDING_ACCEPTANCE", "PENDING_PAYMENT", "PAID"));
+        if (active.isPresent()) {
+            var order = active.get();
+            if ("PAID".equals(order.getStatus()) || payments.findByTransferOrderIdAndStatusIn(
+                    order.getTransferOrderId(), List.of("PENDING", "APPROVED")).isPresent())
+                throw conflict("승인 여부를 확인해야 하는 양도 결제가 있습니다.");
+            recordClosure(null, order.getTransferOrderId(), order.getStatus(), actor, reason, now);
+            order.setStatus("CANCELLED");
+            order.setUpdatedAt(now);
+        }
+        recordClosure(listing.getListingId(), null, listing.getStatus(), actor, reason, now);
+        listing.setStatus("CANCELLED");
+        listing.setUpdatedAt(now);
+        ticket.setStatus("ACTIVE");
+    }
+
+    private void recordClosure(Long listingId, Long orderId, String from, Long actor, String reason, LocalDateTime now) {
+        TransferStatusHistory event = new TransferStatusHistory();
+        event.setListingId(listingId);
+        event.setTransferOrderId(orderId);
+        event.setFromStatus(from);
+        event.setToStatus("CANCELLED");
+        event.setReasonCode(reason);
+        event.setOccurredAt(now);
+        event.setActorId(actor);
+        history.save(event);
     }
 }

@@ -1,6 +1,12 @@
 package com.stagelink.api.transfer.service;
 
 import com.stagelink.api.transfer.dto.*;
+import com.stagelink.api.payment.service.SettlementAccountService;
+import com.stagelink.api.payment.service.SettlementService;
+import com.stagelink.api.notification.service.NotificationService;
+import com.stagelink.api.ticket.service.TicketAccessCodeService;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.event.TransactionalEventListener;
 import com.stagelink.api.transfer.entity.*;
 import com.stagelink.api.transfer.repository.*;
 import com.stagelink.api.cancellation.service.CancellationService;
@@ -40,16 +46,35 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class TransferService {
+
+    private final SettlementAccountService settlementAccounts;
+    private final SettlementService settlements;
+    private final TicketAccessCodeService codes;
+    private final TicketTransferHistoryRepository transfers;
+    private final NotificationService notices;
+    private final ApplicationEventPublisher events;
+
+    public record PaidOrder(Long id) {}
+
+    public static final String TERMS_VERSION = "1.2";
+
+    private void requireConsent(Boolean agreed, java.util.Set<String> items, String version) {
+        if (!Boolean.TRUE.equals(agreed) || !TERMS_VERSION.equals(version)
+                || !java.util.Set.of("TERMS", "RIGHTS", "REFUND", "SCHEDULE").equals(items))
+            throw error(HttpStatus.BAD_REQUEST, "양도 조건을 다시 확인하고 동의해 주세요.");
+    }
     private final TransferPolicyRepository transferPolicyRepository;
     private final TransferListingRepository transferListingRepository;
     private final TransferOrderRepository transferOrderRepository;
     private final TransferStatusHistoryRepository transferStatusHistoryRepository;
     private final TicketRepository ticketRepository;
     private final MemberRepository memberRepository;
+    private final com.stagelink.api.member.service.RestrictionService restrictions;
     private final ReservationItemRepository reservationItemRepository;
     private final ReservationRepository reservationRepository;
     private final PerformanceSessionRepository performanceSessionRepository;
     private final PerformanceRepository performanceRepository;
+    private final CategoryRepository categoryRepository;
     private final VenueRepository venueRepository;
     private final SessionSeatRepository sessionSeatRepository;
     private final SeatRepository seatRepository;
@@ -82,8 +107,10 @@ public class TransferService {
     // 티켓 LOCKED 변경을 동일 트랜잭션으로 처리하여 부분 저장을 방지한다.
     @Transactional
     public TransferListingDTO register(String loginId, TransferListingRequestDTO request) {
-        Member seller = member(loginId);
-        Ticket ticket = ticketRepository.findLockedByTicketId(Long.valueOf(request.getTicketId())).orElseThrow();
+        Member seller = transferMember(loginId);
+        requireConsent(request.getAgreed(), request.getAgreedItems(), request.getTermsVersion());
+        settlementAccounts.requireVerified(seller.getMemberId());
+        Ticket ticket = ticketRepository.findLockedByTicketId(Long.valueOf(request.getTicketId())).orElseThrow(() -> error(HttpStatus.NOT_FOUND, "티켓을 찾을 수 없습니다."));
         entityManager.refresh(ticket, LockModeType.PESSIMISTIC_WRITE);
         if (!seller.getMemberId().equals(ticket.getOwnerMemberId()))
             throw error(HttpStatus.FORBIDDEN, "본인 티켓만 양도할 수 있습니다.");
@@ -101,6 +128,9 @@ public class TransferService {
             throw error(HttpStatus.BAD_REQUEST, "양도 마감 시각이 허용 범위를 벗어났습니다.");
         Long buyerId = null;
         if ("DESIGNATED".equals(request.getMatchingType())) {
+            // 지정 양도는 현재 소유자의 취득 금액으로만 등록한다. 구매 수수료는 포함하지 않는다.
+            if (price != preview.getAcquisitionAmount())
+                throw error(HttpStatus.BAD_REQUEST, "지정 양도는 실구매가로만 등록할 수 있습니다.");
             if (!"Y".equals(policy.getAllowDesignated()) || request.getDesignatedLoginId() == null)
                 throw error(HttpStatus.BAD_REQUEST, "지정 양도 대상 또는 정책을 확인해 주세요.");
             buyerId = memberRepository.findByLoginIdAndStatus(request.getDesignatedLoginId(), "ACTIVE")
@@ -115,6 +145,8 @@ public class TransferService {
         listing.setPolicyId(Long.valueOf(policy.getPolicyId())); listing.setMatchingType(request.getMatchingType());
         listing.setDesignatedMemberId(buyerId); listing.setPriceCapAmount(preview.getPriceCapAmount());
         listing.setAskingPrice(price); listing.setStatus("OPEN"); listing.setExpiresAt(utc(request.getExpiresAt()));
+        listing.setSellerAgreedAt(time);
+        listing.setSellerTermsVersion(request.getTermsVersion());
         listing.setCreatedAt(time); listing.setUpdatedAt(time);
         listing = transferListingRepository.save(listing);
         history(listing.getListingId(), null, null, "OPEN", "REGISTERED", seller.getMemberId(), time);
@@ -169,7 +201,7 @@ public class TransferService {
     // 공개 구매: 티켓 → 매물 → 주문 순서로 잠그고 중복 구매를 방지한다.
     @Transactional
     public TransferOrderDTO purchase(String loginId, TransferPurchaseRequestDTO request) {
-        Long buyerId = member(loginId).getMemberId();
+        Long buyerId = transferMember(loginId).getMemberId();
         Long listingId = Long.valueOf(request.getListingId());
         TransferListing initial = transferListingRepository.findById(listingId)
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "양도 매물을 찾을 수 없습니다."));
@@ -198,19 +230,23 @@ public class TransferService {
         order.setSellerFeeAmount(0L); order.setReissueFeeAmount(0L);
         order.setExpiresAt(calculatePaymentDeadline(listing, now));
         order.setCreatedAt(now); order.setUpdatedAt(now);
+        requirePurchaseConsent(listing, request.getAgreed(), request.getAgreedItems(), request.getTermsVersion());
+        order.setBuyerAgreedAt(now);
+        order.setBuyerTermsVersion(request.getTermsVersion());
         order.setIdempotencyKey(request.getIdempotencyKey());
         String next = saleAmount + buyerFeeAmount == 0L ? "PAID" : "PENDING_PAYMENT";
         order.setStatus(next); order = transferOrderRepository.save(order);
         listing.setStatus("LOCKED"); listing.setUpdatedAt(now);
         history(listingId, null, "OPEN", "LOCKED", "PURCHASE_REQUESTED", buyerId, now);
         history(null, order.getTransferOrderId(), null, next, "PURCHASE_REQUESTED", buyerId, now);
+        if ("PAID".equals(next)) events.publishEvent(new PaidOrder(order.getTransferOrderId()));
         return orderDTO(order);
     }
 
     // 지정 양도: 기존 주문만 수락/거절하며 상태 변경과 이력을 함께 저장한다.
     @Transactional
     public TransferOrderDTO decide(String loginId, Long transferOrderId, TransferDecisionRequestDTO request) {
-        Long buyerId = member(loginId).getMemberId();
+        Long buyerId = ("ACCEPT".equals(request.getDecision()) ? transferMember(loginId) : member(loginId)).getMemberId();
         TransferOrder initialOrder = transferOrderRepository.findById(transferOrderId)
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "양도 주문을 찾을 수 없습니다."));
         TransferListing initial = transferListingRepository.findById(initialOrder.getListingId()).orElseThrow();
@@ -241,12 +277,16 @@ public class TransferService {
             history(listing.getListingId(), null, "OPEN", "CANCELLED", "DESIGNATED_DECLINED", buyerId, now);
             return orderDTO(order);
         }
+        requirePurchaseConsent(listing, request.getAgreed(), request.getAgreedItems(), request.getTermsVersion());
+        order.setBuyerAgreedAt(now);
+        order.setBuyerTermsVersion(request.getTermsVersion());
         long total = order.getSaleAmount() + order.getBuyerFeeAmount() + order.getReissueFeeAmount();
         String next = total == 0L ? "PAID" : "PENDING_PAYMENT";
         order.setStatus(next); order.setAcceptedAt(now); order.setUpdatedAt(now);
         order.setExpiresAt(calculatePaymentDeadline(listing, now));
         listing.setStatus("LOCKED"); listing.setUpdatedAt(now);
         history(null, transferOrderId, "PENDING_ACCEPTANCE", next, "DESIGNATED_ACCEPTED", buyerId, now);
+        if ("PAID".equals(next)) events.publishEvent(new PaidOrder(order.getTransferOrderId()));
         history(listing.getListingId(), null, "OPEN", "LOCKED", "DESIGNATED_ACCEPTED", buyerId, now);
         return orderDTO(order);
     }
@@ -271,7 +311,16 @@ public class TransferService {
     }
 
     // 잠금 이후 티켓, 매물, 원예매 및 회차 상태를 재검증한다.
+    private void requirePurchaseConsent(TransferListing listing, Boolean agreed, java.util.Set<String> items, String version) {
+        requireConsent(agreed, items, version);
+        if (listing.getSellerAgreedAt() == null || !TERMS_VERSION.equals(listing.getSellerTermsVersion()))
+            throw error(HttpStatus.CONFLICT, "판매자의 최신 양도 약관 동의가 필요합니다.");
+    }
+
     private void validatePurchasable(Ticket ticket, TransferListing listing, LocalDateTime now) {
+        // 거래가 완료된 티켓은 기존에 등록된 매물로도 재양도할 수 없다.
+        if (transferListingRepository.existsByTicketIdAndStatusIn(ticket.getTicketId(), List.of("CLOSED")))
+            throw error(HttpStatus.CONFLICT, "양도받은 티켓은 다시 양도할 수 없습니다.");
         if (!"OPEN".equals(listing.getStatus()) || !listing.getExpiresAt().isAfter(now))
             throw error(HttpStatus.CONFLICT, "현재 구매할 수 없는 양도 매물입니다.");
         if (!ticket.getTicketId().equals(listing.getTicketId())
@@ -295,6 +344,7 @@ public class TransferService {
     // 거래 금액 스냅샷을 DTO로 변환하며 멱등성 키는 노출하지 않는다.
     private TransferOrderDTO orderDTO(TransferOrder order) {
         TransferOrderDTO dto = new TransferOrderDTO();
+        dto.setListing(listingDTO(transferListingRepository.findById(order.getListingId()).orElseThrow(), true));
         dto.setTransferOrderId(id(order.getTransferOrderId())); dto.setOrderNo(order.getOrderNo());
         dto.setListingId(id(order.getListingId())); dto.setBuyerId(id(order.getBuyerId()));
         dto.setSaleAmount(order.getSaleAmount()); dto.setBuyerFeeAmount(order.getBuyerFeeAmount());
@@ -491,12 +541,13 @@ public class TransferService {
                     && List.of("CONFIRMED", "PARTIALLY_CANCELLED").contains(reservation.getStatus())
                     && !List.of("CANCELLED", "COMPLETED", "DRAFT").contains(session.getStatus())
                     && !now.isBefore(instant(policy.getOpensAt())) && now.isBefore(cutoff)
-                    && completed.size() < policy.getMaxTransferCount()
+                    && completed.isEmpty() && policy.getMaxTransferCount() > 0
                     && ("Y".equals(policy.getAllowFree()) || (acquisition > 0 && "Y".equals(policy.getAllowPaid())))
                     && !transferListingRepository.existsByTicketIdAndStatusIn(ticket.getTicketId(), ACTIVE_LISTINGS);
             dto.setTransferable(allowed);
         }
-        if (!dto.getTransferable()) dto.setUnavailableReason("티켓 상태 또는 양도 정책상 등록할 수 없습니다.");
+        if (!completed.isEmpty()) dto.setUnavailableReason("양도받은 티켓은 다시 양도할 수 없습니다.");
+        else if (!dto.getTransferable()) dto.setUnavailableReason("티켓 상태 또는 양도 정책상 등록할 수 없습니다.");
         dto.setCancellable(false);
         if (completed.isEmpty() && reservation.getMemberId().equals(ticket.getOwnerMemberId())
                 && "ACTIVE".equals(ticket.getStatus()) && "VALID".equals(item.getStatus())
@@ -536,14 +587,20 @@ public class TransferService {
         d.setMatchingType(l.getMatchingType()); d.setPriceCapAmount(l.getPriceCapAmount()); d.setAskingPrice(l.getAskingPrice());
         d.setStatus(l.getStatus()); d.setExpiresAt(instant(l.getExpiresAt())); d.setCreatedAt(instant(l.getCreatedAt())); d.setUpdatedAt(instant(l.getUpdatedAt()));
         d.setPerformanceId(id(p.getPerformanceId())); d.setPerformanceTitle(p.getTitle()); d.setSessionId(id(s.getSessionId())); d.setStartsAt(instant(s.getStartsAt()));
-        d.setVenueName(venueRepository.findById(p.getVenueId()).orElseThrow().getVenueName());
+        Venue venue = venueRepository.findById(p.getVenueId()).orElseThrow();
+        d.setVenueName(venue.getVenueName());
+        d.setRegionCode(venue.getRegionCode());
+        d.setPosterUrl(p.getPosterUrl());
+        d.setCategoryName(categoryRepository.findById(p.getCategoryId()).orElseThrow().getCategoryName());
+        d.setCastDescription(p.getCastDescription());
+        d.setFaceAmount(item.getFaceAmount());
         d.setGradeName(seatGradeRepository.findById(ss.getGradeId()).orElseThrow().getGradeName());
         d.setSeatLabel(String.join(" ", Objects.toString(seat.getFloorLabel(), ""), Objects.toString(seat.getSectionName(), ""), Objects.toString(seat.getRowLabel(), ""), Objects.toString(seat.getSeatNumber(), "")).trim());
         d.setBuyerFeeAmount(fee(l.getAskingPrice(), policy.getBuyerFeeRatePct())); d.setTotalAmount(l.getAskingPrice() + d.getBuyerFeeAmount());
         return d;
     }
     private TransferPolicyDTO policyDTO(TransferPolicy p) {
-        return new TransferPolicyDTO(id(p.getPolicyId()), id(p.getPerformanceId()), p.getPolicyVersion(), p.getAllowFree(), p.getAllowPaid(), p.getAllowDesignated(), p.getMaxTransferCount(), instant(p.getOpensAt()), instant(p.getClosesAt()), p.getReissueFeeAmount(), p.getBuyerFeeAmount(), p.getBuyerFeeRatePct(), p.getSellerFeeAmount(), p.getStatus(), instant(p.getCreatedAt()), instant(p.getUpdatedAt()));
+        return new TransferPolicyDTO(id(p.getPolicyId()), id(p.getPerformanceId()), p.getPolicyVersion(), p.getAllowFree(), p.getAllowPaid(), p.getAllowDesignated(), Math.min(1, p.getMaxTransferCount()), instant(p.getOpensAt()), instant(p.getClosesAt()), p.getReissueFeeAmount(), p.getBuyerFeeAmount(), p.getBuyerFeeRatePct(), p.getSellerFeeAmount(), p.getStatus(), instant(p.getCreatedAt()), instant(p.getUpdatedAt()));
     }
     private Member member(String loginId) {
         if (loginId == null) throw error(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다.");
@@ -554,4 +611,97 @@ public class TransferService {
     private Instant instant(LocalDateTime value) { return value == null ? null : value.toInstant(ZoneOffset.UTC); }
     private LocalDateTime utc(Instant value) { return LocalDateTime.ofInstant(value, ZoneOffset.UTC); }
     private ResponseStatusException error(HttpStatus status, String message) { return new ResponseStatusException(status, message); }
+
+    // 결제 확정 이후 별도 트랜잭션에서 처리한다. 중간 실패 시 PAID부터 다시 시작한다.
+    @TransactionalEventListener
+    public void afterPayment(PaidOrder event) {
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        try {
+            Long settlementId = tx.execute(status -> complete(event.id()));
+            if (settlementId != null) settlements.pay(settlementId);
+        } catch (RuntimeException e) {
+            System.getLogger(getClass().getName()).log(System.Logger.Level.WARNING,
+                    "양도 후속 처리 재확인 필요. 주문 " + event.id() + " / " + e.getClass().getSimpleName());
+        }
+    }
+
+    @Scheduled(fixedDelay = 30000)
+    public void recoverPaidOrders() {
+        for (TransferOrder order : transferOrderRepository.findByStatusOrderByTransferOrderIdAsc("PAID")) {
+            afterPayment(new PaidOrder(order.getTransferOrderId()));
+        }
+    }
+
+    private Long complete(Long orderId) {
+        TransferOrder reference = transferOrderRepository.findById(orderId).orElseThrow();
+        TransferListing source = transferListingRepository.findById(reference.getListingId()).orElseThrow();
+        Ticket ticket = ticketRepository.findLockedByTicketId(source.getTicketId()).orElseThrow();
+        TransferListing listing = transferListingRepository.findLockedByListingId(source.getListingId()).orElseThrow();
+        entityManager.refresh(listing, LockModeType.PESSIMISTIC_WRITE);
+        TransferOrder order = transferOrderRepository.findLockedByTransferOrderId(orderId).orElseThrow();
+        entityManager.refresh(order, LockModeType.PESSIMISTIC_WRITE);
+        if ("COMPLETED".equals(order.getStatus())) return null;
+
+        Long seller = listing.getSellerId();
+        Long buyer = order.getBuyerId();
+        ReservationItem item = reservationItemRepository.findById(ticket.getReservationItemId()).orElseThrow();
+        Reservation reservation = reservationRepository.findById(item.getReservationId()).orElseThrow();
+        PerformanceSession session = performanceSessionRepository.findById(reservation.getSessionId()).orElseThrow();
+        if (!"PAID".equals(order.getStatus()) || !"LOCKED".equals(listing.getStatus())
+                || !"LOCKED".equals(ticket.getStatus()) || !seller.equals(ticket.getOwnerMemberId())
+                || buyer.equals(seller) || !order.getListingId().equals(listing.getListingId())
+                || !listing.getTicketId().equals(ticket.getTicketId())
+                || !listing.getAskingPrice().equals(order.getSaleAmount())
+                || order.getBuyerAgreedAt() == null || listing.getSellerAgreedAt() == null
+                || ("DESIGNATED".equals(listing.getMatchingType()) && !buyer.equals(listing.getDesignatedMemberId()))
+                || !"VALID".equals(item.getStatus()) || !"ACTIVE".equals(memberRepository.findById(buyer).orElseThrow().getStatus())
+                || !List.of("CONFIRMED", "PARTIALLY_CANCELLED").contains(reservation.getStatus())
+                || List.of("CANCELLED", "COMPLETED", "DRAFT").contains(session.getStatus())) {
+            throw new IllegalStateException("양도 대상 상태 불일치");
+        }
+        long amount = order.getSaleAmount() + order.getBuyerFeeAmount() + order.getReissueFeeAmount();
+        if (amount > 0) {
+            Payment approved = paymentRepository.findByTransferOrderIdAndStatusIn(orderId, List.of("APPROVED")).orElseThrow();
+            if (!buyer.equals(approved.getPayerMemberId()) || amount != approved.getAmount())
+                throw new IllegalStateException("양도 결제 정보 불일치");
+        }
+
+        LocalDateTime now = utc(Instant.now());
+        Long oldId = codes.revokeForTransfer(ticket, now);
+        ticket.setOwnerMemberId(buyer);
+        Long newId = codes.reissueForTransfer(ticket, oldId, now);
+        ticket.setStatus("ACTIVE");
+        ticket.setUpdatedAt(now);
+
+        TicketTransferHistory entry = new TicketTransferHistory();
+        entry.setTransferOrderId(orderId);
+        entry.setTicketId(ticket.getTicketId());
+        entry.setFromMemberId(seller);
+        entry.setToMemberId(buyer);
+        entry.setOldAccessCodeId(oldId);
+        entry.setNewAccessCodeId(newId);
+        entry.setOccurredAt(now);
+        transfers.save(entry);
+
+        order.setStatus("COMPLETED");
+        order.setCompletedAt(now);
+        order.setUpdatedAt(now);
+        listing.setStatus("CLOSED");
+        listing.setUpdatedAt(now);
+        history(null, orderId, "PAID", "COMPLETED", "TRANSFER_COMPLETED", buyer, now);
+        history(listing.getListingId(), null, "LOCKED", "CLOSED", "TRANSFER_COMPLETED", buyer, now);
+        notices.create(seller, "TRANSFER", "티켓 양도 완료", "주문 " + orderId + "의 티켓을 구매자에게 전달했습니다.");
+        notices.create(buyer, "TRANSFER", "티켓 수령 완료", "주문 " + orderId + "의 입장 QR을 내 티켓에서 확인하세요.");
+        return amount == 0 ? null : settlements.create(order, seller, now);
+    }
+
+    // 탈퇴 처리와 새 거래가 동시에 진행되지 않도록 회원을 먼저 잠근다.
+    private Member transferMember(String loginId) {
+        Member member = memberRepository.findMemberByLoginId(loginId)
+                .filter(m -> "ACTIVE".equals(m.getStatus()))
+                .orElseThrow(() -> error(HttpStatus.FORBIDDEN, "이용할 수 없는 회원입니다."));
+        restrictions.validateRestriction(member.getMemberId(), "TRANSFER");
+        return member;
+    }
 }

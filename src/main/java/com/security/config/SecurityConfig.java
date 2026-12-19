@@ -64,8 +64,11 @@ public class SecurityConfig {
                                 "/api/members/check-login-id",
                                 "/api/members/check-email").permitAll()
 
-                        // 진행 중인 예매, 티켓, 양도 및 환불 거래 제한 검증 구현 전까지 회원탈퇴 차단
-                        .requestMatchers(HttpMethod.DELETE, "/api/members/me").denyAll()
+                        // 일반 회원의 탈퇴 가능 여부는 회원 잠금 후 서비스에서 확인한다.
+                        .requestMatchers(HttpMethod.DELETE, "/api/members/me").hasRole("USER")
+                        .requestMatchers("/organizer/**", "/entry/**", "/api/organizer/**", "/api/entry-validations").hasRole("ORGANIZER")
+                        .requestMatchers(HttpMethod.GET, "/api/notices", "/api/faqs", "/api/banners",
+                                "/api/promotions", "/api/promotions/{id}/performances").permitAll()
 
                         // 관리자 페이지 및 관리자 API는 ADMIN 권한을 가진 사용자만 접근 허용
                         .requestMatchers("/admin/**", "/api/admin/**").hasRole("ADMIN")

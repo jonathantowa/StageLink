@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 public class MainReactController {
 
-    @GetMapping("/")
+    @GetMapping({"/", "/admin", "/admin/**", "/organizer", "/organizer/**", "/ai"})
     public String home() {
         return "main/main_axiosreact";
     }

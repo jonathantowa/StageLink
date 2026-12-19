@@ -61,9 +61,11 @@ public class MemberRestController {
 
     // 회원탈퇴
     @DeleteMapping("/me")
-    public void deleteMember(Principal principal) {
+    public void deleteMember(Principal principal, jakarta.servlet.http.HttpServletRequest request) {
 
         memberService.deleteMember(principal.getName());
+        if (request.getSession(false) != null) request.getSession(false).invalidate();
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
     }
 
     // CSRF 토큰 조회

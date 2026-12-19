@@ -48,6 +48,7 @@ public class ReservationService {
     private final SessionPriceRepository sessionPriceRepository;
     private final PerformanceService performanceService;
     private final MemberRepository memberRepository;
+    private final com.stagelink.api.member.service.RestrictionService restrictions;
     private final ReservationRepository reservationRepository;
     private final ReservationItemRepository reservationItemRepository;
     private final CancellationPolicyRepository cancellationPolicyRepository;
@@ -168,6 +169,8 @@ public class ReservationService {
         if (!"ACTIVE".equals(member.getStatus())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "예매할 수 없는 회원입니다.");
         }
+
+        restrictions.validateRestriction(member.getMemberId(), "BOOKING");
 
         // 2. 요청 좌석 ID 검증 및 숫자 PK 오름차순 정렬
         // 문자열 ID를 Long으로 변환하여 실제 DB 식별자로 사용한다.
