@@ -1,113 +1,44 @@
-import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
+import { Page, OrderTicket, Listing, useData, stateName } from './TransferUI'
 import { money } from '../utils/format'
-import { isOpen, listingStatus } from '../api/transferApi'
-import ConfirmDialog from '../common/ConfirmDialog'
-export default function TransferHistory({
-  user,
-  listings,
-  setListings,
-  shows,
-}) {
-  const [tab, select] = useState('전체'),
-    [pending, ask] = useState(null)
-  const rows = listings
-    .filter((l) => l.mine || l.buyerId === user.id || l.recipientId === user.id)
-    .filter(
-      (l) =>
-        tab === '전체' ||
-        (tab === '보낸 티켓'
-          ? l.mine
-          : tab === '받은 티켓'
-            ? !l.mine
-            : l.mine && l.status === '거래완료'),
-    )
-  function update() {
-    setListings(
-      listings.map((x) =>
-        x.id === pending.id && isOpen(x) && !x.buyerId &&
-        (x.mine || x.recipientId === user.id)
-          ? {
-              ...x,
-              status: x.mine ? '철회' : '거절',
-              orderStatus: x.mine
-                ? (x.transferOrderId ? 'CANCELLED' : null)
-                : 'DECLINED',
-            }
-          : x,
-      ),
-    )
-    ask(null)
-  }
-  return (
-    <div className="page">
-      <h1>내 양도 내역</h1>
-      <div className="bk-chips">
-        {['전체', '보낸 티켓', '받은 티켓', '정산'].map((t) => (
-          <button aria-pressed={tab === t} key={t} onClick={() => select(t)}>
-            {t}
-          </button>
-        ))}
+
+export default function TransferHistory() {
+  const [params] = useSearchParams()
+  const designated = params.get('mode') === 'designated'
+  const mine = useData('/transfers/me/listings')
+  const received = useData('/transfers/me/designated')
+  const orders = useData(designated ? null : '/transfers/me/orders')
+  const invitations = received.data?.filter(t => t.status === 'OPEN' && t.transferOrderId)
+  if (designated) {
+    const sent = mine.data?.filter(t => t.matchingType === 'DESIGNATED')
+    return <Page title="지정 양도" query={received}>
+      <div className="tx-actions">
+        <p>받는 회원의 아이디를 지정합니다. 양도 금액은 실구매가로 고정됩니다.</p>
+        <Link className="primary" to="/transfer/new?mode=designated">지정 양도 등록</Link>
       </div>
-      {!rows.length && <p className="panel">해당 내역이 없습니다.</p>}
-      {rows.map((l) => (
-        <div key={l.id} className="panel">
-          <h2>{shows.find((s) => s.id === l.showId)?.title}</h2>
-          <p>
-            {l.mine ? '보낸 티켓' : '받은 티켓'} · {l.date} {l.time} · {l.seat}{' '}
-            · {money(l.price)} · {listingStatus(l)}
-          </p>
-          {l.transferOrderId && (
-            <p>양도 주문 번호 {l.transferOrderId} · 인수 총액 {money(l.total)}</p>
-          )}
-          {l.mine && l.status === '거래완료' && (
-            <p>
-              {l.settled ? '정산 완료' : '정산 대기'} ·{' '}
-              {money(l.price - l.sellerFee)}
-            </p>
-          )}
-          <div className="row-actions">
-            {l.transferOrderId ? (
-              <Link className="secondary" to={'/transfer/orders/' + l.transferOrderId}>
-                주문 상세
-              </Link>
-            ) : (
-              <Link className="secondary" to={'/transfer/' + l.id}>
-                매물 상세
-              </Link>
-            )}
-            {isOpen(l) && l.buyerId === user.id && (
-              <Link className="primary" to={'/transfer/' + l.id + '/payment'}>
-                결제 계속하기
-              </Link>
-            )}
-            {isOpen(l) && !l.buyerId && (
-              <>
-                {!l.mine && (
-                  <Link className="primary" to={'/transfer/' + l.id}>
-                    수락하기
-                  </Link>
-                )}
-                <button className="secondary" onClick={() => ask(l)}>
-                  {l.mine ? '등록 철회' : '거절'}
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      ))}
-      <Link className="primary" to="/transfer">
-        양도 목록
-      </Link>
-      {pending && (
-        <ConfirmDialog
-          label={pending.mine ? '등록 철회' : '양도 거절'}
-          onClose={() => ask(null)}
-          onConfirm={update}
-        >
-          이 거래를 종료하시겠습니까?
-        </ConfirmDialog>
-      )}
-    </div>
-  )
+      <h2>받은 요청</h2>
+      {invitations?.map(row => <Listing key={row.listingId} row={row}>
+        <Link className="primary" to={'/transfer/'+row.listingId+'?mode=designated'}>수락 또는 거절</Link>
+      </Listing>)}
+      {!invitations?.length && <p>수락을 기다리는 요청이 없습니다.</p>}
+      <h2>보낸 요청</h2>
+      {mine.error && <p role="alert">{mine.error}</p>}
+      {sent?.map(row => <Listing mine key={row.listingId} row={row}>
+        <Link className="secondary" to={'/transfer/'+row.listingId+'?mode=designated'}>상세 보기</Link>
+      </Listing>)}
+      {sent?.length === 0 && <p>보낸 요청이 없습니다.</p>}
+    </Page>
+  }
+  return <Page title="양도 거래 내역">
+    {[mine, received, orders].map((q,i) => q.error && <p key={i} role="alert">{q.error}</p>)}
+    {invitations?.length > 0 && <h2>받은 지정 양도</h2>}
+    {invitations?.map(row => <Listing key={row.listingId} row={row}><Link className="primary" to={'/transfer/'+row.listingId}>수락 또는 거절</Link></Listing>)}
+    <h2>구매 내역</h2>
+    {orders.data?.map(o => <Link className="panel tx-listing tx-history" key={o.transferOrderId} to={'/transfer/orders/'+o.transferOrderId}>
+      <OrderTicket listing={o.listing}><span className="tx-tag">{stateName[o.status]} · 주문 #{o.transferOrderId}</span></OrderTicket><b>{money(o.totalAmount)} ›</b></Link>)}
+    {orders.data?.length === 0 && <p>구매 내역이 없습니다.</p>}
+    <h2>등록한 티켓</h2>
+    {mine.data?.map(row => <Listing mine key={row.listingId} row={row}><Link className="secondary" to={'/transfer/'+row.listingId}>상세 보기</Link></Listing>)}
+    {mine.data?.length === 0 && <p>등록한 티켓이 없습니다.</p>}
+  </Page>
 }

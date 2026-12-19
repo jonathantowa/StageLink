@@ -1,69 +1,67 @@
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import api from '../api/axiosInstance'
 import { money } from '../utils/format'
-import { nextId } from '../utils/demoId'
-import { restricted } from '../api/memberApi'
-import { canView, isOpen, listingStatus } from '../api/transferApi'
+import { requestKey, Consent, Expired, errorText, Listing, Page, terms, requiredItems, useData } from './TransferUI'
 
-export default function TransferDetail({ shows, user, listings, setListings }) {
-  const go = useNavigate()
+export default function TransferDetail({ user }) {
   const { id } = useParams()
-  const l = listings.find((x) => x.id === id)
-  if (!canView(l, user)) return <Link to="/transfer">양도 목록으로</Link>
+  return <Purchase key={id} user={user} />
+}
 
-  const total = l.total ?? l.price
-  const designated = l.orderStatus === 'PENDING_ACCEPTANCE'
-  const paying = l.orderStatus === 'PENDING_PAYMENT'
-  const blocked = restricted(user, '양도')
-  const paymentUrl = '/transfer/' + id + '/payment'
-
-  function order(e) {
-    e.preventDefault()
-    if (!user || blocked || l.mine || !isOpen(l) || l.buyerId) return
-    if (designated && l.recipientId !== user.id) return
-    const updated = {
-      ...l,
-      transferOrderId: l.transferOrderId || nextId(),
-      orderStatus: total > 0 ? 'PENDING_PAYMENT' : 'COMPLETED',
-      status: total > 0 ? '판매중' : '거래완료',
-      total,
-      buyerId: user.id,
+function Purchase({ user }) {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const query = useData('/transfers/' + id)
+  const row = query.data
+  const [stale, setStale] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [key] = useState(() => requestKey())
+  const [error, setError] = useState('')
+  const [checks, agree] = useState([])
+  const agreed = requiredItems.every(item => checks.includes(item))
+  const mine = user && row?.sellerId === String(user.id)
+  const designated = row?.matchingType === 'DESIGNATED'
+  async function act(action) {
+    if (busy || (action === "ACCEPT" && !agreed) || (['cancel','DECLINE'].includes(action) && !window.confirm(action === 'cancel' ? '등록한 양도를 철회하시겠습니까?' : '지정 양도를 거절하시겠습니까?'))) return
+    setBusy(true)
+    try {
+      const consent = { agreed, agreedItems: checks, termsVersion: terms }
+      if (action === 'cancel') {
+        await api.post('/transfers/' + id + '/cancel')
+        navigate('/transfer/history', {replace: true})
+        return
+      }
+      const {data} = designated
+        ? await api.post('/transfers/orders/' + row.transferOrderId + '/decision', {decision: action, ...consent})
+        : await api.post('/transfers/orders', {listingId: id, idempotencyKey: key, ...consent})
+      navigate('/transfer/orders/' + data.transferOrderId, {replace: true})
+    } catch (e) {
+      if (action === 'ACCEPT' && [404,409].includes(e.response?.status)) setStale(true)
+      else setError(errorText(e))
+      query.reload()
+      setBusy(false)
     }
-    setListings(listings.map((x) => (x.id === id ? updated : x)))
-    go(total > 0 ? paymentUrl : '/transfer/history', { replace: true })
   }
-
-  return (
-    <div className="page">
-      <h1>{shows.find((s) => s.id === l.showId)?.title}</h1>
-      <section className="panel">
-        <p>{l.date} {l.time} · {l.seat} · {listingStatus(l)}</p>
-        <p>등록가 {money(l.price)} · 수수료 및 재발급비 {money(total - l.price)}</p>
-        <h2>인수 총액 {money(total)}</h2>
-        {l.transferOrderId && <p>양도 주문 번호 {l.transferOrderId}</p>}
-        <p>마감 {(l.end || l.date + 'T' + l.time).replace('T', ' ')}</p>
-        {l.mine || !isOpen(l) ? (
-          <Link to="/transfer/history">내 양도 내역</Link>
-        ) : !user ? (
-          <Link className="primary" to={'/login?next=/transfer/' + id}>
-            로그인 후 구매
-          </Link>
-        ) : blocked ? (
-          <p>양도가 제한된 회원입니다.</p>
-        ) : paying ? (
-          <Link className="primary" to={paymentUrl}>결제 계속하기</Link>
-        ) : (
-          <form className="sl-form" onSubmit={order}>
-            <label>
-              <input type="checkbox" required />
-              양도 조건과 총액, 인수 후 원예매 취소 제한을 확인했습니다.
-            </label>
-            <button className="primary">
-              {designated ? '지정 양도 수락' : '구매 접수'}
-              {total > 0 ? ' 후 결제 진행' : ' 후 바로 인수'}
-            </button>
-          </form>
-        )}
-      </section>
-    </div>
-  )
+  if (stale) return <Page title="양도 상세"><Expired /></Page>
+  return <Page title="양도 상세" query={query}>
+    {row && <><Listing row={row} mine={mine}>
+      <Link className="secondary" to={'/performances/' + row.performanceId}>공연 상세 보기</Link></Listing>
+      <section className="panel tx-form">
+        <div className="tx-actions"><span>티켓 정가</span><b>{money(row.faceAmount)}</b></div>
+        {!mine && <div className="tx-actions"><span>양도 금액</span><b>{money(row.askingPrice)}</b></div>}
+        {mine ? <div className="tx-actions"><span>판매자 수령액 · 수수료 0원</span><b>{money(row.askingPrice)}</b></div> : <>
+        <div className="tx-actions"><span>구매자 서비스 수수료 (부가세 포함)</span><b>{money(row.buyerFeeAmount)}</b></div>
+        <div className="tx-actions tx-total"><b>총 결제금액</b><b>{money(row.totalAmount)}</b></div></> }
+        {!mine && ['EXPIRED','CANCELLED'].includes(row.status) ? <Expired />
+          : row.status !== 'OPEN' ? <Link className="secondary" to="/transfer/history">거래 내역 보기</Link>
+          : mine ? <button disabled={busy} className="secondary" onClick={() => act('cancel')}>양도 철회</button>
+          : !user ? <Link className="primary" to={'/login?next=/transfer/' + id}>로그인 후 구매</Link>
+          : <>{row.totalAmount > 0 && <small>신청 후 10분 이내에 결제해 주세요. 양도 마감이 더 빠르면 그때 선점이 종료됩니다.</small>}<Consent checks={checks} onChange={agree} />
+            <button className="primary" disabled={busy || !agreed} onClick={() => act('ACCEPT')}>
+              {designated ? '지정 양도 수락' : '구매 신청'}{row.totalAmount === 0 && ' · 즉시 수령'}</button>
+            {designated && <button className="secondary" disabled={busy} onClick={() => act('DECLINE')}>거절</button>}</>}
+        {error && <p role="alert">{error}</p>}
+      </section></>}
+  </Page>
 }

@@ -1,0 +1,212 @@
+.sl-transfer {
+  --line: #dfe3ee;
+  --accent: #a52238;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0 20px 72px;
+  margin-top: calc(-1 * var(--sl-page-top));
+  color: #19213f;
+}
+.sl-transfer nav {
+  display: flex;
+  position: sticky;
+  top: var(--tx-offset, 120px);
+  z-index: 10;
+  background: #f5f6fa;
+  white-space: nowrap;
+  overflow-x: auto;
+  gap: 24px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 28px;
+}
+.sl-transfer nav a {
+  color: #55627c;
+  font-size: 15px;
+  padding: 14px 0;
+  text-decoration: none;
+}
+.sl-transfer nav a.active {
+  font-weight: 700;
+  color: var(--accent);
+  border-bottom: 3px solid var(--accent);
+
+}
+.sl-transfer .panel {
+  background: white;
+  margin: 14px 0;
+  padding: clamp(18px, 3.2vw, 30px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.sl-transfer h2 { font-size: 20px; margin: 12px 0 4px; line-height: 1.45 }
+.sl-transfer h2 a { color: inherit }
+.sl-transfer p, .sl-transfer small { color: #596780; line-height: 1.7; margin: 6px 0 }
+.sl-transfer small { display: block }
+.sl-transfer [role=alert], .tx-price b { color: var(--accent) }
+.tx-tag { display: inline-block; color: #9b2439; background: #fff2f4; border-radius: 18px; padding: 5px 11px; font-size: 13px; font-weight: 700 }
+.tx-actions, .tx-listing { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 14px }
+.tx-price { text-align: right }
+.tx-price b { font-size: 22px }
+.tx-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px }
+.tx-form label { font-weight: 600; display: grid; gap: 9px; min-width: 0 }
+.sl-transfer input:not([type=checkbox]), .sl-transfer select {
+  background: white;
+  color: inherit;
+  border: 1px solid #cdd4e3;
+  border-radius: 10px;
+  min-height: 46px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+}
+.tx-actions input[type=search] { flex: 1 1 220px }
+.tx-terms { padding: 18px; border-radius: 12px; background: #f6f7fb; font-size: 14px }
+.tx-terms label { display: flex; margin-top: 14px; gap: 8px; align-items: center }
+.tx-terms input[type=checkbox] { width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--accent) }
+.sl-transfer button:disabled { opacity: .5 }
+@media (max-width: 600px) {
+  .sl-transfer { padding: 0 0 92px }
+  .sl-transfer nav { gap: 4px 16px; margin-bottom: 22px }
+  .sl-transfer nav a { font-size: 14px }
+  .tx-price { border-top: 1px dashed var(--line); width: 100%; padding-top: 14px; text-align: left }
+  .tx-price a, .tx-actions .primary { width: 100% }
+}
+
+.sl-transfer .tx-choice {
+  display: grid; grid-template-columns: 80px minmax(0,1fr); align-items: center; width:100%;
+  gap:16px; text-align:left; padding:16px; margin:0;
+}
+.tx-choice span { font-size: 14px; color: #596780 }
+.tx-choice b, .market-row b, .market-covers b { color: var(--accent) }
+.sl-transfer .tx-choice[aria-pressed=true] { border-color: var(--accent); background: #fff8f9 }
+.sl-transfer.tx-market { max-width: 1220px }
+.tx-market h1 { margin: 0; font-size: clamp(24px,3vw,32px) }
+.tx-market .row-actions { display:flex; gap: 8px }
+.tx-market .row-actions a { white-space: nowrap; width:auto }
+.sl-transfer .market-search {
+  display:flex; align-items:center; gap:10px; color:var(--accent); background:white;
+  width:min(100%, 510px); height:44px; padding:0 15px; margin:18px 0 16px;
+  border:1px solid #cdd4e3; border-radius:24px;
+}
+.market-search svg { flex:none }
+.sl-transfer .market-search:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px #a5223814 }
+.sl-transfer .market-search input[type=search] {
+  flex:1; width:0; margin:0; padding:0; min-height:0; height:38px;
+  border:0; color:#19213f; outline:none; box-shadow:none; font-size:15px;
+}
+.market-types { display:flex; gap:8px; overflow-x:auto; padding-bottom:8px; margin-bottom:22px }
+.market-types button {
+  border:1px solid var(--line); border-radius:24px; background:white; color:inherit;
+  padding:8px 17px; white-space:nowrap; font-weight:600;
+}
+.market-types button[aria-pressed=true] { background:#19213f; color:white }
+.market-covers {
+  display:grid; grid-auto-flow:column; grid-auto-columns:calc((100% - 72px)/5);
+  gap:18px; margin:16px 0 30px; overflow-x:auto; padding-bottom:10px;
+}
+.market-covers a { color:inherit; text-decoration:none; min-width:0 }
+.market-covers a > div, .market-row > div:first-child {
+  position:relative; overflow:hidden; border-radius:12px; aspect-ratio:3/4; background:#19213f;
+}
+.market-covers .sl-poster, .market-row .sl-poster { height:100%; width:100%; border-radius:0; margin:0 }
+.market-covers a > div > span {
+  position:absolute; left:10px; top:10px; padding:4px 9px; color:white;
+  background:#151d39e6; border-radius:7px; font-size:13px;
+}
+.market-covers strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin:10px 0 4px }
+.market-body { display:grid; grid-template-columns:230px minmax(0,1fr); gap:24px; align-items:start }
+.market-body aside.panel { display:grid; gap:16px; padding:20px; margin:0; font-size:14px }
+.market-body aside .tx-actions button { border:none; background:none; color:var(--accent) }
+.market-body aside input:not([type=checkbox]) { margin-top:6px }
+.market-body input[type=checkbox] { accent-color:var(--accent); vertical-align:middle; width:16px; height:16px }
+
+.sl-transfer .market-row {
+  display:grid; grid-template-columns:100px minmax(0,1fr) auto; align-items:center; gap:20px; padding:20px;
+}
+.market-row:hover, .tx-choice:hover { border-color:#a52238; box-shadow:0 6px 18px #19213f0c }
+.market-row h2 { font-size:18px; margin:0 }
+.market-row p, .market-row strong { font-size:14px }
+.market-row > div:last-child { text-align:right }
+.market-row > div:last-child b { display:block; font-size:22px }
+.market-row > div:last-child span { font-size:14px; font-weight:700 }
+@media (max-width: 850px) {
+  .market-covers { grid-auto-columns:clamp(138px,32vw,190px); gap:12px }
+  .market-body { grid-template-columns:minmax(0,1fr); gap:18px }
+  .market-body aside.panel { grid-template-columns: repeat(2,minmax(0,1fr)); gap:10px; padding:14px }
+  .market-body aside .tx-actions { grid-column:1/-1 }
+  .market-body aside label { min-width:0 }
+}
+@media (max-width: 600px) {
+  .tx-market header .row-actions { width:100% }
+  .tx-market header .row-actions a { flex:1 }
+  .sl-transfer .market-row { grid-template-columns:80px minmax(0,1fr); gap:12px; padding:14px }
+  .market-row h2 { font-size:16px }
+  .market-row > div:last-child { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center;
+    gap:5px 10px; border-top:1px solid var(--line); padding-top:10px }
+  .market-row > div:last-child b { font-size:18px }
+  .market-row > div:last-child span { margin-left:auto }
+}
+
+.sl-transfer .bk-filter { position:relative; min-width:0 }
+.sl-transfer aside .bk-trigger, .tx-form .bk-trigger {
+  width:100%; justify-content:space-between; border:1px solid #cdd4e3;
+  padding:0 10px; margin-top:6px; background:white; min-height:44px;
+}
+.sl-transfer aside .bk-options, .tx-form .bk-options { width:100%; grid-template-columns:1fr }
+.sl-transfer .bk-region button { justify-content:space-between; padding:0 10px }
+.tx-tickets { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin:18px 0 }
+.tx-poster { width:80px; aspect-ratio:3/4; overflow:hidden; border-radius:9px }
+.tx-poster .sl-poster { width:100%; height:100%; margin:0 }
+.tx-choice span, .tx-choice b { display:block; font-size:14px; margin-top:5px }
+.tx-choice[aria-pressed=true] span:last-child { color:var(--accent); font-weight:700 }
+.tx-modes { display:flex; gap:10px }
+.tx-modes button { flex:1; border:1px solid var(--line); color:inherit; background:white; padding:12px; border-radius:10px }
+.tx-modes button[aria-pressed=true] { border-color:var(--accent); color:var(--accent); background:#fff4f6; font-weight:700 }
+.sl-transfer .tx-form input[readonly] { background:#f5f6fa; font-weight:700 }
+.tx-destination { scroll-margin-top:64px }
+@media(max-width:760px) {
+  .tx-tickets { grid-template-columns:1fr }
+  .sl-transfer nav { margin-bottom:18px }
+  .sl-transfer nav a { font-size:14px }
+  .sl-transfer .bk-region button { padding:0 4px }
+}
+
+.sl-transfer :is(.primary,.secondary) { display:flex; align-items:center; justify-content:center; text-align:center }
+.tx-show { display:flex; align-items:center; gap:20px; min-width:0; overflow-wrap:anywhere }
+.tx-show .tx-poster { width:100px; flex:none }
+.tx-show strong { display:block; font-size:18px; margin-top:10px }
+.tx-show p { margin:7px 0 }
+.tx-listing > .tx-show { flex:1 1 340px }
+.tx-history { color:inherit; text-decoration:none }
+.sl-transfer .tx-history:hover { border-color:var(--accent) }
+.tx-checkout { display:grid; grid-template-columns:minmax(0,1fr) minmax(310px,40%); gap:28px; align-items:start }
+.tx-checkout > .tx-form { border-left:1px solid var(--line); padding-left:24px }
+.tx-checkout .tx-poster { width:clamp(100px,10vw,132px) }
+.tx-clock, .tx-note { background:#fff3f4; color:var(--accent); padding:12px 14px; border-radius:10px }
+.tx-clock b { font-size:21px; font-variant-numeric:tabular-nums }
+.tx-total { border-top:1px dashed var(--line); padding-top:16px }
+.tx-total b:last-child { font-size:21px; color:var(--accent) }
+.tx-note .secondary { margin-top:12px }
+@media(max-width:800px) {
+  .tx-checkout { grid-template-columns:minmax(0,1fr); gap:20px }
+  .tx-checkout > .tx-form { border-left:0; padding:20px 0 0; border-top:1px solid var(--line) }
+  .tx-show { gap:12px }
+  .tx-show .tx-poster { width:74px }
+  .tx-show strong { font-size:16px }
+}
+
+.sl-transfer .tx-consent { min-width:0; margin:0; border:1px solid var(--line); padding:16px }
+.tx-consent legend { float:none; width:auto; padding:0 6px; margin:0; font-size:15px; font-weight:700 }
+.tx-consent label, .tx-form label.tx-confirm {
+  display:flex; align-items:flex-start; gap:12px; margin:0; padding:14px;
+  border:1px solid var(--line); border-radius:10px; background:white; cursor:pointer; line-height:1.55;
+}
+.tx-consent label + label { margin-top:8px }
+.tx-consent label:has(:checked), .tx-form label.tx-confirm:has(:checked) { background:#fff6f7; border-color:#ba5264 }
+.tx-terms input[type=checkbox] { margin:2px 0 0; cursor:pointer }
+.tx-terms em { color:var(--accent); font-style:normal; font-size:12px; margin-right:8px; font-weight:700 }
+.sl-transfer .tx-consent small { display:block; font-weight:400; margin-top:6px; font-size:13px }
+.tx-consent > small { text-align:right }
