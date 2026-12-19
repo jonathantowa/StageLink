@@ -85,6 +85,13 @@ public class SecurityConfig {
                                 "/api/performances/{performanceId}/sessions/{sessionId}/prices",
                                 "/api/performances/{performanceId}/discounts").permitAll()
 
+                        // 공식 티켓 양도 목록 및 공개 매물 상세 조회는 비회원도 허용한다.
+                        // 지정 양도 매물의 접근 권한은 TransferService에서 추가 검증한다.
+                        .requestMatchers(HttpMethod.GET,
+                                "/transfer",
+                                "/api/transfers",
+                                "/api/transfers/{listingId}").permitAll()
+
                         // CAPTCHA 이미지 발급, 새로고침, 검증 및 상태 조회는 로그인 회원만 허용한다.
                         .requestMatchers("/api/reservations/sessions/{sessionId}/captcha/**").authenticated()
 

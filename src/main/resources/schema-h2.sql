@@ -350,6 +350,7 @@ CREATE TABLE transfer_policy (
     closes_at TIMESTAMP(6) NOT NULL,
     reissue_fee_amount NUMBER(12,0) DEFAULT 0 NOT NULL,
     buyer_fee_amount NUMBER(12,0) DEFAULT 0 NOT NULL,
+    buyer_fee_rate_pct NUMBER(5,2) DEFAULT 10.00 NOT NULL,
     seller_fee_amount NUMBER(12,0) DEFAULT 0 NOT NULL,
     status VARCHAR2(30) DEFAULT 'DRAFT' NOT NULL,
     created_at TIMESTAMP(6) DEFAULT CAST(CURRENT_TIMESTAMP AT TIME ZONE 'UTC' AS TIMESTAMP) NOT NULL,
@@ -362,10 +363,11 @@ CREATE TABLE transfer_policy (
     CHECK (allow_designated IN ('Y', 'N')),
     CHECK (opens_at < closes_at),
     CHECK (
-    reissue_fee_amount >= 0
-    AND buyer_fee_amount >= 0
-    AND seller_fee_amount >= 0
-),
+        reissue_fee_amount >= 0
+            AND buyer_fee_amount >= 0
+            AND seller_fee_amount >= 0
+        ),
+    CHECK (buyer_fee_rate_pct BETWEEN 0 AND 100),
     CHECK (status IN ('DRAFT', 'ACTIVE', 'RETIRED'))
 );
 

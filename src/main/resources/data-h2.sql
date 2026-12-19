@@ -491,15 +491,15 @@ INSERT INTO discount_rule (
 
 -- transfer_policy: 공식 양도 정책
 INSERT INTO transfer_policy (
-    policy_id, performance_id, policy_version, allow_free, allow_paid, allow_designated, max_transfer_count, opens_at, closes_at, reissue_fee_amount, buyer_fee_amount, seller_fee_amount, status, created_at, updated_at
+    policy_id, performance_id, policy_version, allow_free, allow_paid, allow_designated, max_transfer_count, opens_at, closes_at, reissue_fee_amount, buyer_fee_amount, buyer_fee_rate_pct, seller_fee_amount, status, created_at, updated_at
 ) VALUES (
-    1, 1, 1, 'Y', 'Y', 'Y', 2, DATEADD('SECOND', -3456000, @seed_now), DATEADD('SECOND', 2505600, @seed_now), 500, 500, 1000, 'ACTIVE', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
-);
+             1, 1, 1, 'Y', 'Y', 'Y', 2, DATEADD('SECOND', -3456000, @seed_now), DATEADD('SECOND', 2505600, @seed_now), 0, 0, 10.00, 0, 'ACTIVE', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
+         );
 INSERT INTO transfer_policy (
-    policy_id, performance_id, policy_version, allow_free, allow_paid, allow_designated, max_transfer_count, opens_at, closes_at, reissue_fee_amount, buyer_fee_amount, seller_fee_amount, status, created_at, updated_at
+    policy_id, performance_id, policy_version, allow_free, allow_paid, allow_designated, max_transfer_count, opens_at, closes_at, reissue_fee_amount, buyer_fee_amount, buyer_fee_rate_pct, seller_fee_amount, status, created_at, updated_at
 ) VALUES (
-    2, 2, 1, 'Y', 'Y', 'Y', 1, DATEADD('SECOND', -3456000, @seed_now), DATEADD('SECOND', -950400, @seed_now), 0, 0, 0, 'RETIRED', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
-);
+             2, 2, 1, 'Y', 'Y', 'Y', 1, DATEADD('SECOND', -3456000, @seed_now), DATEADD('SECOND', -950400, @seed_now), 0, 0, 0, 0, 'RETIRED', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
+         );
 
 -- cancellation_policy: 취소 정책
 INSERT INTO cancellation_policy (
@@ -577,26 +577,22 @@ INSERT INTO reservation (
 );
 
 -- cancellation_fee_rule: 기간별 취소 수수료 규칙
+-- 공연일 기준 10일 이상 0%, 7~9일 10%, 3~6일 20%,
+-- 1~2일 30%, 공연 당일 90% 적용
 INSERT INTO cancellation_fee_rule (
-    rule_id, policy_id, days_before_min, days_before_max, fee_type, fee_rate_pct, fee_fixed_amount, created_at, updated_at
-) VALUES (
-    11, 1, 0, 9, 'FIXED', NULL, 5000, DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
-);
-INSERT INTO cancellation_fee_rule (
-    rule_id, policy_id, days_before_min, days_before_max, fee_type, fee_rate_pct, fee_fixed_amount, created_at, updated_at
-) VALUES (
-    12, 1, 10, NULL, 'RATE', 0, NULL, DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
-);
-INSERT INTO cancellation_fee_rule (
-    rule_id, policy_id, days_before_min, days_before_max, fee_type, fee_rate_pct, fee_fixed_amount, created_at, updated_at
-) VALUES (
-    21, 2, 0, 9, 'FIXED', NULL, 5000, DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
-);
-INSERT INTO cancellation_fee_rule (
-    rule_id, policy_id, days_before_min, days_before_max, fee_type, fee_rate_pct, fee_fixed_amount, created_at, updated_at
-) VALUES (
-    22, 2, 10, NULL, 'RATE', 0, NULL, DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
-);
+    rule_id, policy_id, days_before_min, days_before_max,
+    fee_type, fee_rate_pct, fee_fixed_amount, created_at, updated_at
+) VALUES
+      (11, 1, 0, 0, 'RATE', 90, NULL, @seed_now, @seed_now),
+      (12, 1, 10, NULL, 'RATE', 0, NULL, @seed_now, @seed_now),
+      (13, 1, 1, 2, 'RATE', 30, NULL, @seed_now, @seed_now),
+      (14, 1, 3, 6, 'RATE', 20, NULL, @seed_now, @seed_now),
+      (15, 1, 7, 9, 'RATE', 10, NULL, @seed_now, @seed_now),
+      (21, 2, 0, 0, 'RATE', 90, NULL, @seed_now, @seed_now),
+      (22, 2, 10, NULL, 'RATE', 0, NULL, @seed_now, @seed_now),
+      (23, 2, 1, 2, 'RATE', 30, NULL, @seed_now, @seed_now),
+      (24, 2, 3, 6, 'RATE', 20, NULL, @seed_now, @seed_now),
+      (25, 2, 7, 9, 'RATE', 10, NULL, @seed_now, @seed_now);
 
 -- notice: 공지사항
 INSERT INTO notice (
@@ -2224,23 +2220,23 @@ FROM performance_session
 WHERE performance_id > 2
 GROUP BY performance_id;
 
--- 유료 공연은 기존 0~9일 정액, 10일 이상 무료 기준을 유지한다. 무료 공연은 전 기간 0%다.
+-- 유료 공연은 공연일까지 남은 일수에 따라 정률 수수료를 적용한다.
+-- 무료 티켓은 실구매금액이 0원이므로 취소 수수료도 0원이다.
 INSERT INTO cancellation_fee_rule (
-    policy_id, days_before_min, days_before_max, fee_type, fee_rate_pct, fee_fixed_amount
+    policy_id, days_before_min, days_before_max,
+    fee_type, fee_rate_pct, fee_fixed_amount
 )
-SELECT cp.policy_id, r.days_before_min, r.days_before_max,
-       CASE WHEN prices.min_price = 0 THEN 'RATE' ELSE r.fee_type END,
-       CASE WHEN prices.min_price = 0 THEN 0 ELSE r.fee_rate_pct END,
-       CASE WHEN prices.min_price = 0 THEN NULL ELSE r.fee_fixed_amount END
+SELECT cp.policy_id,
+       r.days_before_min,
+       r.days_before_max,
+       'RATE',
+       r.fee_rate_pct,
+       NULL
 FROM cancellation_policy cp
-JOIN (
-    SELECT ps.performance_id, MIN(sp.base_amount) AS min_price
-    FROM performance_session ps JOIN session_price sp ON sp.session_id = ps.session_id
-    WHERE ps.performance_id > 2
-    GROUP BY ps.performance_id
-) prices ON prices.performance_id = cp.performance_id
-CROSS JOIN cancellation_fee_rule r
-WHERE cp.policy_version = 1 AND r.policy_id = 1;
+         CROSS JOIN cancellation_fee_rule r
+WHERE cp.performance_id > 2
+  AND cp.policy_version = 1
+  AND r.policy_id = 1;
 
 -- BLOCKED 상태로 비판매석만 표시하고 실제 예매·선점 레코드는 만들지 않는다.
 INSERT INTO session_seat (session_id, seat_id, grade_id, status)

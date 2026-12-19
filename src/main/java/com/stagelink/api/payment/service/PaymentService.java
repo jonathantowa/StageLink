@@ -21,6 +21,17 @@ import com.stagelink.api.reservation.repository.ReservationRepository;
 import com.stagelink.api.reservation.repository.ReservationItemRepository;
 import com.stagelink.api.reservation.repository.SessionSeatRepository;
 import com.stagelink.api.ticket.service.TicketService;
+import com.stagelink.api.payment.dto.TransferPaymentRequestDTO;
+import com.stagelink.api.transfer.entity.TransferOrder;
+import com.stagelink.api.transfer.entity.TransferListing;
+import com.stagelink.api.transfer.entity.TransferStatusHistory;
+import com.stagelink.api.transfer.repository.TransferOrderRepository;
+import com.stagelink.api.transfer.repository.TransferListingRepository;
+import com.stagelink.api.transfer.repository.TransferStatusHistoryRepository;
+import com.stagelink.api.ticket.entity.Ticket;
+import com.stagelink.api.ticket.repository.TicketRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.client.RestClientResponseException;
@@ -63,6 +74,11 @@ public class PaymentService {
     private final PerformanceService performanceService;
     private final TicketService ticketService;
     private final PlatformTransactionManager transactionManager;
+    private final TransferOrderRepository transferOrderRepository;
+    private final TransferListingRepository transferListingRepository;
+    private final TransferStatusHistoryRepository transferStatusHistoryRepository;
+    private final TicketRepository ticketRepository;
+    private final EntityManager entityManager;
 
     @Value("${toss.payments.success-url}")
     private String successUrl;
@@ -187,11 +203,191 @@ public class PaymentService {
         return toPaymentDTO(payment);
     }
 
+    // 양도 결제 TX1: 회원 및 티켓 → 매물 → 주문 → 결제 잠금.
+    // 주문에 보존된 금액으로만 결제를 생성하며 무료 양도는 제외한다.
+    public PaymentDTO requestTransferPayment(TransferPaymentRequestDTO request, Principal principal) {
+        return writeTransaction().execute(status -> {
+            Member member = findPaymentMember(principal, true);
+            Long orderId = Long.valueOf(request.getTransferOrderId());
+            TransferOrder order = lockTransferOrder(orderId);
+            if (!member.getMemberId().equals(order.getBuyerId())) throw transferNotFound();
+            if (!List.of("CARD", "ACCOUNT_TRANSFER", "MOBILE", "CULTURE_GIFT_CERTIFICATE",
+                    "BOOK_GIFT_CERTIFICATE", "GAME_GIFT_CERTIFICATE").contains(request.getPaymentMethod())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "지원하지 않는 결제수단입니다.");
+            }
+            Payment existing = paymentRepository.findByPayerMemberIdAndIdempotencyKey(member.getMemberId(), request.getIdempotencyKey()).orElse(null);
+            if (existing != null) {
+                if (!orderId.equals(existing.getTransferOrderId()) || !request.getPaymentMethod().equals(existing.getPaymentMethod())) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 사용된 멱등성 키입니다.");
+                }
+                return toPaymentDTO(paymentRepository.findByPaymentId(existing.getPaymentId()).orElseThrow());
+            }
+            validateMaintenance();
+            validatePayableTransfer(order);
+            long amount = transferAmount(order);
+            Payment active = paymentRepository.findByTransferOrderIdAndStatusIn(orderId, List.of("PENDING", "APPROVED")).orElse(null);
+            LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+            if (active != null) {
+                if (!"PENDING".equals(active.getStatus()) || active.getProviderTransactionId() != null) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "결제 승인 또는 복구가 진행 중입니다.");
+                }
+                active.setStatus("FAILED");
+                active.setFailureCode("PAYMENT_REPLACED");
+                active.setUpdatedAt(now);
+                savePaymentHistory(active, "FAILED", "PENDING", "FAILED", "PAYMENT_REPLACED", now);
+                paymentRepository.flush();
+            }
+            Payment payment = new Payment();
+            payment.setPaymentNo("P-" + UUID.randomUUID().toString().replace("-", ""));
+            payment.setTransferOrderId(orderId);
+            payment.setPayerMemberId(member.getMemberId());
+            payment.setPaymentMethod(request.getPaymentMethod());
+            payment.setAmount(amount);
+            payment.setStatus("PENDING");
+            payment.setIdempotencyKey(request.getIdempotencyKey());
+            payment.setCreatedAt(now);
+            payment.setUpdatedAt(now);
+            paymentRepository.save(payment);
+            savePaymentHistory(payment, "REQUESTED", null, "PENDING", null, now);
+            paymentHistoryRepository.flush();
+            return toPaymentDTO(payment);
+        });
+    }
+
+    // 최초 조회는 잠금 대상 식별용이다. 잠금 후 refresh하여 이전 조회 상태를 재사용하지 않는다.
+    private TransferOrder lockTransferOrder(Long orderId) {
+        TransferOrder reference = transferOrderRepository.findById(orderId).orElseThrow(this::transferNotFound);
+        TransferListing listing = transferListingRepository.findById(reference.getListingId()).orElseThrow(this::transferNotFound);
+        Ticket ticket = ticketRepository.findLockedByTicketId(listing.getTicketId()).orElseThrow(this::transferNotFound);
+        entityManager.refresh(ticket, LockModeType.PESSIMISTIC_WRITE);
+        entityManager.refresh(listing, LockModeType.PESSIMISTIC_WRITE);
+        entityManager.refresh(reference, LockModeType.PESSIMISTIC_WRITE);
+        return reference;
+    }
+
+    private ResponseStatusException transferNotFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "양도 주문을 찾을 수 없습니다.");
+    }
+
+    // 결제 요청 및 최초 승인 전에 주문과 매물 마감, 티켓 소유권 및 회차를 확인한다.
+    private void validatePayableTransfer(TransferOrder order) {
+        TransferListing listing = transferListingRepository.findById(order.getListingId()).orElseThrow(this::transferNotFound);
+        Ticket ticket = ticketRepository.findById(listing.getTicketId()).orElseThrow(this::transferNotFound);
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        if (!"PENDING_PAYMENT".equals(order.getStatus()) || !"LOCKED".equals(listing.getStatus())
+                || !"LOCKED".equals(ticket.getStatus()) || !listing.getSellerId().equals(ticket.getOwnerMemberId())
+                || !order.getExpiresAt().isAfter(now) || !listing.getExpiresAt().isAfter(now)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "결제 가능한 양도 주문이 아닙니다.");
+        }
+        ReservationItem item = reservationItemRepository.findById(ticket.getReservationItemId()).orElseThrow();
+        Reservation reservation = reservationRepository.findById(item.getReservationId()).orElseThrow();
+        PerformanceSession session = performanceService.findNonDraftSession(reservation.getSessionId());
+        performanceService.findPublishedPerformance(session.getPerformanceId());
+        if (!"VALID".equals(item.getStatus()) || !List.of("CONFIRMED", "PARTIALLY_CANCELLED").contains(reservation.getStatus())
+                || List.of("CANCELLED", "COMPLETED").contains(session.getStatus()) || !session.getStartsAt().isAfter(now)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "유효하지 않은 양도 대상 티켓입니다.");
+        }
+    }
+
+    private long transferAmount(TransferOrder order) {
+        long amount = order.getSaleAmount() + order.getBuyerFeeAmount() + order.getReissueFeeAmount();
+        if (amount <= 0 || amount > 999_999_999_999L) throw new ResponseStatusException(HttpStatus.CONFLICT, "결제금액이 유효하지 않습니다.");
+        return amount;
+    }
+
+    // TX2: 외부 승인 호출 전에 결제키를 저장한다. 이후 만료 배치는 결과 확정까지 잠금을 복구하지 않는다.
+    private Payment prepareTransferConfirmation(PaymentConfirmRequestDTO request, Principal principal, Payment reference) {
+        Member member = findPaymentMember(principal, false);
+        TransferOrder order = lockTransferOrder(reference.getTransferOrderId());
+        Payment payment = paymentRepository.findByPaymentId(reference.getPaymentId()).orElseThrow(this::transferNotFound);
+        if (!member.getMemberId().equals(order.getBuyerId()) || !member.getMemberId().equals(payment.getPayerMemberId())) throw transferNotFound();
+        if (!payment.getAmount().equals(request.getAmount()) || (payment.getProviderTransactionId() != null
+                && !payment.getProviderTransactionId().equals(request.getPaymentKey()))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "결제 정보가 일치하지 않습니다.");
+        }
+        if ("APPROVED".equals(payment.getStatus())) return payment;
+        if (!"PENDING".equals(payment.getStatus()) || payment.getProviderTransactionId() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "결제 승인 또는 복구 상태를 확인해주세요.");
+        }
+        validateMaintenance();
+        validatePayableTransfer(order);
+        if (payment.getAmount() != transferAmount(order) || paymentRepository.findByProviderTransactionId(request.getPaymentKey()).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "결제금액 또는 결제키가 유효하지 않습니다.");
+        }
+        payment.setProviderTransactionId(request.getPaymentKey());
+        payment.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
+        return paymentRepository.saveAndFlush(payment);
+    }
+
+    // TX3: 예매 승인과 양도 승인을 구분한다. 양도는 신규 티켓을 발급하지 않는다.
+    private PaymentDTO applyApproval(Payment reference, TossPaymentResponseDTO response) {
+        if (reference.getTransferOrderId() == null) return applyApprovedPayment(reference.getPaymentId(), reference.getReservationId(), response);
+        TransferOrder order = lockTransferOrder(reference.getTransferOrderId());
+        Payment payment = paymentRepository.findByPaymentId(reference.getPaymentId()).orElseThrow(this::transferNotFound);
+        validateTossApproval(payment, response);
+        if ("APPROVED".equals(payment.getStatus())) return toPaymentDTO(payment);
+        TransferListing listing = transferListingRepository.findById(order.getListingId()).orElseThrow();
+        Ticket ticket = ticketRepository.findById(listing.getTicketId()).orElseThrow();
+        // 승인 진행 중 마감 시각이 지나도 외부에서 확정된 승인은 반영한다.
+        // 거래 상태가 손상된 경우 임의 복구하지 않고 PENDING으로 남겨 재확인한다.
+        if (!"PENDING".equals(payment.getStatus()) || !"PENDING_PAYMENT".equals(order.getStatus())
+                || !"LOCKED".equals(listing.getStatus()) || !"LOCKED".equals(ticket.getStatus())
+                || !listing.getSellerId().equals(ticket.getOwnerMemberId()) || !order.getBuyerId().equals(payment.getPayerMemberId())
+                || payment.getAmount() != transferAmount(order)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "양도 승인 결과를 반영할 수 없습니다.");
+        }
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        payment.setStatus("APPROVED");
+        payment.setApprovedAt(response.getApprovedAt().withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime());
+        payment.setFailureCode(null);
+        payment.setUpdatedAt(now);
+        order.setStatus("PAID");
+        order.setUpdatedAt(now);
+        savePaymentHistory(payment, "APPROVED", "PENDING", "APPROVED", null, now);
+        TransferStatusHistory history = new TransferStatusHistory();
+        history.setTransferOrderId(order.getTransferOrderId());
+        history.setFromStatus("PENDING_PAYMENT");
+        history.setToStatus("PAID");
+        history.setReasonCode("PAYMENT_APPROVED");
+        history.setActorId(order.getBuyerId());
+        history.setOccurredAt(now);
+        transferStatusHistoryRepository.save(history);
+        paymentRepository.flush();
+        return toPaymentDTO(payment);
+    }
+
+    // 외부 실패 또는 전액 취소가 확정된 경우에만 결제를 종료한다.
+    // 주문과 매물의 만료/재판매 처리는 TransferService의 후속 만료 배치에서 담당한다.
+    private void finishTransferFailure(Payment candidate, String target, String code) {
+        lockTransferOrder(candidate.getTransferOrderId());
+        Payment payment = paymentRepository.findByPaymentId(candidate.getPaymentId()).orElseThrow();
+        if (!"PENDING".equals(payment.getStatus()) || !sameRecoveryIdentity(candidate, payment)
+                || !Objects.equals(candidate.getTransferOrderId(), payment.getTransferOrderId())) return;
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        payment.setStatus(target);
+        payment.setFailureCode(code);
+        payment.setApprovedAt(null);
+        payment.setUpdatedAt(now);
+        savePaymentHistory(payment, target, "PENDING", target, code, now);
+        paymentRepository.flush();
+    }
+
+    // 구매자 본인의 양도 결제 시도 내역을 최신순으로 조회한다.
+    public List<PaymentDTO> selectTransferPayments(Long orderId, Principal principal) {
+        return readTransaction().execute(status -> {
+            Member member = findPaymentMember(principal, false);
+            TransferOrder order = transferOrderRepository.findById(orderId).orElseThrow(this::transferNotFound);
+            if (!member.getMemberId().equals(order.getBuyerId())) throw transferNotFound();
+            return paymentRepository.findByTransferOrderIdAndPayerMemberIdOrderByPaymentIdDesc(orderId, member.getMemberId())
+                    .stream().map(this::toPaymentDTO).toList();
+        });
+    }
+
     // TX2 커밋 후 외부 승인 API를 호출하고 TX3에서 승인 결과를 반영한다.
     public PaymentDTO confirmPayment(PaymentConfirmRequestDTO request, Principal principal) {
         Payment reference = readTransaction().execute(status -> paymentRepository.findByPaymentNo(request.getOrderId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "결제 정보를 찾을 수 없습니다.")));
-        Payment payment = writeTransaction().execute(status -> preparePaymentConfirmation(request, principal, reference));
+        Payment payment = writeTransaction().execute(status -> reference.getTransferOrderId() == null ? preparePaymentConfirmation(request, principal, reference) : prepareTransferConfirmation(request, principal, reference));
         if ("APPROVED".equals(payment.getStatus())) return toPaymentDTO(payment);
         TossPaymentResponseDTO response;
         try {
@@ -222,7 +418,7 @@ public class PaymentService {
             // 타임아웃, 연결 오류, 응답 유실 등은 기존 복구 스케줄러에서 확인한다.
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "결제 결과를 확인 중입니다.");
         }
-        return writeTransaction().execute(status -> applyApprovedPayment(payment.getPaymentId(), payment.getReservationId(), response));
+        return writeTransaction().execute(status -> applyApproval(payment, response));
     }
 
     // TX2: reservation → payment → session_seat 잠금 후 최초 승인 권한을 확보한다.
@@ -441,7 +637,7 @@ public class PaymentService {
                 .findByStatusAndProviderTransactionIdIsNotNullAndUpdatedAtLessThanEqualOrderByUpdatedAtAsc("PENDING", cutoff));
         if (candidates == null) return;
         for (Payment candidate : candidates) {
-            if (candidate.getReservationId() == null) continue;
+            if (candidate.getReservationId() == null && candidate.getTransferOrderId() == null) continue;
             try {
                 recoverPayment(candidate);
             } catch (RuntimeException ex) {
@@ -461,6 +657,16 @@ public class PaymentService {
         TossPaymentResponseDTO response = tossRestClient.get().uri("/v1/payments/orders/{orderId}", candidate.getPaymentNo())
                 .retrieve().body(TossPaymentResponseDTO.class);
         if (!matchesRecoveryPayment(candidate, response)) return;
+        if (candidate.getTransferOrderId() != null) {
+            if ("ABORTED".equals(response.getStatus()) || "EXPIRED".equals(response.getStatus())) {
+                writeTransaction().executeWithoutResult(status -> finishTransferFailure(candidate, "FAILED", "TOSS_" + response.getStatus()));
+            } else if ("CANCELED".equals(response.getStatus()) && Long.valueOf(0L).equals(response.getBalanceAmount())) {
+                writeTransaction().executeWithoutResult(status -> finishTransferFailure(candidate, "CANCELLED", "TOSS_CANCELED"));
+            } else if ("DONE".equals(response.getStatus())) {
+                writeTransaction().execute(status -> applyApproval(candidate, response));
+            }
+            return;
+        }
         if ("ABORTED".equals(response.getStatus()) || "EXPIRED".equals(response.getStatus())) {
             writeTransaction().executeWithoutResult(status -> finishRecoveredPayment(candidate, "FAILED", "TOSS_" + response.getStatus()));
         } else if ("CANCELED".equals(response.getStatus()) && Long.valueOf(0L).equals(response.getBalanceAmount())) {
@@ -638,7 +844,7 @@ public class PaymentService {
         dto.setCreatedAt(payment.getCreatedAt());
         dto.setUpdatedAt(payment.getUpdatedAt());
         dto.setOrderId(payment.getPaymentNo());
-        dto.setOrderName("StageLink 공연 예매");
+        dto.setOrderName(payment.getTransferOrderId() == null ? "StageLink 공연 예매" : "StageLink 공식 티켓 양도");
         dto.setSuccessUrl(successUrl);
         dto.setFailUrl(failUrl);
         return dto;

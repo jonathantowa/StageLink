@@ -1,6 +1,7 @@
 package com.stagelink.api.payment.controller;
 
 import com.stagelink.api.payment.dto.PaymentDTO;
+import com.stagelink.api.payment.dto.TransferPaymentRequestDTO;
 import com.stagelink.api.payment.dto.PaymentHistoryDTO;
 import com.stagelink.api.payment.dto.PaymentRequestDTO;
 import com.stagelink.api.payment.dto.PaymentConfirmRequestDTO;
@@ -15,7 +16,7 @@ import org.springframework.web.bind.annotation.*;
 import java.security.Principal;
 import java.util.List;
 
-// 예매 결제 요청, 승인 및 결제 내역 조회를 담당한다.
+// 예매 및 양도 결제 요청, 승인 및 결제 내역 조회를 담당한다.
 // 로그인 회원의 결제만 처리하며 실제 업무 검증은 PaymentService에서 수행한다.
 @RestController
 @RequestMapping("/api/payments")
@@ -46,7 +47,7 @@ public class PaymentRestController {
 
     // POST /api/payments/confirm
     // 토스 결제 인증 결과를 전달받아 서버에서 실제 승인 API를 호출한다.
-    // 승인 완료 시 결제, 예매, 예매 상세 및 판매 좌석 상태를 변경한다.
+    // 예매 승인 시 예매 및 좌석 상태를 변경하고, 양도 승인 시 양도 주문을 PAID로 변경한다.
     @PostMapping("/confirm")
     public ResponseEntity<PaymentDTO> confirmPayment(@Valid @RequestBody PaymentConfirmRequestDTO request,
                                                      Principal principal) {
@@ -125,5 +126,20 @@ public class PaymentRestController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(paymentService.selectPaymentHistory(paymentId, principal));
+    }
+    // 양도 주문의 결제 요청. 금액과 구매자 권한은 Service에서 검증한다.
+    @PostMapping("/transfers/request")
+    public ResponseEntity<PaymentDTO> requestTransferPayment(
+            @Valid @RequestBody TransferPaymentRequestDTO request, Principal principal) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(paymentService.requestTransferPayment(request, principal));
+    }
+
+    // 로그인 구매자의 양도 주문별 결제 시도 내역을 최신순으로 조회한다.
+    @GetMapping("/transfers/{transferOrderId}")
+    public ResponseEntity<List<PaymentDTO>> selectTransferPayments(
+            @PathVariable Long transferOrderId, Principal principal) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(paymentService.selectTransferPayments(transferOrderId, principal));
     }
 }
