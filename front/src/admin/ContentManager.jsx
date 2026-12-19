@@ -1,3 +1,5 @@
+import { useMessage } from '../common/ConfirmDialog'
+import DateField from '../common/Calendar'
 import { useState } from 'react'
 import api from '../api/axiosInstance'
 import { errorText, useData } from '../transfer/TransferUI'
@@ -27,12 +29,14 @@ function Field({name,value,tab}) {
     {options[name] ? <select name={name} defaultValue={value}>
       {Object.entries(options[name]).map(([key,label])=><option key={key} value={key}>{label}</option>)}
     </select> : ['content','answer'].includes(name) ? <textarea name={name} defaultValue={value} required/> :
-      <input name={name} type={date?'datetime-local':name==='sortOrder'?'number':'text'}
-        step={date?1:undefined} required={!optional} defaultValue={initial ?? (name==='sortOrder'?0:'')}/>}
+      date ? <DateField name={name} seconds defaultValue={initial} required/> :
+      <input name={name} type={name==='sortOrder'?'number':'text'}
+        required={!optional} defaultValue={initial ?? (name==='sortOrder'?0:'')}/>}
   </label>
 }
 
 function Replies({id}) {
+  const showMessage = useMessage()
   const path = '/admin/inquiries/'+id+'/replies'
   const {data,error,reload} = useData(path)
   const [busy,setBusy] = useState(false)
@@ -44,7 +48,7 @@ function Replies({id}) {
       await api.post(path,{content:form.elements.content.value})
       form.reset()
       reload()
-    } catch(e) { alert(errorText(e)) }
+    } catch(e) { showMessage(errorText(e)) }
     finally { setBusy(false) }
   }
   return <>{error}{data?.map(r=><p key={r.replyId}>{r.content}</p>)}
@@ -53,6 +57,7 @@ function Replies({id}) {
 }
 
 export default function ContentManager({tab}) {
+  const showMessage = useMessage()
   const [member,setMember] = useState('')
   const [edit,setEdit] = useState({})
   const [busy,setBusy] = useState(false)
@@ -65,7 +70,7 @@ export default function ContentManager({tab}) {
   async function save(e) {
     e.preventDefault()
     const body = Object.fromEntries(new FormData(e.currentTarget))
-    if (body.performanceId && body.sessionId) return alert('공연과 회차 중 하나만 지정해 주세요.')
+    if (body.performanceId && body.sessionId) return showMessage('공연과 회차 중 하나만 지정해 주세요.')
     for (const name of Object.keys(body)) {
       if (!body[name]) body[name]=null
       else if (name.endsWith('At')) body[name]=new Date(body[name]+'+09:00').toISOString()
@@ -77,7 +82,7 @@ export default function ContentManager({tab}) {
       e.target.reset()
       setEdit({})
       reload()
-    } catch(e) { alert(errorText(e)) }
+    } catch(e) { showMessage(errorText(e)) }
     finally { setBusy(false) }
   }
 

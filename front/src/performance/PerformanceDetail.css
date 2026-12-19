@@ -43,22 +43,6 @@
 .pd-genre { margin: 23px 0 6px; color: var(--sl-action-red); font-size: 14px; font-weight: 750; }
 .pd-detail h1 { font-size: clamp(22px, 2.4vw, 30px); font-weight: 820; line-height: 1.35; letter-spacing: -.035em; }
 .pd-detail h2 { font-size: 18px; font-weight: 800; }
-.pd-login {
-  width: min(400px, 92vw);
-  margin: auto;
-  padding: 28px 22px 22px;
-  border: 0;
-  border-radius: 18px;
-  color: var(--sl-ink);
-  background: white;
-  text-align: center;
-}
-.pd-login::backdrop { background: #10132294; }
-.pd-detail .pd-login h2 { margin: 0; font-size: 21px; }
-.pd-detail .pd-login p { margin: 12px auto 24px; max-width: 29ch; color: var(--sl-muted); font-size: 15px; line-height: 1.6; word-break: keep-all; }
-.pd-login div { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
-.pd-login button { min-height: 48px; border-radius: 12px; background: #eef0f5; }
-.pd-login button:last-child { background: var(--sl-action-red); color: white; }
 .pd-detail dl {
   display: grid;
   grid-template-columns: minmax(82px, max-content) 1fr;
@@ -80,20 +64,7 @@
 @media (min-width: 861px) and (min-height: 820px) {
   .pd-book { position: sticky; top: calc(var(--sl-header-height, 120px) + 16px); }
 }
-.pd-month, .pd-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.pd-month { justify-content: center; margin: 12px 0; }
-.pd-month button, .pd-days button { width: 36px; height: 36px; border-radius: 50%; }
-.pd-calendar button:disabled { color: #c6c9d2; opacity: 1; }
-.pd-days {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  justify-items: center;
-  row-gap: 3px;
-  font-size: 14px;
-}
-.pd-days span { color: var(--sl-muted); font-size: 13px; padding-bottom: 6px; }
-.pd-days button:enabled { background: #f9e9ec; color: var(--sl-action-red); }
-.pd-days button[aria-pressed=true] { background: var(--sl-action-red); color: white; }
+.pd-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .pd-row { margin: 14px 0; font-size: 14px; }
 .pd-book .pd-row:first-of-type { margin-top: 16px; }
 .pd-calendar { padding-bottom: 16px; border-bottom: 1px solid var(--sl-line); }

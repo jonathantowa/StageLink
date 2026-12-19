@@ -1,3 +1,4 @@
+import DateField from '../common/Calendar'
 import { useState } from 'react'
 import { useSearchParams, Link } from 'react-router'
 import { fields } from '../utils/commonValidation'
@@ -99,11 +100,11 @@ function PolicyForm({ show, save }) {
               </label>
               <label>
                 시작
-                <input type="datetime-local" {...bind('start')} />
+                <DateField {...bind('start')} />
               </label>
               <label>
                 종료
-                <input type="datetime-local" {...bind('end')} />
+                <DateField {...bind('end')} />
               </label>
             </>
           ) : (
@@ -193,15 +194,14 @@ function PolicyForm({ show, save }) {
       <div className="sl-fields">
         <label>
           양도 시작
-          <input
+          <DateField
             name="start"
-            type="datetime-local"
             defaultValue={policy.start}
           />
         </label>
         <label>
           양도 마감
-          <input name="end" type="datetime-local" defaultValue={policy.end} />
+          <DateField name="end" defaultValue={policy.end} />
         </label>
         {Object.entries({
           sellerFee: '판매자 수수료 (원)',

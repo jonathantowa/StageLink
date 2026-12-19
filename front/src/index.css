@@ -78,6 +78,18 @@ button:disabled {
   padding: clamp(16px, 3vw, 30px);
   margin: 16px 0;
 }
+.sl-payment-notice {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  background: #fff3f4;
+  border-radius: 12px;
+  color: #791e30;
+  font-size: 14px;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+.panel .sl-payment-notice strong { font-size: 16px }
 .panel p {
   color: #60657b;
 }
@@ -495,25 +507,34 @@ footer {
   max-height: 230px;
   overflow: auto;
 }
+body:has(dialog[open]) { overflow: hidden; }
+body dialog:is(.sl-confirm, .wallet, .rs-dialog, .sl-date-dialog) {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  border-radius: 20px;
+  box-shadow: 0 16px 48px #14143530;
+}
+body dialog:is(.sl-confirm, .wallet, .rs-dialog, .sl-date-dialog)::backdrop {
+  background: #10132294;
+}
 .sl-confirm {
   border: 0;
-  border-radius: 18px;
-  width: min(420px, 92vw);
+  width: min(410px, calc(100vw - 32px));
+  max-height: 90dvh;
+  overflow: auto;
   color: var(--sl-ink);
-  padding: 28px;
-  box-shadow: 0 10px 45px #14143526;
+  background: white;
+  text-align: center;
+  padding: clamp(20px, 5vw, 30px);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
-.sl-confirm::backdrop {
-  background: #17172c66;
-}
-.sl-confirm h2 {
-  font-size: 21px;
-  font-weight: 750;
-}
-.sl-confirm .row-actions {
-  justify-content: flex-end;
-  margin-bottom: 0;
-}
+.sl-confirm > svg { color: var(--sl-action-red); }
+.sl-confirm h2 { margin: 14px 0 10px; font-size: 21px; font-weight: 750; }
+.sl-confirm p { margin: 0 0 24px; color: var(--sl-muted); font-size: 15px; line-height: 1.65; }
+.sl-confirm-actions { display: flex; gap: 10px; }
+.sl-confirm-actions button { flex: 1; min-height: 46px; padding: 10px; }
 .page select {
   min-width: 0;
   max-width: 100%;

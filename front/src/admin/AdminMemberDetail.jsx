@@ -1,3 +1,4 @@
+import DateField from '../common/Calendar'
 import { nextId } from '../utils/demoId'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
@@ -65,11 +66,11 @@ export default function AdminMemberDetail({
           </label>
           <label>
             시작
-            <input required name="start" type="datetime-local" />
+            <DateField required name="start" />
           </label>
           <label>
             종료 (무기한은 비워두기)
-            <input name="end" type="datetime-local" />
+            <DateField name="end" />
           </label>
         </div>
         <Alert>{error}</Alert>

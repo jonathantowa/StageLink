@@ -1,3 +1,4 @@
+import DateField from '../common/Calendar'
 import { nextId } from '../utils/demoId'
 import { useState } from 'react'
 import { useSearchParams, Link } from 'react-router'
@@ -132,8 +133,7 @@ export default function AdminSession({
           }).map(([k, label]) => (
             <label key={k}>
               {label}
-              <input
-                type="datetime-local"
+              <DateField
                 name={k}
                 required
                 readOnly={k === 'start' && !!edit && linked(t)}
