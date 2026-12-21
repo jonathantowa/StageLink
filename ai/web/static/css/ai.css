@@ -1,0 +1,26 @@
+* { box-sizing: border-box; }
+body { margin: 0; color: #101d40; font: 15px/1.6 "Malgun Gothic", sans-serif; }
+main { max-width: 640px; margin: auto; padding: 16px; }
+main:has(.agent) { height: 100dvh; display: flex; flex-direction: column; }
+strong { font-size: 20px; }
+span { color: #ad2037; }
+h1 { font-size: 20px; margin: 0; }
+.agent { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+header { padding: 10px 0; }
+small { color: #52617b; }
+#messages { flex: 1; overflow-y: auto; background: #f5f6fa; border-radius: 16px; padding: 16px; }
+.reply, .mine { width: fit-content; max-width: 92%; margin-bottom: 16px; }
+.reply::before { content: "StageLink AI"; display: block; font-weight: bold; font-size: 12px; margin-bottom: 4px; }
+.mine { margin-left: auto; }
+p { white-space: pre-wrap; overflow-wrap: anywhere; }
+#messages p { background: white; border: 1px solid #dce2ed; padding: 11px 14px; margin: 0; border-radius: 3px 16px 16px; }
+#messages .mine p { background: #192949; color: white; border: none; border-radius: 16px 3px 16px 16px; }
+.options { display: grid; gap: 6px; margin-top: 8px; }
+button, textarea { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid #ccd5e4; }
+button { cursor: pointer; background: white; color: #992039; min-height: 44px; }
+.options button:hover, .options button:focus-visible { background: #fff5f6; border-color: #ad2037; }
+form:not([hidden]) { display: flex; gap: 8px; padding-top: 12px; align-items: end; }
+textarea { flex: 1; min-width: 0; resize: vertical; max-height: 20dvh; font-size: 16px; }
+form button { background: #a52137; color: white; border: none; }
+button:disabled { opacity: .6; cursor: wait; }
+@media (max-width: 440px) { main, #messages { padding: 10px; } }

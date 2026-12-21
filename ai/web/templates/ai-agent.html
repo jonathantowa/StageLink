@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="agent" aria-label="AI 에이전트">
+  <header><h1>AI 에이전트</h1><small>개인정보와 입장 QR은 입력하지 마세요.</small></header>
+  <div id="messages" role="log" aria-label="대화 내용" tabindex="0"></div>
+  <form hidden>
+    <textarea aria-label="질문" rows="1" maxlength="400" required placeholder="직접 질문해 보세요"></textarea>
+    <button type="submit">전송</button>
+  </form>
+</section>
+{% endblock %}
