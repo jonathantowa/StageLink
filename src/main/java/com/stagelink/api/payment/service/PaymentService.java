@@ -69,6 +69,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class PaymentService {
 
+    private final com.stagelink.api.performance.service.DiscountService discounts;
+
     private final org.springframework.context.ApplicationEventPublisher events;
     private final com.stagelink.api.notification.service.NotificationService notices;
     private final MemberRepository memberRepository;
@@ -164,6 +166,15 @@ public class PaymentService {
             }
             Payment lockedPayment = paymentRepository.findByPaymentId(existingPayment.getPaymentId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "결제 정보를 찾을 수 없습니다."));
+            if ("PENDING".equals(lockedPayment.getStatus())) {
+                var previous = new java.util.HashMap<String, String>();
+                for (var item : reservationItemRepository.findByReservationIdOrderBySessionSeatIdAsc(reservationId)) {
+                    if (item.getDiscountId() != null)
+                        previous.put(item.getReservationItemId().toString(), item.getDiscountId().toString());
+                }
+                if (!previous.equals(request.getDiscounts() == null ? java.util.Map.of() : request.getDiscounts()))
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "기존 결제 요청의 할인 선택과 다릅니다.");
+            }
             return toPaymentDTO(lockedPayment);
         }
         validateMaintenance();
@@ -179,6 +190,7 @@ public class PaymentService {
         }
         List<ReservationItem> items = reservationItemRepository.findByReservationIdOrderBySessionSeatIdAsc(reservationId);
         lockAndValidateSeats(reservation, items);
+        discounts.apply(reservation, items, request.getDiscounts());
         Long amount = calculatePaymentAmount(items);
         validatePayableReservation(reservation);
         validateMaintenance();

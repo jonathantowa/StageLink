@@ -30,9 +30,6 @@ public class CommunityService {
 
     private final WishlistRepository wishlistRepository;
     private final ReviewRepository reviewRepository;
-    private final BannerRepository bannerRepository;
-    private final PromotionRepository promotionRepository;
-    private final PromotionPerformanceRepository promotionPerformanceRepository;
     private final NoticeRepository noticeRepository;
     private final FaqRepository faqRepository;
     private final InquiryRepository inquiryRepository;
@@ -73,11 +70,6 @@ public class CommunityService {
         if (!List.of("ACCOUNT","BOOKING","PAYMENT","TICKET","TRANSFER","CANCELLATION","OTHER")
                 .contains(text(code, 30))) throw invalid();
     }
-    private void validatePath(String value) {
-        if (value != null && (!(value.startsWith("https://") || value.startsWith("/"))
-                || value.startsWith("//") || value.contains("\\") || value.length() > 1000)) throw invalid();
-    }
-
     public List<WishlistDTO> selectWishlist(Long memberId) {
         return wishlistRepository.findByMemberIdOrderByCreatedAtDesc(memberId).stream().map(this::toDTO).toList();
     }
@@ -131,34 +123,6 @@ public class CommunityService {
         var row = notifications.findLockedByNotificationId(key)
                 .filter(n -> memberId.equals(n.getMemberId())).orElseThrow(this::missing);
         if (row.getReadAt() == null) row.setReadAt(now());
-    }
-
-    public List<PromotionPerformanceDTO> linkedPerformances(Long key, boolean admin) {
-        var p = promotionRepository.findById(key).orElseThrow(this::missing);
-        if (!admin && (!"PUBLISHED".equals(p.getStatus()) || p.getStartsAt().isAfter(now())
-                || !p.getEndsAt().isAfter(now()))) throw missing();
-        var links = promotionPerformanceRepository.findByPromotionId(key);
-        if (admin || links.isEmpty()) return links.stream().map(this::toDTO).toList();
-
-        // 기획전이 게시 중이어도 승인 대기·반려된 공연은 공개하지 않는다.
-        var published = performances.findAllById(links.stream().map(PromotionPerformance::getPerformanceId).toList())
-                .stream().filter(show -> "PUBLISHED".equals(show.getStatus()))
-                .map(show -> show.getPerformanceId()).collect(java.util.stream.Collectors.toSet());
-        return links.stream().filter(link -> published.contains(link.getPerformanceId())).map(this::toDTO).toList();
-    }
-
-    @Transactional
-    public void linkPerformance(Long key, Long performanceId, boolean add) {
-        if (!promotionRepository.existsById(key) || !performances.existsById(performanceId)) throw missing();
-        var saved = promotionPerformanceRepository.findByPromotionIdAndPerformanceId(key, performanceId);
-        if (!add) saved.ifPresent(promotionPerformanceRepository::delete);
-        else if (saved.isEmpty()) {
-            PromotionPerformance row = new PromotionPerformance();
-            row.setPerformanceId(performanceId);
-            row.setPromotionId(key);
-            row.setCreatedAt(now());
-            promotionPerformanceRepository.save(row);
-        }
     }
 
     public List<InquiryDTO> selectInquiries(Long owner) {
@@ -229,117 +193,6 @@ public class CommunityService {
                 row.getStatus(),
                 instant(row.getCreatedAt()),
                 instant(row.getUpdatedAt()));
-    }
-
-    private BannerDTO toDTO(Banner row) {
-        return new BannerDTO(
-                id(row.getBannerId()),
-                row.getTitle(),
-                row.getImageUrl(),
-                row.getLinkPath(),
-                row.getSortOrder(),
-                instant(row.getStartsAt()),
-                instant(row.getEndsAt()),
-                row.getStatus(),
-                instant(row.getCreatedAt()),
-                instant(row.getUpdatedAt()));
-    }
-
-    // 공개 목록에는 게시 중인 배너만 표시한다.
-    public List<BannerDTO> selectBannerList(boolean admin) {
-        var rows = admin ? bannerRepository.findAll() : bannerRepository.findByStatusOrderBySortOrderAsc("PUBLISHED");
-        return rows.stream()
-                .filter(row -> admin || (!row.getStartsAt().isAfter(now()) && row.getEndsAt().isAfter(now())))
-                .map(this::toDTO).toList();
-    }
-
-    @Transactional
-    public BannerDTO saveBanner(Long key, BannerDTO dto, Long memberId) {
-        Banner row = key == null ? new Banner() : bannerRepository.findById(key).orElseThrow(this::missing);
-        if (!List.of("DRAFT", "PUBLISHED", "ARCHIVED").contains(text(dto.status(), 30))) throw invalid();
-        if (dto.startsAt() == null || dto.endsAt() == null || !dto.startsAt().isBefore(dto.endsAt()))
-            throw invalid();
-        validatePath(dto.imageUrl());
-        validatePath(dto.linkPath());
-        text(dto.imageUrl(), 1000);
-        text(dto.title(), 200);
-        if (dto.sortOrder() == null || dto.sortOrder() < 0 || dto.sortOrder() > 99999) throw invalid();
-        row.setTitle(dto.title());
-        row.setImageUrl(dto.imageUrl());
-        row.setLinkPath(dto.linkPath());
-        row.setSortOrder(dto.sortOrder());
-        row.setStartsAt(utc(dto.startsAt()));
-        row.setEndsAt(utc(dto.endsAt()));
-        row.setStatus(dto.status());
-        if (key == null) row.setCreatedAt(now());
-        row.setUpdatedAt(now());
-        return toDTO(bannerRepository.save(row));
-    }
-
-    @Transactional
-    public void archiveBanner(Long key) {
-        Banner row = bannerRepository.findById(key).orElseThrow(this::missing);
-        row.setStatus("ARCHIVED");
-        row.setUpdatedAt(now());
-    }
-
-    private PromotionDTO toDTO(Promotion row) {
-        return new PromotionDTO(
-                id(row.getPromotionId()),
-                row.getPromotionType(),
-                row.getTitle(),
-                row.getContent(),
-                row.getImageUrl(),
-                instant(row.getStartsAt()),
-                instant(row.getEndsAt()),
-                row.getStatus(),
-                instant(row.getCreatedAt()),
-                instant(row.getUpdatedAt()));
-    }
-
-    // 공개 목록에는 게시 중인 프로모션만 표시한다.
-    public List<PromotionDTO> selectPromotionList(boolean admin) {
-        var rows = admin ? promotionRepository.findAll() : promotionRepository.findByStatusOrderByPromotionIdDesc("PUBLISHED");
-        return rows.stream()
-                .filter(row -> admin || (!row.getStartsAt().isAfter(now()) && row.getEndsAt().isAfter(now())))
-                .map(this::toDTO).toList();
-    }
-
-    @Transactional
-    public PromotionDTO savePromotion(Long key, PromotionDTO dto, Long memberId) {
-        Promotion row = key == null ? new Promotion() : promotionRepository.findById(key).orElseThrow(this::missing);
-        if (!List.of("DRAFT", "PUBLISHED", "ARCHIVED").contains(text(dto.status(), 30))) throw invalid();
-        if (dto.startsAt() == null || dto.endsAt() == null || !dto.startsAt().isBefore(dto.endsAt()))
-            throw invalid();
-        validatePath(dto.imageUrl());
-        if (!List.of("EVENT", "BENEFIT").contains(text(dto.promotionType(), 30))) throw invalid();
-        text(dto.title(), 200);
-        text(dto.content(), Integer.MAX_VALUE);
-        row.setPromotionType(dto.promotionType());
-        row.setTitle(dto.title());
-        row.setContent(dto.content());
-        row.setImageUrl(dto.imageUrl());
-        row.setStartsAt(utc(dto.startsAt()));
-        row.setEndsAt(utc(dto.endsAt()));
-        row.setStatus(dto.status());
-        if (key == null) row.setCreatedAt(now());
-        row.setUpdatedAt(now());
-        return toDTO(promotionRepository.save(row));
-    }
-
-    @Transactional
-    public void archivePromotion(Long key) {
-        Promotion row = promotionRepository.findById(key).orElseThrow(this::missing);
-        row.setStatus("ARCHIVED");
-        row.setUpdatedAt(now());
-    }
-
-    private PromotionPerformanceDTO toDTO(PromotionPerformance row) {
-        return new PromotionPerformanceDTO(
-                id(row.getPromotionPerformanceId()),
-                id(row.getPromotionId()),
-                id(row.getPerformanceId()),
-                instant(row.getCreatedAt()));
     }
 
     private NoticeDTO toDTO(Notice row) {

@@ -92,66 +92,6 @@ public class CommunityRestController {
         return service.reply(service.memberId(principal), id, dto);
     }
 
-    @GetMapping("/api/promotions/{id}/performances")
-    public List<PromotionPerformanceDTO> linked(@PathVariable Long id) {
-        return service.linkedPerformances(id, false);
-    }
-
-    @GetMapping("/api/admin/promotions/{id}/performances")
-    public List<PromotionPerformanceDTO> adminLinked(@PathVariable Long id) {
-        return service.linkedPerformances(id, true);
-    }
-
-    @PostMapping("/api/admin/promotions/{id}/performances/{performanceId}")
-    public void link(@PathVariable Long id, @PathVariable Long performanceId) {
-        service.linkPerformance(id, performanceId, true);
-    }
-
-    @DeleteMapping("/api/admin/promotions/{id}/performances/{performanceId}")
-    public void unlink(@PathVariable Long id, @PathVariable Long performanceId) {
-        service.linkPerformance(id, performanceId, false);
-    }
-
-    @GetMapping("/api/banners")
-    public List<BannerDTO> selectBannerList() {
-        return service.selectBannerList(false);
-    }
-
-    @GetMapping("/api/admin/banners")
-    public List<BannerDTO> manageBannerList() {
-        return service.selectBannerList(true);
-    }
-
-    @RequestMapping(path = {"/api/admin/banners", "/api/admin/banners/{id}"}, method = RequestMethod.POST)
-    public BannerDTO saveBanner(@PathVariable(required = false) Long id, @RequestBody BannerDTO dto, Principal principal) {
-        return service.saveBanner(id, dto, service.memberId(principal));
-    }
-
-    @DeleteMapping("/api/admin/banners/{id}")
-    public void archiveBanner(@PathVariable Long id) {
-        service.archiveBanner(id);
-    }
-
-    @GetMapping("/api/promotions")
-    public List<PromotionDTO> selectPromotionList() {
-        return service.selectPromotionList(false);
-    }
-
-    @GetMapping("/api/admin/promotions")
-    public List<PromotionDTO> managePromotionList() {
-        return service.selectPromotionList(true);
-    }
-
-    @RequestMapping(path = {"/api/admin/promotions", "/api/admin/promotions/{id}"}, method = RequestMethod.POST)
-    public PromotionDTO savePromotion(@PathVariable(required = false) Long id, @RequestBody PromotionDTO dto, Principal principal) {
-        return service.savePromotion(id, dto, service.memberId(principal));
-    }
-
-    @DeleteMapping("/api/admin/promotions/{id}")
-    public void archivePromotion(@PathVariable Long id) {
-        service.archivePromotion(id);
-    }
-
     @GetMapping("/api/notices")
     public List<NoticeDTO> selectNoticeList() {
         return service.selectNoticeList(false);

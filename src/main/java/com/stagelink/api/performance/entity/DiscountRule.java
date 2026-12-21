@@ -23,6 +23,18 @@ public class DiscountRule {
     @Column(name = "performance_id", nullable = false)
     private Long performanceId;
 
+    @Column(name = "session_id")
+    private Long sessionId;
+
+    @Column(name = "discount_code", nullable = false, length = 30)
+    private String discountCode;
+
+    @Column(name = "proof_required", nullable = false, length = 1)
+    private String proofRequired;
+
+    @Column(name = "max_quantity", nullable = false)
+    private Integer maxQuantity;
+
     @Column(name = "discount_name", nullable = false, length = 100)
     private String discountName;
 

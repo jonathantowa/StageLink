@@ -2,6 +2,8 @@ package com.security.config;
 
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.h2console.autoconfigure.H2ConsoleProperties;
 import org.springframework.boot.security.autoconfigure.web.servlet.PathRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,6 +19,8 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 
 // Spring Security 인증, 인가, 비밀번호 암호화 및 세션 관련 보안 설정을 담당한다.
 @Configuration
+// 콘솔이 비활성화된 환경에서도 PathRequest가 경로 설정을 조회할 수 있게 한다.
+@EnableConfigurationProperties(H2ConsoleProperties.class)
 public class SecurityConfig {
 
     // 회원 비밀번호 암호화 및 로그인 시 비밀번호 검증에 사용할 BCryptPasswordEncoder를 등록한다.
@@ -67,8 +71,8 @@ public class SecurityConfig {
                         // 일반 회원의 탈퇴 가능 여부는 회원 잠금 후 서비스에서 확인한다.
                         .requestMatchers(HttpMethod.DELETE, "/api/members/me").hasRole("USER")
                         .requestMatchers("/organizer/**", "/entry/**", "/api/organizer/**", "/api/entry-validations").hasRole("ORGANIZER")
-                        .requestMatchers(HttpMethod.GET, "/api/notices", "/api/faqs", "/api/banners",
-                                "/api/promotions", "/api/promotions/{id}/performances").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/uploads/poster/*", "/uploads/banner/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/notices", "/api/faqs", "/api/banners").permitAll()
 
                         // 관리자 페이지 및 관리자 API는 ADMIN 권한을 가진 사용자만 접근 허용
                         .requestMatchers("/admin/**", "/api/admin/**").hasRole("ADMIN")

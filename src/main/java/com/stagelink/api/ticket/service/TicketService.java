@@ -45,6 +45,8 @@ import java.util.stream.Stream;
 @Transactional(readOnly = true)
 public class TicketService {
 
+    private final com.stagelink.api.performance.service.DiscountService discounts;
+
     private final TicketRepository ticketRepository;
     private final TicketTransferHistoryRepository transferHistory;
     private final TransferOrderRepository transferOrders;
@@ -261,6 +263,7 @@ public class TicketService {
             dto.setReservationId(reservation.getReservationId().toString());
             dto.setReservationNo(reservation.getReservationNo());
             dto.setDiscountAmount(item.getDiscountAmount());
+            dto.setProofRequired(discounts.requiresProof(item));
             dto.setBookingFeeAmount(item.getBookingFeeAmount());
         }
         dto.setSessionSeatId(sessionSeat.getSessionSeatId().toString());
@@ -268,7 +271,7 @@ public class TicketService {
         // performance 및 performance_session 정보
         dto.setPerformanceId(performance.getPerformanceId().toString());
         dto.setPerformanceTitle(performance.getTitle());
-        dto.setPosterUrl(performance.getPosterUrl());
+        dto.setPosterPath(performance.getPosterPath());
         dto.setSessionId(session.getSessionId().toString());
         dto.setStartsAt(session.getStartsAt());
 

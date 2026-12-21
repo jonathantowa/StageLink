@@ -21,6 +21,11 @@ public class PaymentRequestDTO {
     @Pattern(regexp = "[1-9][0-9]{0,17}", message = "올바른 예매 주문 ID를 입력해주세요.")
     private String reservationId;
 
+    // 예매 상세 번호별로 선택한 할인 정책 번호만 전달한다.
+    @Size(max = 2)
+    private java.util.Map<@Pattern(regexp = "[1-9][0-9]{0,17}") String,
+            @NotBlank @Pattern(regexp = "[1-9][0-9]{0,17}") String> discounts;
+
     // 가상계좌를 제외한 즉시결제 수단의 요청 코드를 검증한다.
     @NotBlank(message = "결제수단은 필수입니다.")
     @Pattern(regexp = "CARD|ACCOUNT_TRANSFER|MOBILE|CULTURE_GIFT_CERTIFICATE|BOOK_GIFT_CERTIFICATE|GAME_GIFT_CERTIFICATE",

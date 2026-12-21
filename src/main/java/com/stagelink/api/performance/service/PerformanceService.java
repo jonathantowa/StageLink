@@ -272,7 +272,7 @@ public class PerformanceService {
         dto.setIntermissionMinutes(performance.getIntermissionMinutes());
         dto.setMinAgeMonths(performance.getMinAgeMonths());
         dto.setCastDescription(performance.getCastDescription());
-        dto.setPosterUrl(performance.getPosterUrl());
+        dto.setPosterPath(performance.getPosterPath());
         dto.setDescription(performance.getDescription());
         dto.setStatus(performance.getStatus());
         dto.setVenue(toVenueDTO(venue));
@@ -387,6 +387,10 @@ public class PerformanceService {
 
         dto.setDiscountId(discount.getDiscountId().toString());
         dto.setPerformanceId(discount.getPerformanceId().toString());
+        dto.setSessionId(discount.getSessionId() == null ? null : discount.getSessionId().toString());
+        dto.setDiscountCode(discount.getDiscountCode());
+        dto.setProofRequired("Y".equals(discount.getProofRequired()));
+        dto.setMaxQuantity(discount.getMaxQuantity());
         dto.setDiscountName(discount.getDiscountName());
         dto.setDiscountType(discount.getDiscountType());
         dto.setRatePct(discount.getRatePct());

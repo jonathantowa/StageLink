@@ -9,7 +9,6 @@ import com.stagelink.api.cancellation.repository.CancellationRepository;
 import com.stagelink.api.transfer.repository.TransferOrderRepository;
 import com.stagelink.api.transfer.repository.TransferListingRepository;
 import com.stagelink.api.payment.repository.SettlementAccountRepository;
-import com.stagelink.api.community.repository.DisputeRepository;
 import com.stagelink.api.ticket.repository.TicketRepository;
 import com.stagelink.api.reservation.repository.ReservationItemRepository;
 import com.stagelink.api.performance.repository.PerformanceSessionRepository;
@@ -34,7 +33,6 @@ public class WithdrawalService {
     private final TransferOrderRepository transferOrderRepository;
     private final TransferListingRepository transferListingRepository;
     private final SettlementAccountRepository settlementAccountRepository;
-    private final DisputeRepository disputeRepository;
     private final TicketRepository ticketRepository;
     private final ReservationItemRepository reservationItemRepository;
     private final PerformanceSessionRepository performanceSessionRepository;
@@ -64,16 +62,6 @@ public class WithdrawalService {
         if (cancellationRepository.existsByRequestedByAndStatus(id, "REQUESTED")
                 || (!payments.isEmpty() && refundRepository.existsByPaymentIdInAndStatusIn(payments, List.of("REQUESTED", "PROCESSING", "FAILED"))))
             return "취소 또는 환불 처리를 확인해 주세요.";
-
-        // 분쟁을 신청한 회원뿐 아니라 거래 상대방도 확인한다.
-        var open = List.of("OPEN", "REVIEWING");
-        var orders = new java.util.ArrayList<>(transferOrderRepository.findByBuyerIdOrderByCreatedAtDescTransferOrderIdDesc(id));
-        if (!listings.isEmpty()) orders.addAll(transferOrderRepository.findByListingIdIn(
-                listings.stream().map(l -> l.getListingId()).toList()));
-        if (disputeRepository.existsByReporterIdAndStatusIn(id, open)
-                || (!orders.isEmpty() && disputeRepository.existsByTransferOrderIdInAndStatusIn(
-                orders.stream().map(o -> o.getTransferOrderId()).toList(), open)))
-            return "처리 중인 분쟁이 있습니다.";
 
         // 양도받은 티켓은 예매자 대신 현재 소유자를 기준으로 확인한다.
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);

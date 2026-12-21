@@ -20,7 +20,7 @@ public class PerformanceDTO {
     private String title;
     private String subtitle;
     private String castDescription;
-    private String posterUrl;
+    private String posterPath;
     private String description;
     private String status;
     private Integer runningMinutes;

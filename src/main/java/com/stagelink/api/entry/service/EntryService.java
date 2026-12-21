@@ -1,7 +1,7 @@
 package com.stagelink.api.entry.service;
 
 import com.stagelink.api.entry.dto.EntryDTO;
-import com.stagelink.api.operations.service.OperationsService;
+import com.stagelink.api.backoffice.service.BackofficeService;
 import com.stagelink.api.performance.repository.*;
 import com.stagelink.api.reservation.repository.*;
 import com.stagelink.api.ticket.repository.TicketRepository;
@@ -17,7 +17,7 @@ import java.time.*;
 @RequiredArgsConstructor
 public class EntryService {
 
-    private final OperationsService operations;
+    private final BackofficeService backoffice;
     private final PerformanceSessionRepository sessions;
     private final PerformanceRepository performances;
     private final ReservationItemRepository items;
@@ -28,7 +28,7 @@ public class EntryService {
     // 스캔한 티켓을 잠근 후 담당 회차, 사용 상태와 현재 발급 코드를 검증한다.
     @Transactional
     public EntryDTO admit(String login, EntryDTO.Request request) {
-        Long organizerId = operations.organizerId(login);
+        Long organizerId = backoffice.organizerId(login);
         Long sessionId = Long.valueOf(request.getSessionId());
         var session = sessions.findById(sessionId).orElseThrow(this::invalid);
         performances.findByPerformanceIdAndStatus(session.getPerformanceId(), "PUBLISHED")

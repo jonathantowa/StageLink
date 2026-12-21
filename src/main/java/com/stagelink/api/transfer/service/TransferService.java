@@ -47,6 +47,8 @@ import java.util.*;
 @RequiredArgsConstructor
 public class TransferService {
 
+    private final com.stagelink.api.performance.service.DiscountService discounts;
+
     private final SettlementAccountService settlementAccounts;
     private final SettlementService settlements;
     private final TicketAccessCodeService codes;
@@ -335,6 +337,8 @@ public class TransferService {
         PerformanceSession session = performanceSessionRepository.findById(reservation.getSessionId()).orElseThrow();
         if (!"VALID".equals(item.getStatus()) || !List.of("CONFIRMED", "PARTIALLY_CANCELLED").contains(reservation.getStatus()))
             throw error(HttpStatus.CONFLICT, "유효하지 않은 예매 티켓입니다.");
+        if (discounts.requiresProof(item))
+            throw error(HttpStatus.CONFLICT, "현장 증빙이 필요한 할인 티켓은 양도할 수 없습니다.");
         // 등록 후 회차가 앞당겨진 경우에도 현재 회차의 양도 마감을 적용한다.
         if (List.of("DRAFT", "CANCELLED", "COMPLETED").contains(session.getStatus())
                 || !session.getStartsAt().minusMinutes(closingBeforeStartMinutes).isAfter(now))
@@ -552,7 +556,10 @@ public class TransferService {
                     && !transferListingRepository.existsByTicketIdAndStatusIn(ticket.getTicketId(), ACTIVE_LISTINGS);
             dto.setTransferable(allowed);
         }
-        if (!completed.isEmpty()) dto.setUnavailableReason("양도받은 티켓은 다시 양도할 수 없습니다.");
+        if (discounts.requiresProof(item)) {
+            dto.setTransferable(false);
+            dto.setUnavailableReason("현장 증빙이 필요한 할인 티켓은 양도할 수 없습니다.");
+        } else if (!completed.isEmpty()) dto.setUnavailableReason("양도받은 티켓은 다시 양도할 수 없습니다.");
         else if (!dto.getTransferable()) dto.setUnavailableReason("티켓 상태 또는 양도 정책상 등록할 수 없습니다.");
         dto.setCancellable(false);
         if (completed.isEmpty() && reservation.getMemberId().equals(ticket.getOwnerMemberId())
@@ -596,7 +603,7 @@ public class TransferService {
         Venue venue = venueRepository.findById(p.getVenueId()).orElseThrow();
         d.setVenueName(venue.getVenueName());
         d.setRegionCode(venue.getRegionCode());
-        d.setPosterUrl(p.getPosterUrl());
+        d.setPosterPath(p.getPosterPath());
         d.setCategoryName(categoryRepository.findById(p.getCategoryId()).orElseThrow().getCategoryName());
         d.setCastDescription(p.getCastDescription());
         d.setFaceAmount(item.getFaceAmount());

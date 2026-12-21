@@ -34,7 +34,7 @@ public class TicketDTO {
     // performance 및 performance_session 공연·회차 정보
     private String performanceId;
     private String performanceTitle;
-    private String posterUrl;
+    private String posterPath;
     private String sessionId;
     private LocalDateTime startsAt;
 
@@ -50,5 +50,6 @@ public class TicketDTO {
     // 예매 상세 금액 정보
     private Long faceAmount;
     private Long discountAmount;
+    private boolean proofRequired;
     private Long bookingFeeAmount;
 }

@@ -76,16 +76,15 @@ INSERT INTO venue (
 
 -- banner: 홍보 배너
 INSERT INTO banner (
-    banner_id, title, image_url, link_path, sort_order, starts_at, ends_at, status, created_at, updated_at
+    banner_id, title, image_path, link_path, sort_order, starts_at, ends_at, status, created_at, updated_at
 ) VALUES (
-    1, 'StageLink 샘플 공연 안내', '/dev-assets/banner.png', '/performance/1', 1, DATEADD('SECOND', -864000, @seed_now), DATEADD('SECOND', 1728000, @seed_now), 'PUBLISHED', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
-);
-
--- promotion: 이벤트 및 프로모션
-INSERT INTO promotion (
-    promotion_id, promotion_type, title, content, image_url, starts_at, ends_at, status, created_at, updated_at
-) VALUES (
-    1, 'EVENT', '샘플 공연 기획전', '실제 혜택이 아닌 개발용 기획전입니다.', NULL, DATEADD('SECOND', -864000, @seed_now), DATEADD('SECOND', 1728000, @seed_now), 'PUBLISHED', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
+    1, '미드나잇 인 서울', '/react/images/performance/poster/musical/midnight.png', '/performances/3', 1, DATEADD('SECOND', -864000, @seed_now), DATEADD('SECOND', 1728000, @seed_now), 'PUBLISHED', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
+),
+(    2, '윈터 심포니', '/react/images/performance/poster/classic/winter.svg', '/performances/4', 2, DATEADD('SECOND', -864000, @seed_now), DATEADD('SECOND', 1728000, @seed_now), 'PUBLISHED', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
+),
+(    3, '가든 뮤직 페스티벌', '/react/images/performance/poster/festival/picnic.svg', '/performances/5', 3, DATEADD('SECOND', -864000, @seed_now), DATEADD('SECOND', 1728000, @seed_now), 'PUBLISHED', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
+),
+(    4, '반짝이는 숲의 우체국', '/react/images/performance/poster/family/forest.svg', '/performances/6', 4, DATEADD('SECOND', -864000, @seed_now), DATEADD('SECOND', 1728000, @seed_now), 'PUBLISHED', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
 );
 
 -- faq: 자주 묻는 질문
@@ -198,29 +197,17 @@ INSERT INTO notification (
 INSERT INTO notification (
     notification_id, member_id, notification_type, title, content, read_at, created_at
 ) VALUES (
-    4, 3, 'SETTLEMENT', '정산 검토 안내', '개발용 분쟁 검토로 정산이 보류되었습니다.', NULL, DATEADD('SECOND', -600, @seed_now)
-);
-
--- audit_log: 관리자 업무 기록
-INSERT INTO audit_log (
-    audit_log_id, actor_id, target_type, target_id, action_type, change_summary, occurred_at
-) VALUES (
-    1, 1, 'MEMBER_RESTRICTION', 1, 'RESTRICT', '개발용 제한 사례 등록', DATEADD('SECOND', -86400, @seed_now)
-);
-INSERT INTO audit_log (
-    audit_log_id, actor_id, target_type, target_id, action_type, change_summary, occurred_at
-) VALUES (
-    2, 1, 'DISPUTE', 1, 'UPDATE', '분쟁 검토 시작 및 정산 보류', DATEADD('SECOND', -600, @seed_now)
+    4, 3, 'SETTLEMENT', '정산 검토 안내', '정산 계좌 확인로 정산이 보류되었습니다.', NULL, DATEADD('SECOND', -600, @seed_now)
 );
 
 -- performance: 공연 기준정보
 INSERT INTO performance (
-    performance_id, organizer_id, category_id, venue_id, slug, title, subtitle, running_minutes, intermission_minutes, min_age_months, cast_description, poster_url, description, status, created_at, updated_at
+    performance_id, organizer_id, category_id, venue_id, slug, title, subtitle, running_minutes, intermission_minutes, min_age_months, cast_description, poster_path, description, status, created_at, updated_at
 ) VALUES (
     1, 1, 1, 1, 'sample-musical', 'StageLink 샘플 뮤지컬', NULL, 120, 15, 96, NULL, '/react/images/performance/poster/musical/sample-musical.svg', '실제 판매와 관계없는 개발용 공연', 'PUBLISHED', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
 );
 INSERT INTO performance (
-    performance_id, organizer_id, category_id, venue_id, slug, title, subtitle, running_minutes, intermission_minutes, min_age_months, cast_description, poster_url, description, status, created_at, updated_at
+    performance_id, organizer_id, category_id, venue_id, slug, title, subtitle, running_minutes, intermission_minutes, min_age_months, cast_description, poster_path, description, status, created_at, updated_at
 ) VALUES (
     2, 1, 2, 1, 'sample-past-concert', '관람 완료 샘플 콘서트', NULL, 120, 15, 96, NULL, '/react/images/performance/poster/concert/sample-past-concert.svg', '실제 판매와 관계없는 개발용 공연', 'PUBLISHED', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
 );
@@ -254,7 +241,7 @@ INSERT INTO venue (venue_id, venue_name, region_code, address, description) VALU
     (10, '서울 서화관', 'SEOUL', '서울 중구 서화길 6', '별관 1층 기획전시실');
 
 INSERT INTO performance (performance_id, organizer_id, category_id, venue_id, slug, title, subtitle,
-    running_minutes, intermission_minutes, min_age_months, cast_description, description, status, poster_url) VALUES
+    running_minutes, intermission_minutes, min_age_months, cast_description, description, status, poster_path) VALUES
     (3, 1, 1, 2, 'midnight', '미드나잇 인 서울', 'A MUSICAL LETTER TO THE NIGHT', 140, 20, 96, '서하진, 윤도현우', '막차가 떠난 서울역에서 두 작곡가가 미완성 악보의 주인을 찾아 나선다.', 'PUBLISHED', '/react/images/performance/poster/musical/midnight.png'),
     (4, 1, 4, 3, 'winter', '윈터 심포니', 'AN EVENING WITH THE ORCHESTRA', 110, 15, 96, '한강 필하모닉', '현악 서곡부터 대편성 교향곡까지 겨울의 하루를 연주한다.', 'PUBLISHED', '/react/images/performance/poster/classic/winter.svg'),
     (5, 1, 7, 4, 'picnic', '가든 뮤직 페스티벌', 'SLOW DAYS, GOOD MUSIC', 420, 0, 0, '밴드 모래, 오후세시', '바닷가 잔디밭에서 어쿠스틱과 밴드 라이브를 즐기는 피크닉 공연.', 'PUBLISHED', '/react/images/performance/poster/festival/picnic.svg'),
@@ -310,7 +297,7 @@ INSERT INTO venue (venue_id, venue_name, region_code, description) VALUES
 
 -- 작품별 지역 투어를 구성하고 축제는 1차·2차 입장권으로 구분한다.
 INSERT INTO performance (performance_id, organizer_id, category_id, venue_id, slug, title, subtitle,
-    running_minutes, intermission_minutes, min_age_months, poster_url, description, status)
+    running_minutes, intermission_minutes, min_age_months, poster_path, description, status)
 SELECT p.pid,
        -- 투어 지역이 달라도 같은 작품은 한 주최사가 담당한다.
        CASE p.genre_no
@@ -502,14 +489,19 @@ INSERT INTO seat_grade (
 
 -- discount_rule: 공연 할인 정책
 INSERT INTO discount_rule (
-    discount_id, performance_id, discount_name, discount_type, rate_pct, fixed_amount, valid_from, valid_until, status, created_at, updated_at
+    discount_id, performance_id, discount_code, discount_name, discount_type, rate_pct, fixed_amount, valid_from, valid_until, status, created_at, updated_at
 ) VALUES (
-    1, 1, '개발용 사전 예매 10%', 'RATE', 10, NULL, DATEADD('SECOND', -3456000, @seed_now), DATEADD('SECOND', 864000, @seed_now), 'ACTIVE', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
+    1, 1, 'LEGACY', '기존 사전 예매 10%', 'RATE', 10, NULL, DATEADD('SECOND', -3456000, @seed_now), DATEADD('SECOND', 864000, @seed_now), 'INACTIVE', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
 );
 INSERT INTO discount_rule (
-    discount_id, performance_id, discount_name, discount_type, rate_pct, fixed_amount, valid_from, valid_until, status, created_at, updated_at
+    discount_id, performance_id, discount_code, discount_name, discount_type, rate_pct, fixed_amount, valid_from, valid_until, status, created_at, updated_at
 ) VALUES (
-    2, 1, '개발용 정액 할인', 'FIXED', NULL, 5000, DATEADD('SECOND', -3456000, @seed_now), DATEADD('SECOND', 864000, @seed_now), 'ACTIVE', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
+    3, 1, 'EARLY', '조기예매 20%', 'RATE', 20, NULL, DATEADD('SECOND', -3456000, @seed_now), DATEADD('SECOND', 864000, @seed_now), 'ACTIVE', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
+);
+INSERT INTO discount_rule (
+    discount_id, performance_id, discount_code, discount_name, discount_type, rate_pct, fixed_amount, valid_from, valid_until, status, created_at, updated_at
+) VALUES (
+    2, 1, 'FIXED', '정액 할인 5,000원', 'FIXED', NULL, 5000, DATEADD('SECOND', -3456000, @seed_now), DATEADD('SECOND', 864000, @seed_now), 'ACTIVE', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
 );
 
 -- transfer_policy: 공식 양도 정책
@@ -546,13 +538,6 @@ INSERT INTO wishlist (
     wishlist_id, member_id, performance_id, created_at
 ) VALUES (
     2, 5, 1, DATEADD('SECOND', -172800, @seed_now)
-);
-
--- promotion_performance: 프로모션 대상 공연
-INSERT INTO promotion_performance (
-    promotion_performance_id, promotion_id, performance_id, created_at
-) VALUES (
-    1, 1, 1, DATEADD('SECOND', -5184000, @seed_now)
 );
 
 -- session_price: 회차별 판매가격
@@ -905,7 +890,7 @@ FROM member WHERE member_id IN (3, 5);
 INSERT INTO settlement (
     settlement_account_id, idempotency_key, settlement_id, transfer_order_id, net_amount, status, payable_at, hold_reason, paid_at, created_at, updated_at
 ) VALUES (
-    3, 'seed-payout-1', 1, 1, 69000, 'HELD', DATEADD('SECOND', -86400, @seed_now), '개발용 분쟁 검토 대기', NULL, DATEADD('SECOND', -86400, @seed_now), DATEADD('SECOND', -600, @seed_now)
+    3, 'seed-payout-1', 1, 1, 69000, 'HELD', DATEADD('SECOND', -86400, @seed_now), '정산 계좌 확인 대기', NULL, DATEADD('SECOND', -86400, @seed_now), DATEADD('SECOND', -600, @seed_now)
 );
 
 -- inquiry: 고객 문의
@@ -2222,9 +2207,9 @@ WHERE p.performance_id > 2;
 -- 1·2번 공연과 기존 거래는 유지한다. 신규 유료 공연은 1번 공연의 두 할인 유형을 사용한다.
 -- 적용 기간은 공연별 첫 예매 시작부터 마지막 예매 마감까지다.
 INSERT INTO discount_rule (
-    performance_id, discount_name, discount_type, rate_pct, fixed_amount, valid_from, valid_until, status
+    performance_id, discount_code, discount_name, discount_type, rate_pct, fixed_amount, valid_from, valid_until, status
 )
-SELECT sales.performance_id, d.discount_name, d.discount_type, d.rate_pct, d.fixed_amount,
+SELECT sales.performance_id, d.discount_code, d.discount_name, d.discount_type, d.rate_pct, d.fixed_amount,
        sales.opens_at, sales.closes_at, 'ACTIVE'
 FROM (
     SELECT ps.performance_id, MIN(ps.booking_opens_at) AS opens_at, MAX(ps.booking_closes_at) AS closes_at
@@ -2234,7 +2219,7 @@ FROM (
     HAVING MIN(sp.base_amount) > 0
 ) sales
 CROSS JOIN discount_rule d
-WHERE d.performance_id = 1 AND d.discount_id IN (1, 2);
+WHERE d.performance_id = 1 AND d.discount_id IN (2, 3);
 
 -- 무료 공연도 선점 시 reservation.cancel_policy_id를 참조할 수 있도록 정책을 등록한다.
 INSERT INTO cancellation_policy (performance_id, policy_version, same_day_free, effective_from, status)
@@ -2272,14 +2257,6 @@ JOIN seat_grade g ON g.performance_id = p.performance_id
     (s.floor_label = '1' AND s.row_label IN ('1','2','3','4','A','B','C','D') AND s.section_name IN ('중앙','좌측1','우측1','A','B','C','D','E','가'))
     THEN 1 ELSE 2 END
 WHERE p.performance_id > 2;
-
--- dispute: 공식 양도 거래 분쟁
-INSERT INTO dispute (
-    dispute_id, transfer_order_id, reporter_id, reason_code, content, status, reviewer_id, resolution_detail, cancellation_id, resolved_at, created_at, updated_at
-) VALUES (
-    1, 1, 4, 'PAYMENT', '개발용 양도 수수료 확인 요청', 'REVIEWING', 1, NULL, NULL, NULL, DATEADD('SECOND', -900, @seed_now), DATEADD('SECOND', -600, @seed_now)
-);
-
 
 -- 개발용 공연에도 양도 등록과 구매를 검증할 수 있는 정책을 연결한다.
 INSERT INTO transfer_policy (performance_id, policy_version, allow_free, allow_paid, allow_designated,
@@ -2343,7 +2320,7 @@ DROP TABLE demo_listing;
 
 -- 운영 대시보드 검증용 의뢰. 기존 양도 시드가 선택하는 공연과 좌석에는 영향을 주지 않는다.
 INSERT INTO performance (performance_id, organizer_id, category_id, venue_id, slug, title,
-    poster_url, description, status, rejection_reason) VALUES
+    poster_path, description, status, rejection_reason) VALUES
     (9101, 1, 3, 130, 'ops-9101', '음악극 설강화 · 서울 특별공연', '/react/images/performance/poster/play/001.jpg',
      '세종M씨어터 특별공연의 판매 대행을 의뢰합니다.', 'PENDING', NULL),
     (9102, 1, 3, 134, 'ops-9102', '두 번째 아이 · 대전 특별공연', '/react/images/performance/poster/play/002.jpg',

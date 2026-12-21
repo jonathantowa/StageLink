@@ -13,6 +13,10 @@ public class DiscountRuleDTO {
 
     private String discountId;
     private String performanceId;
+    private String sessionId;
+    private String discountCode;
+    private boolean proofRequired;
+    private Integer maxQuantity;
     private String discountName;
 
     // RATE(정률 할인), FIXED(정액 할인)

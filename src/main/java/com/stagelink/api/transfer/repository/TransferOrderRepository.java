@@ -92,7 +92,6 @@ public interface TransferOrderRepository
 
     // 회원탈퇴 전에 진행 중인 거래를 확인한다.
     boolean existsByBuyerIdAndStatusIn(Long memberId, java.util.List<String> statuses);
-    java.util.List<TransferOrder> findByListingIdIn(java.util.List<Long> ids);
 
     long countByStatus(String status);
 }

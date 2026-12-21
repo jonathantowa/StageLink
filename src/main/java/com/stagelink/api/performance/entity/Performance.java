@@ -50,8 +50,8 @@ public class Performance {
     @Column(name = "cast_description")
     private String castDescription;
 
-    @Column(name = "poster_url", length = 1000)
-    private String posterUrl;
+    @Column(name = "poster_path", length = 1000)
+    private String posterPath;
 
     @Lob
     @Column(name = "description")
