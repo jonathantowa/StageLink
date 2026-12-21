@@ -108,6 +108,19 @@ INSERT INTO member_restriction (
 );
 
 -- organizer: 공연 주최자
+-- H2 시연 계정은 기존 주최자 계정과 동일한 로그인 비밀번호를 사용한다.
+INSERT INTO member (member_id, login_id, password_hash, member_name, email, phone, role, status, created_at, updated_at)
+SELECT 100+x, 'organizer'||x, m.password_hash, '주최자'||x, 'organizer'||x||'@example.test',
+       '010000001'||LPAD(CAST(x AS VARCHAR),2,'0'), 'ORGANIZER', 'ACTIVE', m.created_at, m.updated_at
+FROM member m CROSS JOIN SYSTEM_RANGE(2,10) WHERE m.member_id=2;
+
+INSERT INTO organizer (organizer_id, member_id, business_number, organizer_name, contact_phone, contact_email, status, created_at, updated_at)
+SELECT o.n, m.member_id, CAST(1234567890+o.n AS VARCHAR), o.company, m.phone, m.email, 'ACTIVE', m.created_at, m.updated_at
+FROM (VALUES (2,'브로드웨이컴퍼니'), (3,'뮤즈프로덕션'), (4,'사운드웨이브'),
+             (5,'라이브팩토리'), (6,'아트브릿지'), (7,'클래식아트'),
+             (8,'키즈드림컴퍼니'), (9,'컬처스페이스'), (10,'페스타코리아')) AS o(n,company)
+JOIN member m ON m.member_id=100+o.n;
+
 INSERT INTO organizer (
     organizer_id, member_id, business_number, organizer_name, contact_phone, contact_email, status, created_at, updated_at
 ) VALUES (
@@ -298,7 +311,17 @@ INSERT INTO venue (venue_id, venue_name, region_code, description) VALUES
 -- 작품별 지역 투어를 구성하고 축제는 1차·2차 입장권으로 구분한다.
 INSERT INTO performance (performance_id, organizer_id, category_id, venue_id, slug, title, subtitle,
     running_minutes, intermission_minutes, min_age_months, poster_url, description, status)
-SELECT p.pid, 1, p.genre_no, v.venue_id, 'dec-' || p.pid,
+SELECT p.pid,
+       -- 투어 지역이 달라도 같은 작품은 한 주최사가 담당한다.
+       CASE p.genre_no
+           WHEN 1 THEN CASE WHEN p.work_no=1 THEN 1 ELSE 2+MOD(p.work_no,2) END
+           WHEN 2 THEN 4+MOD(p.work_no,2)
+           WHEN 3 THEN CASE WHEN p.work_no=0 THEN 1 WHEN MOD(p.work_no,3)=0 THEN 3 ELSE 6 END
+           WHEN 4 THEN 7
+           WHEN 5 THEN 8
+           WHEN 6 THEN CASE WHEN p.work_no=0 THEN 2 ELSE 9 END
+           WHEN 7 THEN CASE WHEN MOD(p.work_no,3)=0 THEN 5 ELSE 10 END
+       END, p.genre_no, v.venue_id, 'dec-' || p.pid,
        p.work_title || ' · ' || CASE WHEN p.genre_no = 7 THEN CASE WHEN p.seq < 23 THEN '1차' ELSE '2차' END
                                    ELSE SUBSTRING(v.venue_name, 1, 2) END,
        'StageLink · ' || p.work_title, p.minutes_total, CASE WHEN p.minutes_total >= 110 THEN 15 ELSE 0 END,
@@ -2328,7 +2351,9 @@ INSERT INTO performance (performance_id, organizer_id, category_id, venue_id, sl
     (9103, 1, 3, 133, 'ops-9103', '슛 더 크로우 · 인천 특별공연', '/react/images/performance/poster/play/003.jpg',
      '인천문화예술회관 소공연장 특별공연입니다.', 'PUBLISHED', NULL),
     (9104, 1, 3, 135, 'ops-9104', '포쉬 · 광주 특별공연', '/react/images/performance/poster/play/004.jpg',
-     '광주예술의전당 소극장 특별공연입니다.', 'PUBLISHED', NULL);
+     '광주예술의전당 소극장 특별공연입니다.', 'PUBLISHED', NULL),
+    (9105, 2, 6, 10, 'ops-9105', '헌토피아 헌트 슬로넴 · 서울 특별전', '/react/images/performance/poster/exhibition/001.jpg',
+     '12월 24일 오전 9시부터 오후 9시까지 서울 서화관에서 자유롭게 관람하는 특별전입니다.', 'PUBLISHED', NULL);
 
 -- 초기화 30분 뒤 시작하는 현장 회차와 일주일 뒤의 판매 중 회차
 INSERT INTO performance_session (session_id, performance_id, starts_at, ends_at, booking_opens_at,
@@ -2336,28 +2361,33 @@ INSERT INTO performance_session (session_id, performance_id, starts_at, ends_at,
     (9103, 9103, DATEADD('MINUTE',30,@seed_now), DATEADD('MINUTE',150,@seed_now),
      DATEADD('DAY',-7,@seed_now), DATEADD('MINUTE',-30,@seed_now), DATEADD('DAY',-1,@seed_now), 2, 'CLOSED'),
     (9104, 9104, DATEADD('DAY',7,@seed_now), DATEADD('HOUR',170,@seed_now),
-     DATEADD('DAY',-7,@seed_now), DATEADD('HOUR',167,@seed_now), DATEADD('DAY',6,@seed_now), 2, 'OPEN');
+     DATEADD('DAY',-7,@seed_now), DATEADD('HOUR',167,@seed_now), DATEADD('DAY',6,@seed_now), 2, 'OPEN'),
+    -- 한국 시간 12월 24일 09~21시 전시. 입장 검증은 08시부터 종료 직전까지 가능하다.
+    (9105, 9105, TIMESTAMP '2026-12-24 00:00:00', TIMESTAMP '2026-12-24 12:00:00',
+     TIMESTAMP '2026-12-01 00:00:00', TIMESTAMP '2026-12-23 23:00:00', TIMESTAMP '2026-12-23 00:00:00', 2,
+     CASE WHEN @seed_now >= TIMESTAMP '2026-12-24 12:00:00' THEN 'COMPLETED'
+          WHEN @seed_now >= TIMESTAMP '2026-12-23 23:00:00' THEN 'CLOSED' ELSE 'OPEN' END);
 
 INSERT INTO seat_grade (grade_id, performance_id, grade_name, sort_order)
-VALUES (9103,9103,'일반',1), (9104,9104,'일반',1);
+VALUES (9103,9103,'일반',1), (9104,9104,'일반',1), (9105,9105,'자유입장',1);
 INSERT INTO session_price (price_id, session_id, grade_id, base_amount)
-VALUES (9103,9103,9103,45000), (9104,9104,9104,45000);
+VALUES (9103,9103,9103,45000), (9104,9104,9104,45000), (9105,9105,9105,15000);
 INSERT INTO session_seat (session_id, seat_id, grade_id, status)
 SELECT p.performance_id, s.seat_id, p.performance_id, 'AVAILABLE'
 FROM performance p JOIN seat s ON s.venue_id=p.venue_id AND s.status='ACTIVE'
-WHERE p.performance_id IN (9103,9104);
+WHERE p.performance_id IN (9103,9104,9105);
 
 INSERT INTO cancellation_policy (policy_id,performance_id,policy_version,same_day_free,effective_from,status)
 SELECT performance_id,performance_id,1,'Y',booking_opens_at,'ACTIVE'
-FROM performance_session WHERE session_id IN (9103,9104);
+FROM performance_session WHERE session_id IN (9103,9104,9105);
 INSERT INTO cancellation_fee_rule (policy_id,days_before_min,days_before_max,fee_type,fee_rate_pct,fee_fixed_amount)
 SELECT cp.policy_id,r.days_before_min,r.days_before_max,r.fee_type,r.fee_rate_pct,r.fee_fixed_amount
 FROM cancellation_policy cp CROSS JOIN cancellation_fee_rule r
-WHERE cp.policy_id IN (9103,9104) AND r.policy_id=1;
+WHERE cp.policy_id IN (9103,9104,9105) AND r.policy_id=1;
 INSERT INTO transfer_policy (policy_id,performance_id,policy_version,allow_free,allow_paid,allow_designated,
     max_transfer_count,opens_at,closes_at,reissue_fee_amount,buyer_fee_amount,buyer_fee_rate_pct,seller_fee_amount,status)
 SELECT performance_id,performance_id,1,'Y','Y','Y',1,booking_opens_at,starts_at,0,0,10,0,'ACTIVE'
-FROM performance_session WHERE session_id IN (9103,9104);
+FROM performance_session WHERE session_id IN (9103,9104,9105);
 
 -- alice의 미입장 티켓과 bob의 입장 완료 티켓을 한 회차에 배치한다.
 INSERT INTO reservation (reservation_id,reservation_no,member_id,session_id,cancel_policy_id,status,hold_expires_at,confirmed_at,created_at,updated_at,idempotency_key)
@@ -2381,3 +2411,25 @@ VALUES (9103,'OPS-T-9103',9103,3,'ACTIVE',@bought,NULL,@seed_now),
 INSERT INTO ticket_access_code (access_code_id,ticket_id,code_version,token_hash,status,issued_at,used_at)
 VALUES (9103,9103,1,'H2-SEED-9103','ACTIVE',@bought,NULL),
        (9104,9104,1,'H2-USED-9104','USED',@bought,@seed_now);
+
+-- 24일 특별전은 예매 마감 후 초기화해도 alice와 bob이 각각 한 번 입장할 수 있다.
+SET @exhibit_bought = TIMESTAMP '2026-12-18 01:00:00';
+INSERT INTO reservation (reservation_id,reservation_no,member_id,session_id,cancel_policy_id,status,hold_expires_at,confirmed_at,created_at,updated_at,idempotency_key)
+SELECT x,'OPS-R-'||x,x-9102,9105,9105,'CONFIRMED',DATEADD('MINUTE',9,@exhibit_bought),@exhibit_bought,
+       DATEADD('MINUTE',-1,@exhibit_bought),@exhibit_bought,'ops-r-'||x FROM SYSTEM_RANGE(9105,9106);
+INSERT INTO reservation_item (reservation_item_id,reservation_id,session_seat_id,face_amount,status,created_at,updated_at)
+SELECT n,n,session_seat_id,15000,'VALID',@exhibit_bought,@exhibit_bought FROM (
+    SELECT 9104 + ROW_NUMBER() OVER (ORDER BY seat_id) AS n, session_seat_id
+    FROM session_seat WHERE session_id=9105
+) chosen WHERE n<=9106;
+UPDATE session_seat SET status='SOLD' WHERE session_seat_id IN
+    (SELECT session_seat_id FROM reservation_item WHERE reservation_item_id IN (9105,9106));
+INSERT INTO payment (payment_id,payment_no,reservation_id,payer_member_id,payment_method,amount,status,idempotency_key,provider_transaction_id,approved_at,created_at,updated_at)
+SELECT x,'OPS-P-'||x,x,x-9102,'CARD',15000,'APPROVED','ops-p-'||x,'MOCK-OPS-'||x,@exhibit_bought,@exhibit_bought,@exhibit_bought
+FROM SYSTEM_RANGE(9105,9106);
+INSERT INTO payment_history (event_id,payment_id,event_type,from_status,to_status,result_code,occurred_at)
+SELECT x,x,'APPROVED','PENDING','APPROVED','MOCK_APPROVED',@exhibit_bought FROM SYSTEM_RANGE(9105,9106);
+INSERT INTO ticket (ticket_id,ticket_no,reservation_item_id,owner_member_id,status,issued_at,updated_at)
+SELECT x,'OPS-T-'||x,x,x-9102,'ACTIVE',@exhibit_bought,@exhibit_bought FROM SYSTEM_RANGE(9105,9106);
+INSERT INTO ticket_access_code (access_code_id,ticket_id,code_version,token_hash,status,issued_at)
+SELECT x,x,1,'H2-SEED-'||x,'ACTIVE',@exhibit_bought FROM SYSTEM_RANGE(9105,9106);
