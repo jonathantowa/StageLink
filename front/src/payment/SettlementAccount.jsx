@@ -2,7 +2,7 @@ import FilterMenu from '../common/FilterMenu'
 import { useState } from 'react'
 import { Link, useSearchParams, useNavigate } from 'react-router'
 import api from '../api/axiosInstance'
-import { errorText, Page, useData } from './TransferUI'
+import { errorText, Page, useData } from '../transfer/TransferUI'
 
 const banks = {'004':'KB국민은행','088':'신한은행','020':'우리은행','081':'하나은행','090':'카카오뱅크','092':'토스뱅크'}
 

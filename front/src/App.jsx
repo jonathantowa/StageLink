@@ -1,4 +1,4 @@
-import NoticeBoard from './common/NoticeBoard'
+import NoticeBoard from './community/NoticeBoard'
 import { useState, useEffect, useMemo } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router'
 import Header from './common/Header'
@@ -19,8 +19,8 @@ import Main from './main/Main'
 import PerformanceList from './performance/PerformanceList'
 import PerformanceDetail from './performance/PerformanceDetail'
 import ReservationInsert from './reservation/ReservationInsert'
-import ReservationPayment from './reservation/ReservationPayment'
-import PaymentResult from './reservation/PaymentResult'
+import ReservationPayment from './payment/ReservationPayment'
+import PaymentResult from './payment/PaymentResult'
 import ReservationList from './reservation/ReservationList'
 import ReservationDetail from './reservation/ReservationDetail'
 import TicketList from './ticket/TicketList'
@@ -31,24 +31,25 @@ import EntryList from './entry/EntryList'
 import EntryDetail from './entry/EntryDetail'
 import TransferOrderDetail from './transfer/TransferOrderDetail'
 import MemberDetail from './member/MemberDetail'
-import TransferNotifications from './member/TransferNotifications'
+import NotificationList from './notification/NotificationList'
 import { memberMenus } from './member/ComingSoon'
-import MemberActivity from './member/MemberActivity'
+import MemberActivity from './community/MemberActivity'
 import './member/Account.css'
 import Login from './member/Login'
 import MemberInsert from './member/MemberInsert'
 import TransferList from './transfer/TransferList'
 import TransferDetail from './transfer/TransferDetail'
 import TransferInsert from './transfer/TransferInsert'
-import TransferPayment from './transfer/TransferPayment'
-import SettlementAccount from './transfer/SettlementAccount'
-import SettlementList from './transfer/SettlementList'
+import TransferPayment from './payment/TransferPayment'
+import SettlementAccount from './payment/SettlementAccount'
+import SettlementList from './payment/SettlementList'
 import TransferHistory from './transfer/TransferHistory'
 import CancellationInsert from './cancellation/CancellationInsert'
 import CancellationList from './cancellation/CancellationList'
 import CancellationDetail from './cancellation/CancellationDetail'
 const AiAnalysis = lazy(() => import('./ai/AiAnalysis'))
-const OperationsDashboard = lazy(() => import("./admin/OperationsDashboard"))
+const AdminDashboard = lazy(() => import("./backoffice/admin/AdminDashboard"))
+const OrganizerDashboard = lazy(() => import("./backoffice/organizer/OrganizerDashboard"))
 
 // 판매 시연 매물도 원예매와 발급된 티켓을 참조한다.
 const samples = [catalog[1], catalog[3], catalog[4], catalog[1], catalog[5]].map(
@@ -254,7 +255,7 @@ export default function App() {
             className={
               authPage
                   ? 'sl-auth-main'
-                  : operatorPage ? 'container sl-main operations-main' : 'container sl-main'
+                  : operatorPage ? 'container sl-main backoffice-main' : 'container sl-main'
             }
         >
           {!authReady ? (
@@ -284,7 +285,7 @@ export default function App() {
               <Suspense fallback={<Loading />}>
                 {demoPage && <p className="text-center small text-secondary">시연 화면 · 실제 예매, 결제 및 권리 이전은 이루어지지 않습니다.</p>}
                 <Routes key={user?.id}>
-                  <Route path="/organizer/*" element={<OperationsDashboard key={user?.id} />} />
+                  <Route path="/organizer/*" element={<OrganizerDashboard key={user?.id} />} />
                   <Route path="/payment/success" element={<PaymentResult />} />
                   <Route path="/payment/fail" element={<PaymentResult />} />
                   <Route path="/" element={
@@ -318,11 +319,12 @@ export default function App() {
                       path="/tickets/:id"
                       element={<TicketDetail key={user?.id + p} paused={ticketsOpen} />}
                   />
-                  <Route path="/entry/*" element={<OperationsDashboard entry />} />
+                  <Route path="/entry/*" element={<OrganizerDashboard key={user?.id} entry />} />
                   <Route path="/login" element={<Login {...props} returnTo={returnTo} />} />
                   <Route path="/signup" element={<MemberInsert {...props} returnTo={returnTo} />} />
                   <Route path="/member" element={<MemberDetail user={user} />} />
-                  <Route path="/member/notifications/transfers" element={<TransferNotifications key={user?.id} />} />
+                  <Route path="/member/notifications/reservations" element={<NotificationList key={p+user?.id} />} />
+                  <Route path="/member/notifications/transfers" element={<NotificationList key={p+user?.id} transfer />} />
                   {memberMenus.filter(menu => !menu.ready).map(({ path, title }) => (
                       <Route key={path} path={path} element={path === '/member/notices' ? <Navigate replace to="/?view=notices"/> : <MemberActivity key={path+user?.id} path={path} title={title} catalog={performanceData} />} />
                   ))}
@@ -352,7 +354,7 @@ export default function App() {
                   <Route path="/ai" element={<AiAnalysis {...props} bookings={bookings.filter((b) => b.status === '예약완료')} />} />
                   <Route
                       path="/admin/*"
-                      element={<OperationsDashboard key={user?.id} admin/>}
+                      element={<AdminDashboard key={user?.id}/>}
                   />
                   <Route
                       path="/member/edit"
@@ -376,7 +378,7 @@ export default function App() {
             <>
               <Footer operator={operator} admin={admin} />
 
-              <Navigation />
+              {!operatorPage && <Navigation />}
 
               {!p.includes('/seats') && !p.endsWith('/payment') && (
                   <AiChatbot />

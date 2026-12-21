@@ -7,9 +7,10 @@ const date = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short'
 })
 
-export default function TransferNotifications() {
+export default function NotificationList({transfer = false}) {
   const query = useData('/notifications')
-  const rows = query.data?.filter(row => row.notificationType === 'TRANSFER')
+  const rows = query.data?.filter(row => transfer ? row.notificationType === 'TRANSFER' :
+    ['BOOKING','TICKET','PAYMENT','CANCELLATION','REFUND'].includes(row.notificationType))
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(null)
 
@@ -25,6 +26,20 @@ export default function TransferNotifications() {
       setBusy(false)
     }
   }
+
+  if (!transfer) return <section className="page sl-account sl-activity">
+    <h1>예매 알림</h1>
+    <p>최근 알림 50건 중 예매·결제·티켓·취소 소식을 표시합니다.</p>
+    {query.error ? <p role="alert">알림을 불러오지 못했습니다. <button className="secondary" onClick={query.reload}>다시 조회</button></p>
+      : !rows ? <p>알림을 불러오고 있습니다.</p>
+      : !rows.length ? <p className="panel">최근 예매 알림이 없습니다.</p>
+      : rows.map(row=><article className="panel" key={row.notificationId}>
+          <small>{date.format(new Date(row.createdAt))}</small>
+          <h2>{row.title}</h2><p>{row.content}</p>
+          {failed === row.notificationId && <p role="alert">읽음 처리에 실패했습니다. 다시 시도해 주세요.</p>}
+          {!row.readAt && <button className="secondary" disabled={busy} onClick={()=>markRead(row.notificationId)}>읽음 처리</button>}
+        </article>)}
+  </section>
 
   return <Page title="양도 알림" query={query}>
     <section className="panel sl-transfer-alerts">

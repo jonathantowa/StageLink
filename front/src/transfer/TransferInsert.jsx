@@ -85,7 +85,7 @@ export default function TransferInsert() {
   }
   const account = useData('/settlements/account')
   const tickets = useData(account.data?.verified ? '/tickets' : null)
-  const rows = tickets.data?.filter(t => t.status === 'ACTIVE' && !t.transferred)
+  const rows = tickets.data?.filter(t => t.status === 'ACTIVE' && !t.transferred && !t.proofRequired)
   const selected = rows?.find(t => t.ticketId === id)
   const preview = useData(selected ? '/transfers/preview/' + id : null)
   const reason = preview.data?.completedTransferCount > 0
@@ -110,7 +110,7 @@ export default function TransferInsert() {
           <button type="button" key={t.ticketId} className="panel tx-choice" aria-pressed={id === t.ticketId}
             onClick={() => id !== t.ticketId ? setParams({...Object.fromEntries(params),ticket:t.ticketId}, {replace:true})
               : preview.data?.transferable ? moveToForm() : preview.reload()}>
-            <div className="tx-poster"><Poster show={{poster:t.posterUrl, title:t.performanceTitle,
+            <div className="tx-poster"><Poster show={{poster:t.posterPath, title:t.performanceTitle,
               artwork:'STAGE', colors:['#354a74','#161d39']}} /></div>
             <div><strong>{t.performanceTitle}</strong>
               <span>{formatPerformanceTime(t.startsAt.replace(/Z?$/, 'Z'))} · {t.venueName}</span>

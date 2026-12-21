@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ChevronLeft, ChevronRight, PencilLine, Search } from 'lucide-react'
 import { useData, errorText } from '../transfer/TransferUI'
-import { useMessage } from './ConfirmDialog'
+import { useMessage } from '../common/ConfirmDialog'
 import { formatPerformanceTime as time } from '../api/performanceApi'
 import api from '../api/axiosInstance'
 import './NoticeBoard.css'
@@ -56,8 +56,6 @@ export default function NoticeBoard({manage=false, admin=false, shows=[], sessio
   const rows = data.filter(row => (!status || row.status === status) &&
     (row.title+' '+row.content).toLowerCase().includes(search.trim().toLowerCase()))
     .sort((a,b) => Date.parse(date(b))-Date.parse(date(a)) || b.noticeId.localeCompare(a.noticeId,'en',{numeric:true}))
-  const pages = Math.max(1, Math.ceil(rows.length/10))
-  const index = Math.min(page,pages)
   return <section className={manage ? 'notice-board' : 'page notice-board'}>
     {!manage && <h1>공지사항</h1>}
     {message && <p role="status">{message}</p>}
@@ -75,27 +73,36 @@ export default function NoticeBoard({manage=false, admin=false, shows=[], sessio
         {admin && <Link className="secondary" to={'/admin?tab=notices&notice='+id}>관리 화면</Link>}
       </div>
     </article> : <>
-      <div className="notice-tools">
-        <strong>전체 {rows.length}건</strong>
-        {manage && <select aria-label="게시 상태" value={status} onChange={e=>{filter(e.target.value);move(1)}}>
-          <option value="">모든 상태</option>
-          {Object.entries(states).map(([k,label])=><option key={k} value={k}>{label}</option>)}
-        </select>}
-        <label><Search size={17}/><input type="search" placeholder="제목·내용 검색" aria-label="공지 검색" value={search} onChange={e=>{setSearch(e.target.value);move(1)}}/></label>
-        {manage && <button className="primary" onClick={()=>open(null,true)}><PencilLine size={16}/> 글쓰기</button>}
-        {admin && <Link className="secondary" to="/admin?tab=notices">공지 관리</Link>}
-      </div>
-      <div className="notice-table">
-        <div><span>{manage?'상태':'번호'}</span><span>제목</span><span>등록일</span></div>
-        {rows.slice((index-1)*10,index*10).map(row=><button type="button" key={row.noticeId} onClick={()=>open(row.noticeId)}>
-          <span>{manage ? states[row.status] : row.noticeId}</span><b>{row.title}</b><time>{time(date(row)).slice(0,10)}</time>
-        </button>)}
-        {!rows.length && <p>{search || status ? '검색 조건에 맞는 공지가 없습니다.' : '등록된 공지사항이 없습니다.'}</p>}
-      </div>
-      {pages>1 && <div className="notice-pages"><button aria-label="이전 페이지" disabled={index===1} onClick={()=>move(index-1)}><ChevronLeft/></button>
-        {index} / {pages}<button aria-label="다음 페이지" disabled={index===pages} onClick={()=>move(index+1)}><ChevronRight/></button></div>}
+      <BoardList {...{manage,admin,rows,status,filter,search,setSearch,page,move,open}}/>
     </>}
   </section>
+}
+
+export function BoardList({manage,admin,rows,status,filter,search,setSearch,page,move,open,faq=false}) {
+  const pages = Math.max(1, Math.ceil(rows.length/10))
+  const index = Math.min(page,pages)
+  const item = faq ? 'FAQ' : '공지'
+  return <>
+  <div className={manage ? 'notice-tools notice-filters' : 'notice-tools'}>
+    <strong>전체 {rows.length}건</strong>
+    {manage && <select aria-label="게시 상태" value={status} onChange={e=>{filter(e.target.value);move(1)}}>
+      <option value="">모든 상태</option>
+      {Object.entries(states).map(([k,label])=><option key={k} value={k}>{label}</option>)}
+    </select>}
+    <label><Search size={17}/><input type="search" placeholder={faq?'질문·답변 검색':'제목·내용 검색'} aria-label={item+' 검색'} value={search} onChange={e=>{setSearch(e.target.value);move(1)}}/></label>
+    {manage && <button className="primary" onClick={()=>open(null,true)}><PencilLine size={16}/> 글쓰기</button>}
+    {admin && <Link className="secondary" to="/admin?tab=notices">공지 관리</Link>}
+  </div>
+  <div className="notice-table">
+    <div><span>{manage?'상태':'번호'}</span><span>{faq?'질문':'제목'}</span><span>등록일</span></div>
+    {rows.slice((index-1)*10,index*10).map(row=><button type="button" key={(faq ? row.faqId : row.noticeId)} onClick={()=>open((faq ? row.faqId : row.noticeId))}>
+      <span>{manage ? states[row.status] : row.noticeId}</span><b>{faq ? row.question : row.title}</b><time>{time(date(row)).slice(0,10)}</time>
+    </button>)}
+    {!rows.length && <p>{(search || status ? '검색 조건에 맞는 ' : '등록된 ')+item+'가 없습니다.'}</p>}
+  </div>
+  {pages>1 && <div className="notice-pages"><button aria-label="이전 페이지" disabled={index===1} onClick={()=>move(index-1)}><ChevronLeft/></button>
+    {index} / {pages}<button aria-label="다음 페이지" disabled={index===pages} onClick={()=>move(index+1)}><ChevronRight/></button></div>}
+  </>
 }
 
 function Editor({row={}, shows, sessions, busy, save, cancel}) {

@@ -181,7 +181,7 @@ export default function PerformanceDetail({ user }) {
         {tab === '가격·할인' && <>
           <h2>선택 회차의 좌석 등급별 가격 및 할인</h2>
           {t ? <Prices key={t.id} id={id} session={t.id}/> : <p>회차가 없어 가격을 확인할 수 없습니다.</p>}
-          <p>적용 할인 · {discounts.error ? '조회 실패' : !discounts.data ? '조회 중' : discounts.data.map(d=>d.discountName).join(', ') || '없음'}</p>
+          <p>적용 할인 · {discounts.error ? '조회 실패' : !discounts.data ? '조회 중' : discounts.data.filter(d=>!d.sessionId || d.sessionId===t?.id).map(d=>d.discountName+(d.proofRequired?' (증빙 필수·양도 불가)':'')).join(', ') || '없음'}</p>
         </>}
         {tab === '공연장' && <>
           <h2>{venue.venueName}</h2>

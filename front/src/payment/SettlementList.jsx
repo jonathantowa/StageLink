@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { Page, stateName, useData } from './TransferUI'
+import { Page, stateName, useData } from '../transfer/TransferUI'
 import { money } from '../utils/format'
 import { formatPerformanceTime } from '../api/performanceApi'
 

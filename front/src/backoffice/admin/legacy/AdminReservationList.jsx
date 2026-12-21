@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { money } from '../utils/format'
+import { money } from '../../../utils/format'
 export default function AdminReservationList({ bookings, shows, members }) {
   const [q, set] = useState(''),
     [status, filter] = useState('')

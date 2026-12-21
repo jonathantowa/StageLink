@@ -1,5 +1,5 @@
 import { useLocation } from 'react-router'
-import ReservationOrder from './ReservationOrder'
+import ReservationOrder from '../reservation/ReservationOrder'
 
 export default function ReservationPayment({ shows, id }) {
   const { state } = useLocation()

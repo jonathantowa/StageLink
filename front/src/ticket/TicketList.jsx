@@ -43,7 +43,7 @@ export function TicketCard({ ticket: t, detail = false, children }) {
         <dt>양도 내역</dt><dd><Link to={t.transferOrderId ? '/transfer/orders/' + t.transferOrderId : '/transfer/history'}>
           {t.transferOrderId ? '주문 #' + t.transferOrderId : '거래 내역 확인'}</Link></dd>
       </> : <>
-        <dt>할인 금액</dt><dd>{money(t.discountAmount)}</dd>
+        <dt>할인 금액</dt><dd>{money(t.discountAmount)}{t.proofRequired && " · 현장 증빙 필수 · 양도 불가"}</dd>
         <dt>예매 수수료</dt><dd>{money(t.bookingFeeAmount)}</dd>
       </>}
       <dt>발급 일시</dt><dd>{time(t.issuedAt)}</dd>

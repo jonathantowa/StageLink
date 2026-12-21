@@ -238,3 +238,6 @@ label.sl-schedule-consent, .tx-form label.sl-schedule-consent {
 .sl-schedule-consent b,.sl-schedule-consent strong {display:block;color:#19213f}
 .sl-schedule-consent b {color:#a52238;margin-bottom:4px}
 .sl-schedule-consent input[type=checkbox] {width:18px;height:18px;flex:none;accent-color:#a52238;margin:2px 0}
+.order-seat .seat-discount {grid-column:1/-1;display:grid;gap:6px;min-width:0}
+.seat-discount select {width:100%;min-width:0;padding:10px;border:1px solid #ccd5e7;border-radius:8px;background:white;color:#192442}
+.seat-discount small {color:#982336}

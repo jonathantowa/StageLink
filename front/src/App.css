@@ -186,8 +186,8 @@ pre {
 .sl-site .sl-header-inner > .sl-mode:hover { background:#9e2638; color:white; }
 @media (max-width: 760px) {
 
-  .sl-site .sl-header-inner:has(.sl-mode) .sl-header-actions { width:100%; justify-content:space-between; flex-wrap:wrap; }
-  .sl-site .sl-header-inner:has(.sl-mode) .sl-header-actions .sl-header-account { flex:1; min-width:42px; }
+  .sl-site .sl-header-inner:has(.sl-mode) .sl-header-actions { width:100%; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
+  .sl-site .sl-header-inner:has(.sl-mode) .sl-header-actions > * { width:100%; min-width:0; justify-content:center; }
   .sl-site .sl-header-inner:has(.sl-mode) .sl-header-actions .sl-header-action-desktop { display:none; }
 }
 .sl-site[data-view='mobile'] .sl-header-action-desktop { display: none; }
@@ -1181,6 +1181,8 @@ button.sl-menu-link:hover {
 .sl-hero-slide:hover .sl-hero-cta {
   background: #ffffff2c;
 }
+.sl-wide-banner {position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.sl-ad-image {position:absolute;inset:5%;width:90%;height:90%;object-fit:contain}
 .sl-hero-art {
   min-width: 0;
   align-self: stretch;

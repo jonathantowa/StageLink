@@ -13,7 +13,7 @@ export function requestKey() {
 
 export function Cover({ row }) {
   return <Poster show={{
-    poster: row.posterUrl?.startsWith('/dev-assets/') ? null : row.posterUrl,
+    poster: row.posterPath?.startsWith('/dev-assets/') ? null : row.posterPath,
     title: row.performanceTitle, category: row.categoryName, artwork: 'STAGE',
     colors: ['#354a74', '#161d39']
   }} />
@@ -115,7 +115,7 @@ export function Consent({ seller, designated, checks, onChange }) {
     [designated ? '받는 회원과 양도 금액' : '티켓과 양도 금액',
       (designated ? '받는 회원의 아이디와 좌석을 확인했습니다. 양도 금액은 티켓 실구매가로 고정됩니다.'
         : '양도할 좌석과 금액을 확인했습니다.') +
-      ' 판매자 수수료는 없으며 유료 거래가 완료되면 지급을 요청합니다. 분쟁 시 지급이 보류될 수 있습니다.'],
+      ' 판매자 수수료는 없으며 유료 거래가 완료되면 지급을 요청합니다.'],
     ['소유권 이전', '티켓당 한 번만 양도할 수 있습니다. 등록 중에는 입장할 수 없습니다. 거래 완료 시 티켓과 입장 권리가 구매자에게 넘어가고 기존 QR은 폐기됩니다.'],
     ['마감과 환불', '미판매 상태로 마감돼도 자동 환불되지 않으며 대기 중 취소 수수료가 달라질 수 있습니다. 거래 완료 후 공연 취소 환불은 구매자에게 돌아가며 판매자에게 차액을 지급하지 않습니다.']
   ] : [

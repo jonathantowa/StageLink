@@ -10,8 +10,8 @@ export const paymentMethods = {
   GAME_GIFT_CERTIFICATE: ['게임문화상품권', 'GAME_GIFT_CERTIFICATE'],
 }
 
-export async function requestPayment(reservationId, paymentMethod, idempotencyKey, scheduleAgreed, signal) {
-  return (await api.post('/payments/request', { reservationId, paymentMethod, idempotencyKey, scheduleAgreed }, { signal })).data
+export async function requestPayment(reservationId, paymentMethod, idempotencyKey, scheduleAgreed, signal, discounts) {
+  return (await api.post('/payments/request', { reservationId, paymentMethod, idempotencyKey, scheduleAgreed, discounts }, { signal })).data
 }
 
 export async function getPayment(paymentId, signal) {

@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { useState } from 'react'
-import { money } from '../utils/format'
+import { money } from '../../../utils/format'
 export default function AdminTransferList({
   listings,
   setListings,

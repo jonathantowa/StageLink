@@ -1,9 +1,9 @@
-import DateField from '../common/Calendar'
+import DateField from '../../../common/Calendar'
 import { useState } from 'react'
 import { useSearchParams, Link } from 'react-router'
-import { fields } from '../utils/commonValidation'
-import { samplePolicy } from '../api/cancellationApi'
-import Alert from '../common/Alert'
+import { fields } from '../../../utils/commonValidation'
+import { samplePolicy } from '../../../api/cancellationApi'
+import Alert from '../../../common/Alert'
 export default function AdminPolicy({ shows, setShows }) {
   const [p, change] = useSearchParams(),
     s = shows.find((x) => x.id === p.get('show')) || shows[0]

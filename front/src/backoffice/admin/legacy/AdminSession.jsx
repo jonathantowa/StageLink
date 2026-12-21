@@ -1,13 +1,13 @@
-import DateField from '../common/Calendar'
-import { nextId } from '../utils/demoId'
+import DateField from '../../../common/Calendar'
+import { nextId } from '../../../utils/demoId'
 import { useState } from 'react'
 import { useSearchParams, Link } from 'react-router'
-import { sessionError } from '../utils/performanceValidation'
-import { fields } from '../utils/commonValidation'
-import { seatGrid } from '../api/reservationApi'
-import { withSessions } from '../api/performanceApi'
-import Alert from '../common/Alert'
-import ConfirmDialog from '../common/ConfirmDialog'
+import { sessionError } from '../../../utils/performanceValidation'
+import { fields } from '../../../utils/commonValidation'
+import { seatGrid } from '../../../api/reservationApi'
+import { withSessions } from '../../../api/performanceApi'
+import Alert from '../../../common/Alert'
+import ConfirmDialog from '../../../common/ConfirmDialog'
 export default function AdminSession({
   shows,
   setShows,

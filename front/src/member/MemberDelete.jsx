@@ -33,7 +33,7 @@ export default function MemberDelete({ setUser }) {
     <h1>회원 탈퇴</h1>
     <section className="panel">
       <h2>탈퇴 전 확인해 주세요</h2>
-      <p>보유 티켓과 진행 중인 예매, 양도, 정산, 환불 및 분쟁이 있으면 처리가 끝난 뒤 탈퇴할 수 있습니다.</p>
+      <p>보유 티켓과 진행 중인 예매, 양도, 정산 및 환불이 있으면 처리가 끝난 뒤 탈퇴할 수 있습니다.</p>
       {ready ? <label className="sl-choice"><input type="checkbox" checked={agreed} disabled={busy}
         onChange={e => agree(e.target.checked)} />탈퇴 후 이 계정으로 로그인할 수 없음을 확인했습니다.</label>
         : <p role="status">{check.error || check.data?.reason || '탈퇴 가능 여부를 확인하고 있습니다.'}</p>}

@@ -1,11 +1,11 @@
-import PerformanceIntro from '../performance/PerformanceIntro'
-import { nextId } from '../utils/demoId'
+import PerformanceIntro from '../../../performance/PerformanceIntro'
+import { nextId } from '../../../utils/demoId'
 import { useState } from 'react'
 import { useNavigate, useParams, Link } from 'react-router'
-import { fields } from '../utils/commonValidation'
-import { showError } from '../utils/performanceValidation'
-import { categories } from '../api/performanceApi'
-import Alert from '../common/Alert'
+import { fields } from '../../../utils/commonValidation'
+import { showError } from '../../../utils/performanceValidation'
+import { categories } from '../../../api/performanceApi'
+import Alert from '../../../common/Alert'
 export default function AdminPerformanceForm({
   shows,
   allShows,

@@ -7,7 +7,7 @@ import { formatPerformanceTime as time } from '../api/performanceApi'
 
 const categories = {ACCOUNT:'회원',BOOKING:'예매',PAYMENT:'결제',TICKET:'티켓',TRANSFER:'양도',CANCELLATION:'취소·환불',OTHER:'기타'}
 const status = {OPEN:'접수',ANSWERED:'답변 완료',CLOSED:'종료'}
-const paths = {favorites:'/wishlists',reviews:'/reviews',inquiries:'/inquiries',notices:'/notices',faq:'/faqs',reservations:'/notifications'}
+const paths = {favorites:'/wishlists',reviews:'/reviews',inquiries:'/inquiries',faq:'/faqs'}
 
 function Replies({id}) {
   const {data,error} = useData('/inquiries/'+id+'/replies')
@@ -45,7 +45,6 @@ export default function MemberActivity({path,title,catalog}) {
   const failed = query.error ? query : tickets.error ? tickets : null
   const ready = menu==='contact' || (query.data && (menu!=='reviews' || tickets.data))
   const rows = menu==='reviews' ? tickets.data?.filter(t=>t.status==='USED')
-    : menu==='reservations' ? query.data?.filter(n=>['BOOKING','TICKET','PAYMENT','CANCELLATION','REFUND'].includes(n.notificationType))
     : query.data
 
   async function save(url,body,remove) {
@@ -54,7 +53,6 @@ export default function MemberActivity({path,title,catalog}) {
     set('')
     try {
       if (remove) await api.delete(url)
-      else if (url.endsWith('/read')) await api.patch(url)
       else await api.post(url,body)
       if (menu==='contact') return navigate('/member/inquiries',{replace:true})
       choose('')
@@ -67,7 +65,6 @@ export default function MemberActivity({path,title,catalog}) {
   return <main className="page sl-account sl-activity">
     <h1>{title}</h1>
     {menu==='inquiries' && <Link className="primary" to="/member/contact">문의하기</Link>}
-    {menu==='reservations' && <p>최근 알림 50건 중 예매·결제·티켓·취소 소식을 표시합니다.</p>}
     {message && <p role="status">{message}</p>}
     {failed ? <p role="alert">내역을 불러오지 못했습니다. <button className="secondary" onClick={failed.reload}>다시 조회</button></p>
       : !ready ? <p>내역을 불러오고 있습니다.</p>
@@ -108,10 +105,6 @@ export default function MemberActivity({path,title,catalog}) {
           {row.status!=='CLOSED' && <button disabled={busy} className="secondary" onClick={()=>save('/inquiries/'+row.inquiryId,null,'문의 종료')}>문의 종료</button>}
           {reply===row.inquiryId && <Replies id={reply}/>}
           {edit===row.inquiryId && <Inquiry {...{row,save,busy}}/>}
-        </section>
-        if (menu==='reservations') return <section className="panel" key={row.notificationId}>
-          <small>{time(row.createdAt)}</small><h2>{row.title}</h2><p>{row.content}</p>
-          {!row.readAt && <button className="secondary" disabled={busy} onClick={()=>save('/notifications/'+row.notificationId+'/read')}>읽음 처리</button>}
         </section>
         return <details className="panel" key={row.noticeId || row.faqId}>
           <summary>{row.question || row.title}</summary><p>{row.answer || row.content}</p>

@@ -1,10 +1,10 @@
-import DateField from '../common/Calendar'
-import { nextId } from '../utils/demoId'
+import DateField from '../../../common/Calendar'
+import { nextId } from '../../../utils/demoId'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { fields } from '../utils/commonValidation'
-import Alert from '../common/Alert'
-import ConfirmDialog from '../common/ConfirmDialog'
+import { fields } from '../../../utils/commonValidation'
+import Alert from '../../../common/Alert'
+import ConfirmDialog from '../../../common/ConfirmDialog'
 export default function AdminMemberDetail({
   members,
   setMembers,

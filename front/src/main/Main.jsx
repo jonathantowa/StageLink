@@ -18,7 +18,7 @@ import {
   TrendingUp,
   UsersRound,
 } from 'lucide-react'
-import { categories, formatPerformanceTime } from '../api/performanceApi'
+import { categories } from '../api/performanceApi'
 
 import PerformanceCard from '../common/PerformanceCard'
 import { useData } from '../transfer/TransferUI'
@@ -47,6 +47,12 @@ function GenrePictogram({ name }) {
 }
 
 function BannerArtwork({ show }) {
+  const [failed, setFailed] = useState('')
+  if (show.bannerImage && failed !== show.bannerImage) return (
+    <div className="sl-hero-art" aria-hidden="true">
+      <img className="sl-ad-image" src={show.bannerImage} alt="" onError={()=>setFailed(show.bannerImage)}/>
+    </div>
+  )
   return (
     <div className="sl-hero-art" aria-hidden="true">
       <span className="sl-hero-orbit" />
@@ -71,6 +77,23 @@ function BannerPreview({ show, previous = false, onClick }) {
       <span className="sl-hero-preview-title">{show.title}</span>
     </button>
   )
+}
+
+function SlideContent({show}) {
+  const [failed,setFailed] = useState('')
+  if (show.bannerImage?.startsWith('/uploads/banner/') && failed !== show.bannerImage) {
+    return <img className="sl-wide-banner" src={show.bannerImage} alt={show.title+' 예매하기'}
+      onError={()=>setFailed(show.bannerImage)}/>
+  }
+  return <>
+    <div className="sl-hero-story">
+      <p>{show.category}</p>
+      <h2>{show.title}</h2>
+      <span className="sl-hero-date">{show.period} · {show.venue}</span>
+      <span className="sl-hero-cta">공연 예매하기</span>
+    </div>
+    <BannerArtwork show={show}/>
+  </>
 }
 
 function FeaturedShows({ slides }) {
@@ -166,7 +189,7 @@ function FeaturedShows({ slides }) {
           {slides.map((show, index) => (
             <Link
               className="sl-hero-slide"
-              key={show.id}
+              key={show.bannerId || show.id}
               to={showUrl(show)}
               tabIndex={index === active ? 0 : -1}
               style={{
@@ -174,15 +197,7 @@ function FeaturedShows({ slides }) {
                 '--show-dark': show.colors[1],
               }}
             >
-              <div className="sl-hero-story">
-                <p>{show.category}</p>
-                <h2>{show.title}</h2>
-                <span className="sl-hero-date">
-                  {show.period} · {show.venue}
-                </span>
-                <span className="sl-hero-cta">공연 상세</span>
-              </div>
-              <BannerArtwork show={show} />
+              <SlideContent show={show}/>
             </Link>
           ))}
         </div>
@@ -202,7 +217,7 @@ function FeaturedShows({ slides }) {
               {slides.map((show, index) => (
                 <button
                   type="button"
-                  key={show.id}
+                  key={show.bannerId || show.id}
                   aria-label={`${show.title} 배너 보기`}
                   aria-current={active === index ? 'true' : undefined}
                   onClick={() => move(index)}
@@ -246,59 +261,24 @@ function FeaturedShows({ slides }) {
   )
 }
 
-function Promotion({item, shows}) {
-  const [open, toggle] = useState(false)
-  const {data, error, reload} = useData(open ? '/promotions/' + item.promotionId + '/performances' : null)
-  const ids = new Set(data?.map(link => link.performanceId))
-  const linked = shows.filter(show => ids.has(String(show.id)))
-  return <details className="sl-home-event" onToggle={e => toggle(e.currentTarget.open)}>
-    <summary>
-      {item.imageUrl && <img src={item.imageUrl} loading="lazy" alt="" onError={e => e.currentTarget.hidden = true}/>}
-      <span><small>{item.promotionType === 'BENEFIT' ? '혜택' : '이벤트'} · {formatPerformanceTime(item.endsAt)}까지</small>
-        <strong>{item.title}</strong></span>
-      <ChevronRight size={18} aria-hidden="true"/>
-    </summary>
-    {open && <div>
-      <p>{item.content}</p>
-      {error ? <button className="secondary" onClick={reload}>관련 공연 다시 조회</button>
-        : !data ? <p role="status">관련 공연을 확인하고 있습니다.</p>
-        : linked.length > 0 && <div className="sl-home-rail">
-          {linked.map(show => <PerformanceCard key={show.id} show={show}/>)}
-        </div>}
-    </div>}
-  </details>
-}
-
-function HomeEvents({shows}) {
-  const {data: banners} = useData('/banners')
-  const {data: promotions} = useData('/promotions')
-  if (!banners?.length && !promotions?.length) return null
-  return <section className="sl-home-section sl-home-events">
-    <div className="sl-section-heading"><h2>이벤트 · 혜택</h2></div>
-    {banners?.map(b => {
-      const image = <img src={b.imageUrl} alt="" loading="lazy" onError={e => e.currentTarget.hidden = true}/>
-      return <div key={b.bannerId} className="sl-home-banner">
-        {b.linkPath ? <a href={b.linkPath}>{image}<strong>{b.title}</strong><ChevronRight size={18}/></a>
-          : <div>{image}<strong>{b.title}</strong></div>}
-      </div>
-    })}
-    {promotions?.map(item => <Promotion key={item.promotionId} item={item} shows={shows}/>)}
-  </section>
-}
-
 export default function Main({ shows }) {
   const featured = ['midnight', 'winter', 'picnic', 'forest']
     .map((slug) => shows.find((s) => s.slug === slug))
     .filter(Boolean)
   const ordered = [...featured, ...shows.filter((s) => !featured.includes(s))]
-  const slides = ordered.slice(0, 4)
+  const {data: banners} = useData('/banners')
+  const advertised = (banners || []).flatMap(b => {
+    const show = shows.find(s => showUrl(s) === b.linkPath?.replace(/^\/performance\//,'/performances/'))
+    return show ? [{...show, bannerId:b.bannerId, title:b.title, bannerImage:b.imagePath}] : []
+  })
+  const slides = advertised.length ? advertised : ordered.slice(0, 4)
   const {data: notices} = useData('/notices')
   const latest = notices?.reduce((best, n) => !best || Date.parse(n.publishedAt || n.createdAt) > Date.parse(best.publishedAt || best.createdAt) ? n : best, null)
   return (
     <div className="sl-home">
       {slides.length > 0 && (
         <FeaturedShows
-          key={slides.map((s) => s.id).join(',')}
+          key={slides.map((s) => s.bannerId ? "banner-"+s.bannerId : s.id).join(',')}
           slides={slides}
         />
       )}
@@ -340,7 +320,6 @@ export default function Main({ shows }) {
             </Link>
           </nav>
         </div>
-        <HomeEvents shows={shows}/>
         {['추천 공연', '전시 · 문화생활'].map((label, i) => (
           <section className="sl-home-section" key={label}>
             <div className="sl-section-heading">

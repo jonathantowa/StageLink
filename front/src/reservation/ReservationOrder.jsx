@@ -1,3 +1,4 @@
+import { useData } from '../transfer/TransferUI'
 import { useMessage } from '../common/ConfirmDialog'
 import ScheduleConsent from '../common/ScheduleConsent'
 import { useEffect, useMemo, useState } from 'react'
@@ -5,7 +6,7 @@ import api from '../api/axiosInstance'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Armchair, CalendarDays, Clock, Copy, MapPin, RefreshCw, TicketX } from 'lucide-react'
 import { Poster } from '../common/PerformanceCard'
-import CardPayment from './CardPayment'
+import CardPayment from '../payment/CardPayment'
 import { selectReservation, selectReservations } from '../api/reservationApi'
 import { formatPerformanceTime } from '../api/performanceApi'
 import { money } from '../utils/format'
@@ -98,7 +99,14 @@ function OrderNumber({ id, number }) {
   </div>
 }
 
+function saving(price, rule) {
+  if (!rule) return 0
+  return rule.discountType==='RATE' ? Math.floor(price * Number(rule.ratePct) / 100) : rule.fixedAmount
+}
+
 export default function ReservationOrder({ shows, id, checkout = false, seats, held }) {
+  const [choices,choose] = useState({})
+  const [paying,lock] = useState(false)
   const [orders, setOrders] = useState(null)
   const [error, setError] = useState('')
   const [now, setNow] = useState(Date.now)
@@ -140,6 +148,8 @@ export default function ReservationOrder({ shows, id, checkout = false, seats, h
     return () => controller.abort()
   }, [list, id, checkout, retry])
 
+  const showId = checkout && sessions.get(orders?.[0]?.sessionId)?.show.id
+  const rules = useData(showId ? '/performances/'+showId+'/discounts' : null)
   const groups = { pending: [], confirmed: [], closed: [], expired: [] }
   for (const order of orders ?? []) groups[group(order, now)].push(order)
   const active = tabs.find(([key]) => key === params.get('tab')) ?? tabs.find(([key]) => key === initialTab)
@@ -186,7 +196,19 @@ export default function ReservationOrder({ shows, id, checkout = false, seats, h
         <Link className="secondary" to="/performances">공연 찾기</Link>
       </div>}
     {visible?.map(order => {
-      const { reservationId, reservationNo, sessionId, items, status } = order
+      const { reservationId, reservationNo, sessionId, status } = order
+      const selecting = checkout && status==='PENDING'
+      const options = (rules.data || []).filter(r=>!r.sessionId || r.sessionId===sessionId)
+      const selected = {}
+      const items = !selecting ? order.items : order.items.map(item=>{
+        const key = item.reservationItemId
+        const rule = options.find(r=>r.discountId===(choices[key] ?? item.discountId))
+        const discount = saving(item.faceAmount,rule)
+        if (discount>0 && discount<item.faceAmount) selected[key] = rule.discountId
+        return {...item,discountId:selected[key],discountAmount:selected[key]?discount:0}
+      })
+      const exceeds = options.some(r=>Object.values(selected).filter(key=>
+        options.find(o=>o.discountId===key)?.discountCode===r.discountCode).length>r.maxQuantity)
       const { show, session } = sessions.get(sessionId) ?? {}
       const seconds = status === 'PENDING'
         ? Math.max(0, Math.ceil((Date.parse(utc(order.holdExpiresAt)) - now) / 1000)) : 0
@@ -216,6 +238,20 @@ export default function ReservationOrder({ shows, id, checkout = false, seats, h
           {items.map((item, index) => <div className="order-seat" key={item.reservationItemId}>
             <b>{seatName(item, seats) || (items.length === 1 ? '입장권' : '입장권 ' + (index + 1))}</b>
             <b>{money(amount(item))}</b>
+            {selecting && !ended && item.faceAmount>0 && <div className="seat-discount">
+              <select disabled={paying || !rules.data} aria-label={(seatName(item,seats) || (index+1)+'번 입장권')+' 할인'}
+                value={item.discountId || ''} onChange={e=>choose({...choices,[item.reservationItemId]:e.target.value})}>
+                <option value="">일반 · 할인 없음</option>
+                {options.map(r=>{
+                  const value = saving(item.faceAmount,r)
+                  return value>0 && value<item.faceAmount && <option key={r.discountId} value={r.discountId}>
+                    {r.discountName} · {money(value)} 할인 · 최대 {r.maxQuantity}매{r.proofRequired?' (증빙 필수)':''}
+                  </option>
+                })}
+              </select>
+              {item.discountId && <small>정가 {money(item.faceAmount)} · 할인 {money(item.discountAmount)}
+                {options.find(r=>r.discountId===item.discountId)?.proofRequired && ' · 현장 증빙 필수 · 양도 불가'}</small>}
+            </div>}
             {!checkout && <small>{ended ? labels.EXPIRED : labels[item.status] ?? item.status}
               {' · 정가 '}{money(item.faceAmount)} · 할인 {money(item.discountAmount)} · 수수료 {money(item.bookingFeeAmount)}
             </small>}
@@ -230,12 +266,14 @@ export default function ReservationOrder({ shows, id, checkout = false, seats, h
           </div>}
           {seconds > 0 && !list && <small>선점 만료 {formatPerformanceTime(utc(order.holdExpiresAt))} (한국시간)</small>}
           {ended && <p role="status">선점 시간이 종료되었습니다.</p>}
+          {selecting && rules.error && <p role="alert">할인을 불러오지 못했습니다. <button onClick={rules.reload}>다시 조회</button></p>}
+          {selecting && exceeds && <p role="alert">할인별 적용 가능 매수를 초과했습니다. 다른 할인을 선택해 주세요.</p>}
           {checkout && <CheckoutAmounts items={items} />}
           <div className="order-price">
             <span>{seconds > 0 ? '결제 예정 금액' : '주문 금액'}{!checkout && ' · ' + items.length + '매'}</span>
             <strong>{money(total)}</strong>
           </div>
-          {checkout && total > 0 && status === 'PENDING' && <CardPayment key={reservationId} order={order} total={total}
+          {checkout && total > 0 && status === 'PENDING' && !exceeds && (!showId || rules.data) && <CardPayment discounts={selected} onBusy={lock} key={reservationId} order={order} total={total}
             deadline={Date.parse(utc(order.holdExpiresAt))} expired={ended} />}
           <div className="order-actions">
             {!list && !checkout && group(order, now) === 'confirmed' && <Link className="primary" to={'/tickets?reservation=' + reservationId}>티켓 확인</Link>}

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import ConfirmDialog from '../common/ConfirmDialog'
+import ConfirmDialog from '../../../common/ConfirmDialog'
 export default function AdminPerformanceList({
   shows,
   setShows,

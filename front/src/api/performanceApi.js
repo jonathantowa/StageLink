@@ -418,9 +418,9 @@ function toPerformance(data) {
     cast: data.castDescription,
 
     // 초기 데이터의 개발용 포스터 대신 기존 CSS 포스터를 사용한다.
-    poster: data.posterUrl?.startsWith('/dev-assets/')
+    poster: data.posterPath?.startsWith('/dev-assets/')
         ? null
-        : data.posterUrl,
+        : data.posterPath,
 
     colors: theme?.colors || ['#233C72', '#111A3A'],
     artwork: design?.artwork || data.subtitle?.split(' ')[0] || data.categoryName,

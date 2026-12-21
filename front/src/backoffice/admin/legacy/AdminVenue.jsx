@@ -1,9 +1,9 @@
-import { nextId } from '../utils/demoId'
+import { nextId } from '../../../utils/demoId'
 import { useState } from 'react'
-import Alert from '../common/Alert'
-import ConfirmDialog from '../common/ConfirmDialog'
-import { fields, validPhone } from '../utils/commonValidation'
-import { seatGrid } from '../api/reservationApi'
+import Alert from '../../../common/Alert'
+import ConfirmDialog from '../../../common/ConfirmDialog'
+import { fields, validPhone } from '../../../utils/commonValidation'
+import { seatGrid } from '../../../api/reservationApi'
 export default function AdminVenue({ venues, setVenues, shows, setShows }) {
   const [id, select] = useState(venues[0]?.id || ''),
     [error, set] = useState(''),

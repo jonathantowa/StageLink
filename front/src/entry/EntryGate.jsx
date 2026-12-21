@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { ScanLine, Clock } from 'lucide-react'
 import api from '../api/axiosInstance'
 import { formatPerformanceTime as time } from '../api/performanceApi'
 
@@ -7,19 +8,22 @@ export function canEnter(row, now) {
   return ['OPEN','CLOSED'].includes(row.status) && now >= Date.parse(row.start)-3600000 && now < Date.parse(row.end)
 }
 
-export default function EntryGate({shows,sessions,reload,now}) {
+export function isToday(row, now) {
+  return time(row.start).slice(0,10) === time(now).slice(0,10)
+}
+
+export default function EntryGate({shows,sessions,reload,now,Cover}) {
   const [params] = useSearchParams()
-  const initial = sessions.find(s=>s.id===params.get('session'))
-  const [show, choose] = useState(initial?.showId || '')
-  const [session, select] = useState(initial?.id || '')
+  const [session, select] = useState(params.get('session') || '')
   const [active, lock] = useState(false)
-  const published = new Set(shows.filter(s=>s.status==='PUBLISHED').map(s=>s.id))
-  const available = sessions.filter(s=>published.has(s.showId) && ['OPEN','CLOSED'].includes(s.status) && Date.parse(s.end)>now)
-  const selected = available.find(s=>s.id===session && s.showId===show)
-  const title = shows.find(s=>s.id===show)?.title
+  const byId = new Map(shows.filter(s=>s.status==='PUBLISHED').map(s=>[s.id,s]))
+  const available = sessions.filter(s=>byId.has(s.showId) && ['OPEN','CLOSED'].includes(s.status)
+    && Date.parse(s.end)>now && isToday(s,now))
+    .sort((a,b)=>Date.parse(a.start)-Date.parse(b.start))
+  const selected = available.find(s=>s.id===session)
   const allowed = selected && canEnter(selected, now)
-  const ids = new Set(available.map(s=>s.showId))
-  return <section className="panel ops-gate">
+  const title = byId.get(selected?.showId)?.title
+  return <section className={'panel ops-gate'+(!active && available.length>1?' gate-multiple':'')}>
     <h2>현장 입장 확인</h2>
     {active && allowed ? <>
       <h3>{title} · {time(selected.start)}</h3>
@@ -27,16 +31,31 @@ export default function EntryGate({shows,sessions,reload,now}) {
       <Scanner key={session} id={session} reload={reload} exit={()=>lock(false)}/>
     </> : <>
       {active && <p role="alert">선택한 회차의 입장 처리가 중단되었습니다. 회차와 운영 시간을 확인해 주세요.</p>}
-      <p>{available.length ? '공연 시작 1시간 전부터 종료 전까지 입장할 수 있습니다.' : '현재 운영할 수 있는 공연 회차가 없습니다.'}</p>
-      <label>담당 공연<select value={ids.has(show) ? show : ''} onChange={e=>{lock(false);choose(e.target.value);select('')}}>
-        <option value="">공연 선택</option>
-        {shows.filter(s=>ids.has(s.id) && s.status==='PUBLISHED').map(s=><option key={s.id} value={s.id}>{s.title}</option>)}
-      </select></label>
-      <label>회차<select disabled={!ids.has(show)} value={selected?.id || ''} onChange={e=>{lock(false);select(e.target.value)}}>
-        <option value="">회차 선택</option>
-        {available.filter(s=>s.showId===show).map(s=><option key={s.id} value={s.id}>{time(s.start)} · {canEnter(s,now)?'입장 가능':'입장 전'}</option>)}
-      </select></label>
-      <button className="primary" disabled={!allowed} onClick={()=>lock(true)}>이 회차에서 입장 시작</button>
+      <p>{time(now).slice(0,10)} · 오늘 남은 담당 회차 {available.length}건</p>
+      {available.length ? <>
+        <p>공연 시작 1시간 전부터 종료 전까지 입장할 수 있습니다.</p>
+        <div className="gate-list">
+          {available.map(row=>{
+            const performance = byId.get(row.showId)
+            const ready = canEnter(row,now)
+            return <button type="button" key={row.id} disabled={!ready}
+              className={session===row.id ? 'gate-highlight' : ''}
+              onClick={()=>{select(row.id);lock(true)}}>
+              <Cover show={performance}/>
+              <span className="gate-info">
+                <strong>{time(row.start).slice(11)} – {time(row.end).slice(11)}</strong>
+                <b>{performance.title}</b>
+                <small>{performance.venueName}</small>
+                <small>입장 {row.used}명 / 판매 {row.sold}매</small>
+              </span>
+              <span className="gate-action">{ready
+                ? <><ScanLine size={18}/> QR 입장 시작</>
+                : <><Clock size={16}/> {time(Date.parse(row.start)-3600000).slice(11)} 입장 시작</>}
+              </span>
+            </button>
+          })}
+        </div>
+      </> : <p className="gate-empty">오늘 남은 담당 회차가 없습니다.</p>}
       <Link to="/organizer">운영 현황으로 돌아가기</Link>
     </>}
   </section>

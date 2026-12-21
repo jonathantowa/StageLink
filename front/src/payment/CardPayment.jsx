@@ -1,11 +1,11 @@
 import ScheduleConsent from '../common/ScheduleConsent'
-import PaymentButton from '../common/PaymentButton'
+import PaymentButton from './PaymentButton'
 import { useEffect, useRef, useState } from 'react'
-import PaymentOptions from '../common/PaymentOptions'
+import PaymentOptions from './PaymentOptions'
 import { money } from '../utils/format'
 import { loadCardWindow, openCardWindow, paymentMethods, requestPayment } from '../api/paymentApi'
 
-export default function CardPayment({ order, total, deadline, expired }) {
+export default function CardPayment({ order, total, deadline, expired, discounts, onBusy }) {
   const [scheduleAgreed, setScheduleAgreed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -27,16 +27,18 @@ export default function CardPayment({ order, total, deadline, expired }) {
     const controller = new AbortController()
     running.current = controller
     setBusy(true)
+    onBusy(true)
     setError('')
     try {
       const card = await loadCardWindow()
       if (controller.signal.aborted || Date.now() >= deadline) return
       controller.card = card
       // 응답이 유실된 요청만 같은 키로 재전송한다. 결제창을 다시 열 때는 새로 발급한다.
-      if (attempt.current?.method !== method || attempt.current?.id !== order.reservationId) {
-        attempt.current = { method, id: order.reservationId, key: crypto.randomUUID() }
+      const selection = JSON.stringify(discounts)
+      if (attempt.current?.selection !== selection || attempt.current?.method !== method || attempt.current?.id !== order.reservationId) {
+        attempt.current = { selection, method, id: order.reservationId, key: crypto.randomUUID() }
       }
-      const payment = await requestPayment(order.reservationId, method, attempt.current.key, scheduleAgreed, controller.signal)
+      const payment = await requestPayment(order.reservationId, method, attempt.current.key, scheduleAgreed, controller.signal, discounts)
       attempt.current = null
       if (controller.signal.aborted || Date.now() >= deadline) return
       if (payment.status !== 'PENDING' || payment.reservationId !== order.reservationId ||
@@ -50,12 +52,14 @@ export default function CardPayment({ order, total, deadline, expired }) {
       if (controller.signal.aborted) return
       const status = e.response?.status
       if (status === 409 || status === 404) setBlocked(true)
-      setError(status === 503 ? '결제 점검 중이거나 일시적으로 이용할 수 없습니다.' :
+      setError(status === 400 ? '좌석별 할인 조건과 매수를 확인해 주세요.' :
+        status === 503 ? '결제 점검 중이거나 일시적으로 이용할 수 없습니다.' :
         status === 409 ? '승인 확인 중이거나 결제할 수 없는 주문입니다. 내 예매에서 상태를 확인해 주세요.' :
         status === 403 || status === 404 ? '결제 권한과 예매 정보를 다시 확인해 주세요.' :
         e.code === 'PAY_PROCESS_CANCELED' ? '결제창을 닫았습니다. 남은 시간 안에 다시 결제할 수 있습니다.' :
         '결제창을 열지 못했습니다. 연결과 테스트 결제 설정을 확인해 주세요.')
     } finally {
+      onBusy(false)
       running.current = null
       if (!controller.signal.aborted) setBusy(false)
     }

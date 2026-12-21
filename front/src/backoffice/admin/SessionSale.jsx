@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import DateField from '../common/Calendar'
-import { useMessage } from '../common/ConfirmDialog'
-import api from '../api/axiosInstance'
-import { useData, errorText } from '../transfer/TransferUI'
-import { money } from '../utils/format'
+import DateField from '../../common/Calendar'
+import { useMessage } from '../../common/ConfirmDialog'
+import api from '../../api/axiosInstance'
+import { useData, errorText } from '../../transfer/TransferUI'
+import { money } from '../../utils/format'
 
 const dates = {start:'공연 시작',end:'공연 종료',opens:'판매 시작',closes:'판매 마감',cancel:'취소 마감'}
 
