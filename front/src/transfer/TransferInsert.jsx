@@ -20,6 +20,10 @@ function ListingForm({ ticketId, preview, direct, ticket }) {
   const [recipient, setRecipient] = useState('')
   const [publicPrice, setPrice] = useState(policy?.allowPaid === 'Y' ? preview.priceCapAmount : 0)
   const price = designated ? preview.acquisitionAmount : publicPrice
+  // 서버의 소수점 둘째 자리 수수료율과 원 단위 절사 기준을 적용한다.
+  const rate = Math.round(policy.buyerFeeRatePct * 100)
+  const buyerFee = Number.isSafeInteger(Number(price)) && Number(price) >= 0 && Number.isInteger(rate)
+    ? Number(BigInt(Number(price)) * BigInt(rate) / 10000n) : null
   const [until, setUntil] = useState(() => preview.transferable ? deadline(preview.recommendedExpiresAt || preview.latestExpiresAt) : '')
   const [checks, agree] = useState([])
   const agreed = requiredItems.every(item => checks.includes(item))
@@ -60,7 +64,10 @@ function ListingForm({ ticketId, preview, direct, ticket }) {
         : <>양도 완료 시 현재 환불액보다 {money(Math.abs(Number(price) - preview.currentRefundAmount))}
           {Number(price) > preview.currentRefundAmount ? ' 더 받습니다.' : ' 덜 받습니다.'}</>}</strong>}
     </div>}
-    <div className="tx-actions"><b>판매자 수령액 {money(Number(price))}</b><span>구매자 총액 {money(Number(price) + Math.floor(Number(price) / 10))}</span></div>
+    {price !== '' && buyerFee !== null && <div className="tx-actions">
+      <b>판매자 수령액 {money(Number(price))}</b>
+      <span>구매자 총액 {money(Number(price) + buyerFee)} (수수료 {money(buyerFee)} 포함)</span>
+    </div>}
     <Consent seller designated={designated} checks={checks} onChange={agree} />
     {error && <p role="alert">{error}</p>}
     <button disabled={!agreed || busy} className="primary">{busy ? '등록 중…' : '양도 등록하기'}</button>

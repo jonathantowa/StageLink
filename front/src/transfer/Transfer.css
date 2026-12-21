@@ -58,6 +58,16 @@
 .tx-actions, .tx-listing { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 14px }
 .tx-price { text-align: right }
 .tx-price b { font-size: 22px }
+.tx-settlement-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:20px 0 }
+.tx-settlement-summary .panel { margin:0; padding:16px; min-width:0 }
+.tx-settlement-summary span { font-size:13px; color:#526080 }
+.tx-settlement-summary strong { display:block; margin-top:6px; font-size:clamp(15px,2vw,19px); overflow-wrap:anywhere }
+.tx-price small { display:block; color:#526080 }
+.tx-listing > div, .tx-show > div:last-child { min-width:0; overflow-wrap:anywhere }
+@media(max-width:760px) {
+  .tx-settlement-summary { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+  .tx-settlement-summary .panel { padding:12px }
+}
 .tx-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px }
 .tx-form label { font-weight: 600; display: grid; gap: 9px; min-width: 0 }
 .sl-transfer input:not([type=checkbox]), .sl-transfer select {

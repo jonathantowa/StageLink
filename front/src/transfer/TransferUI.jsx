@@ -1,6 +1,6 @@
 import { scheduleTerms } from '../common/ScheduleConsent'
 import { Poster } from '../common/PerformanceCard'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import api from '../api/axiosInstance'
 import { money } from '../utils/format'
@@ -34,10 +34,17 @@ export const stateName = { OPEN: '양도 가능', LOCKED: '거래 중', CLOSED: 
   DECLINED: '거절', FAILED: '실패', PENDING: '지급 대기', PROCESSING: '지급 중', HELD: '지급 보류' }
 
 export function errorText(e) {
-  const msg = e.response?.data?.message
-  if (msg && /[가-힣]/.test(msg) && msg.length < 140) return msg
-  return ({401: '다시 로그인해 주세요.', 404: '조회할 수 없는 거래입니다.', 409: '거래 상태가 바뀌었습니다. 내역을 확인해 주세요.'})[e.response?.status]
-    || '요청을 처리하지 못했습니다. 거래 내역을 확인해 주세요.'
+  const body = e.response?.data
+  const msg = [body?.detail, body?.message].find(value =>
+    typeof value === 'string' && /[가-힣]/.test(value) && value.length < 140)
+  return msg || ({
+    400: '입력한 내용을 확인해 주세요.',
+    401: '다시 로그인해 주세요.',
+    403: '이 작업을 수행할 권한이 없습니다.',
+    404: '요청하신 정보를 찾을 수 없습니다.',
+    409: '처리 상태가 변경되었습니다. 최신 정보를 확인해 주세요.',
+    503: '현재 서비스를 이용할 수 없습니다. 잠시 후 다시 시도해 주세요.'
+  })[e.response?.status] || '처리 결과를 확인하지 못했습니다. 다시 요청하기 전에 현재 상태를 확인해 주세요.'
 }
 
 export function useData(path) {
@@ -51,7 +58,8 @@ export function useData(path) {
     }).catch(e => { if (!abort.signal.aborted) set({path, error: errorText(e), errorStatus: e.response?.status}) })
     return () => abort.abort()
   }, [path, revision])
-  return { ...(result.path === path ? result : {}), reload: () => change(n => n + 1) }
+  const reload = useCallback(() => change(n => n + 1), [])
+  return { ...(result.path === path ? result : {}), reload }
 }
 
 export function TransferNav() {

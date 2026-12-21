@@ -93,8 +93,9 @@ export default function TransferHistory() {
         <Link className="primary" to={'/transfer/'+row.listingId+'?mode=designated'}>수락 또는 거절</Link>
       </Listing>)}
       {invitations?.length === 0 && <p className="panel tx-request-empty">수락을 기다리는 요청이 없습니다.</p>}
-      {mine.error && <p role="alert">{mine.error}</p>}
-      <SellerListings rows={sent} designated/>
+      {mine.error ? <p className="panel" role="alert">보낸 요청을 불러오지 못했습니다. <button className="secondary" onClick={mine.reload}>다시 조회</button></p>
+        : !sent ? <p role="status">보낸 요청을 확인하고 있습니다.</p>
+        : <SellerListings rows={sent} designated/>}
     </Page>
   }
   return <HistoryTabs orders={orders} mine={mine}/>
