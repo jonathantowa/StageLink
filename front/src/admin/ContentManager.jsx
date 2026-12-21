@@ -5,7 +5,6 @@ import api from '../api/axiosInstance'
 import { errorText, useData } from '../transfer/TransferUI'
 
 const fields = {
-  notices: ['title','content','performanceId','sessionId'],
   faqs: ['categoryCode','question','answer','sortOrder'],
   banners: ['title','imageUrl','linkPath','sortOrder','startsAt','endsAt'],
   promotions: ['title','promotionType','content','imageUrl','startsAt','endsAt'],
@@ -35,7 +34,7 @@ function Field({name,value,tab}) {
   </label>
 }
 
-function Replies({id}) {
+function Replies({id, onSaved}) {
   const showMessage = useMessage()
   const path = '/admin/inquiries/'+id+'/replies'
   const {data,error,reload} = useData(path)
@@ -48,24 +47,74 @@ function Replies({id}) {
       await api.post(path,{content:form.elements.content.value})
       form.reset()
       reload()
+      onSaved()
     } catch(e) { showMessage(errorText(e)) }
     finally { setBusy(false) }
   }
-  return <>{error}{data?.map(r=><p key={r.replyId}>{r.content}</p>)}
-    <form onSubmit={reply}><textarea required name="content" placeholder="답변 작성"/>
+  if (error) return <p role="alert">{error} <button className="secondary" onClick={reload}>다시 조회</button></p>
+  if (!data) return <p>답변을 불러오고 있습니다.</p>
+  return <>{data.map(r=><blockquote key={r.replyId}>{r.content}</blockquote>)}
+    <form onSubmit={reply}><label>답변 작성<textarea required name="content" rows={4}/></label>
       <button disabled={busy} className="primary">답변 등록</button></form></>
 }
 
-export default function ContentManager({tab}) {
+function PromotionShows({id, shows}) {
+  const path = '/admin/promotions/' + id + '/performances'
+  const {data, error, reload} = useData(path)
+  const [busy, lock] = useState(false)
+  const [search, find] = useState('')
+  const [message, setMessage] = useState('')
+  const linked = new Set(data?.map(row => row.performanceId))
+  const options = shows.filter(s => s.status === 'PUBLISHED' && !linked.has(s.id) &&
+    (s.title.includes(search.trim()) || s.id === search.trim()))
+
+  async function change(showId, add) {
+    if (!showId || busy) return
+    lock(true)
+    setMessage('')
+    try {
+      if (add) await api.post(path + '/' + showId)
+      else await api.delete(path + '/' + showId)
+      setMessage(add ? '공연을 연결했습니다.' : '기획전에서 공연을 제외했습니다.')
+      reload()
+    } catch (e) { setMessage(errorText(e)) }
+    finally { lock(false) }
+  }
+  if (error) return <p role="alert">{error} <button onClick={reload}>다시 조회</button></p>
+  if (!data) return <p role="status">연결된 공연을 확인하고 있습니다.</p>
+  return <div className="ops-promotion">
+    <h3>연결된 공연 {data.length}개</h3>
+    {data.map(({performanceId}) => {
+      const show = shows.find(s => s.id === performanceId)
+      return <div className="ops-linked-show" key={performanceId}>
+        <span>{show?.title || '공연'} · #{performanceId}{show?.status !== 'PUBLISHED' && ' (비공개)'}</span>
+        <button className="secondary" disabled={busy} onClick={() => change(performanceId, false)}>연결 해제</button>
+      </div>
+    })}
+    <form onSubmit={e => {e.preventDefault(); change(e.currentTarget.elements.show.value, true)}}>
+      <input aria-label="공연명 또는 번호 검색" placeholder="공연명 또는 번호" value={search} onChange={e => find(e.target.value)}/>
+      <select key={search + ':' + data.length} name="show" required aria-label="연결할 공연">
+        <option value="">{options.length ? '연결할 공연 선택' : '연결 가능한 공연이 없습니다'}</option>
+        {options.map(s => <option key={s.id} value={s.id}>{s.title} · #{s.id}</option>)}
+      </select>
+      <button className="primary" disabled={busy || !options.length}>공연 연결</button>
+    </form>
+    <p role="status">{message}</p>
+  </div>
+}
+
+export default function ContentManager({tab, shows}) {
   const showMessage = useMessage()
   const [member,setMember] = useState('')
+  const [opened, open] = useState(null)
   const [edit,setEdit] = useState({})
+  const [writing, compose] = useState(false)
   const [busy,setBusy] = useState(false)
   const profile = tab==='profile'
   const restrictions = tab==='restrictions'
   const path = profile ? '/organizer/me' : restrictions ? member && '/admin/members/'+member+'/restrictions' : '/admin/'+tab
   const {data,error,reload} = useData(path)
-  const key = tab.slice(0,-1)+'Id'
+  const key = restrictions ? 'restrictionId' : tab === 'inquiries' ? 'inquiryId' : tab.slice(0,-1)+'Id'
 
   async function save(e) {
     e.preventDefault()
@@ -81,27 +130,46 @@ export default function ContentManager({tab}) {
       await api.post(path+(edit[key]?'/'+edit[key]:''),body)
       e.target.reset()
       setEdit({})
+      compose(false)
       reload()
     } catch(e) { showMessage(errorText(e)) }
     finally { setBusy(false) }
   }
 
-  if (profile) return <section className="panel">{error || (data && <>
-    <h2>{data.organizerName}</h2><p>{data.contactEmail} · {data.contactPhone}</p>{data.status}</>)}</section>
+  const feedback = error ? <p className="panel" role="alert">{error} <button className="secondary" onClick={reload}>다시 조회</button></p>
+    : path && !data ? <p className="panel">정보를 불러오고 있습니다.</p> : null
+  if (profile) return feedback || <section className="panel">
+    <h2>{data.organizerName}</h2>
+    <dl className="ops-profile">
+      <dt>계정 상태</dt><dd>{data.status === 'ACTIVE' ? '활동 중' : data.status}</dd>
+      <dt>대표 이메일</dt><dd>{data.contactEmail || '미등록'}</dd>
+      <dt>연락처</dt><dd>{data.contactPhone || '미등록'}</dd>
+    </dl></section>
   return <>
     {restrictions && <form className="panel" onSubmit={e=>{e.preventDefault();setMember(e.currentTarget.elements.member.value)}}>
       <input name="member" placeholder="회원 번호" pattern="[1-9][0-9]{0,17}" required/><button className="primary">조회</button></form>}
-    {fields[tab] && <form key={edit[key] || 'new'} className="panel" onSubmit={save}>
+    {fields[tab] && !writing && <div className="ops-toolbar"><strong>전체 {data?.length || 0}건</strong>
+      <button className="primary" onClick={()=>compose(true)}>새 글 등록</button></div>}
+    {fields[tab] && writing && <form key={edit[key] || 'new'} className="panel ops-editor" onSubmit={save}>
       {[...fields[tab],'status'].map(name=><Field key={name} name={name} tab={tab} value={edit[name]}/>)}
       <button className="primary" disabled={busy}>{edit[key]?'수정 저장':'등록'}</button>
-      {edit[key] && <button type="button" className="secondary" onClick={()=>setEdit({})}>수정 취소</button>}
+      <button type="button" className="secondary" disabled={busy} onClick={()=>{setEdit({});compose(false)}}>취소</button>
     </form>}
-    {error || (data?.length===0 && <p>조회된 내역이 없습니다.</p>)}
-    {data?.map(row=><section className="panel" key={row[key]}>
-      <b>{row.title || row.question || row.restrictionType}</b> {options.status[row.status] || row.status}
+    {feedback || (data?.length===0 && <p className="panel">조회된 내역이 없습니다.</p>)}
+    {!writing && data?.map(row=><section className="panel" key={row[key]}>
+      <b>{row.title || row.question || row.restrictionType}</b> {options.status[row.status] || ({OPEN:'접수',ANSWERED:'답변 완료',CLOSED:'종료',ACTIVE:'적용 중',EXPIRED:'만료'})[row.status] || row.status}
       <p>{row.content || row.answer || row.reason}</p>
-      {tab==='inquiries' && <Replies id={row.inquiryId}/>}
-      {fields[tab] && <button className="secondary" onClick={()=>{setEdit(row);window.scrollTo(0,0)}}>수정 · 보관</button>}
+      {tab==='inquiries' && <>
+        <button className="secondary" aria-expanded={opened===row.inquiryId}
+          onClick={()=>open(opened===row.inquiryId ? null : row.inquiryId)}>
+          {opened===row.inquiryId ? '답변 접기' : '답변 확인 및 작성'}
+        </button>
+        {opened===row.inquiryId && <Replies id={row.inquiryId} onSaved={reload}/>}
+      </>}
+      {tab==='promotions' && <button className="secondary" aria-expanded={opened === row[key]}
+        onClick={() => open(opened === row[key] ? null : row[key])}>공연 연결 관리</button>}
+      {tab==='promotions' && opened === row[key] && <PromotionShows id={row[key]} shows={shows}/>}
+      {fields[tab] && <button className="secondary" onClick={()=>{setEdit(row);compose(true);window.scrollTo(0,0)}}>수정 · 보관</button>}
     </section>)}
   </>
 }

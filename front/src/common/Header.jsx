@@ -27,6 +27,10 @@ export default function Header({ user, setUser, onTickets }) {
   return (
     <header className="sl-site-header">
       <div className="container sl-header-inner">
+          {dashboard && <Link className="sl-header-action sl-mode" to={operating ? '/' : dashboard}>
+            {operating ? <Home size={16}/> : <LayoutDashboard size={16}/>}
+            {operating ? '일반 사용자 화면' : user.role + ' 대시보드'}
+          </Link>}
         <Link className="sl-brand" to="/">
           <img
             className="sl-brand-mark"
@@ -71,10 +75,7 @@ export default function Header({ user, setUser, onTickets }) {
             <UserRound size={18} />
             <span>{user?.name || '로그인'}</span>
           </Link>
-          {dashboard && <Link className="sl-header-action sl-mode" to={operating ? '/' : dashboard}>
-            {operating ? <Home size={16}/> : <LayoutDashboard size={16}/>}
-            {operating ? '일반 사용자 화면' : user.role + ' 대시보드'}
-          </Link>}
+
           {user && (
             <button
               className="sl-header-action"

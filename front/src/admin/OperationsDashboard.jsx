@@ -1,3 +1,5 @@
+import NoticeBoard from '../common/NoticeBoard'
+import { LayoutDashboard, Ticket, CalendarDays, ClipboardList, ScanLine, Building2, Megaphone, CircleHelp, Image, Gift, MessagesSquare, ShieldCheck, ChartColumn } from 'lucide-react'
 import { useMessage } from '../common/ConfirmDialog'
 import EntryGate, { canEnter } from '../entry/EntryGate'
 import { useState, useEffect, useRef } from 'react'
@@ -11,6 +13,9 @@ import SessionSale from './SessionSale'
 import ContentManager from './ContentManager'
 import './Operations.css'
 
+const icons = {overview:LayoutDashboard, shows:Ticket, sessions:CalendarDays, requests:ClipboardList, request:ClipboardList,
+  entry:ScanLine, profile:Building2, notices:Megaphone, faqs:CircleHelp, banners:Image, promotions:Gift,
+  inquiries:MessagesSquare, restrictions:ShieldCheck, analysis:ChartColumn}
 const labels = {PUBLISHED:'승인 완료', PENDING:'승인 대기', REJECTED:'반려', DRAFT:'작성 중', OPEN:'판매 설정 완료', COMPLETED:'공연 종료', PAUSED:'판매 중지', CLOSED:'판매 종료', CANCELLED:'취소', ENDED:'종료'}
 const menus = {overview:'한눈에 보기', shows:'공연 관리', sessions:'회차 · 입장 현황'}
 const adminMenus = {notices:'공지', faqs:'FAQ', banners:'배너', promotions:'기획전', inquiries:'문의 답변', restrictions:'회원 제한 조회', analysis:'AI 분석 보조'}
@@ -18,7 +23,10 @@ const adminMenus = {notices:'공지', faqs:'FAQ', banners:'배너', promotions:'
 export default function OperationsDashboard({admin, entry}) {
   const [params] = useSearchParams()
   const root = admin ? '/admin' : '/organizer'
-  const tab = entry ? 'entry' : params.get('tab') || 'overview'
+  const tabs = admin ? {...menus, requests:'등록 의뢰 검토', ...adminMenus}
+    : {...menus, request:'공연 등록 의뢰', entry:'현장 입장', profile:'주최자 정보'}
+  const requested = params.get('tab')
+  const tab = entry ? 'entry' : Object.hasOwn(tabs, requested) ? requested : 'overview'
   const {data, error, reload, offset} = useData(root + '/dashboard')
   const refresh = useRef(reload)
   const live = !admin && ['overview','sessions','entry'].includes(tab)
@@ -32,15 +40,29 @@ export default function OperationsDashboard({admin, entry}) {
   if (!data) return <section className="page"><div className="panel" role="status">{error
     ? <>운영 현황을 불러오지 못했습니다. <button className="secondary" onClick={reload}>다시 조회</button></>
     : '운영 현황을 불러오고 있습니다.'}</div></section>
-  return <main className="page sl-ops">
-    <div className="ops-heading"><h1>{admin ? '관리자 대시보드' : '주최자 대시보드'}</h1>
-      <div className="ops-live">{live && '15초마다 갱신'}{(live || admin) && <button className="secondary" onClick={reload}>새로고침</button>}</div>
-    </div>
-    <nav aria-label="운영 메뉴">{Object.entries({...menus, ...(admin ? {requests:"등록 의뢰 검토"} : {request:"공연 등록 의뢰"}),...(admin ? adminMenus : {entry:'현장 입장', profile:'주최자 정보'})}).map(([key,title]) =>
-      <Link key={key} aria-current={tab === key ? 'page' : undefined} to={key === 'entry' ? '/entry' : root+'?tab='+key}>{title}</Link>)}
+  const role = admin ? '관리자' : '주최자'
+  return <div className="page sl-ops">
+    <nav className="ops-sidebar" aria-label="운영 메뉴">
+      {Object.entries(tabs).map(([key,title]) => {
+        const Icon = icons[key]
+        const group = {overview:'운영 현황',shows:'공연 운영',notices:'콘텐츠',inquiries:'고객 지원',profile:'파트너'}[key]
+        return <div key={key}>
+          {group && <small>{group}</small>}
+          <Link aria-current={tab === key ? 'page' : undefined} to={key === 'entry' ? '/entry' : root+'?tab='+key}>
+            <Icon size={17}/>{title}
+          </Link>
+        </div>
+      })}
     </nav>
-    <Workspace focusId={params.get('show')} now={Date.now()+offset} key={tab+params.toString()} {...{tab,admin,data,reload}}/>
-  </main>
+    <div className="ops-work">
+      <div className="ops-heading">
+        <div><small>StageLink　/　{role} 센터</small><h1>{tab==='overview' ? role+' 대시보드' : tabs[tab]}</h1></div>
+        {tab!=='notices' && <div className="ops-live">{live && '15초마다 갱신'}{(live || admin) && <button className="secondary" onClick={reload}>새로고침</button>}</div>}
+      </div>
+      {admin && tab==='notices' ? <NoticeBoard manage shows={data.shows} sessions={data.sessions}/> :
+        <Workspace focusId={params.get('show')} now={Date.now()+offset} key={tab+params.toString()} {...{tab,admin,data,reload}}/>}
+    </div>
+  </div>
 }
 
 function Workspace({tab, admin, data, reload, now, focusId}) {
@@ -61,8 +83,9 @@ function Workspace({tab, admin, data, reload, now, focusId}) {
   const category = s => data.categories.find(c=>c.id===s.categoryId)?.name
   const names = new Map(shows.map(s=>[s.id,s.title]))
 
-  const rows = sessions.filter(s=>matches(names.get(s.showId))).sort((a,b)=>
-    Number(canEnter(b,now))-Number(canEnter(a,now)) || Number(Date.parse(a.end)<=now)-Number(Date.parse(b.end)<=now))
+  const rows = sessions.filter(s=>(!target || target===s.showId) && matches(names.get(s.showId))).sort((a,b)=>
+    Number(canEnter(b,now))-Number(canEnter(a,now)) || Number(Date.parse(a.end)<=now)-Number(Date.parse(b.end)<=now)
+    || (Date.parse(a.end)<=now ? -1 : 1)*(Date.parse(a.start)-Date.parse(b.start)))
   function saleStatus(s) {
     if (s.status==='CANCELLED') return '취소'
     if (canEnter(s,now)) return '입장 가능'
@@ -86,6 +109,7 @@ function Workspace({tab, admin, data, reload, now, focusId}) {
     if (body.detail && !await showMessage('해당 회차를 종료하고 고객 안내 후 전액 모의 환불합니다.', '종료 및 환불', '회차를 종료할까요?')) return
     setApproved('')
     lock(true)
+    setApproved('')
     set('')
     try {
       await api.post(path,body)
@@ -104,18 +128,18 @@ function Workspace({tab, admin, data, reload, now, focusId}) {
     {message && <p role="status">{message} {approved && <Link to={'?tab=shows&show='+approved}>판매 설정으로 이동 →</Link>}</p>}
     {tab==='overview' && <OperationsOverview {...{admin,data,now}}/>}
     {target && <Link className="secondary" to={'?tab='+tab}>전체 목록 보기</Link>}
-    {['shows','requests','sessions'].includes(tab) && <input type="search" aria-label="공연 검색" placeholder="공연명 검색" value={search}
-      onChange={e=>{focus(null);searchFor(e.target.value);more(20)}}/>}
-    {!admin && (tab==='request' || (tab==='shows' && edit.id)) && <form className="panel" key={edit.id || 'new'} onSubmit={e=>submit(e,'/organizer/shows'+(edit.id?'/'+edit.id:''))}>
+    {['shows','requests','sessions'].includes(tab) && <div className="ops-toolbar"><strong>검색 결과 {(tab==='sessions'?rows:visible).length}건</strong><input type="search" aria-label="공연 검색" placeholder="공연명 검색" value={search}
+      onChange={e=>{focus(null);searchFor(e.target.value);more(20)}}/></div>}
+    {!admin && (tab==='request' || (tab==='shows' && edit.id)) && <form className="panel ops-editor" key={edit.id || 'new'} onSubmit={e=>submit(e,'/organizer/shows'+(edit.id?'/'+edit.id:''))}>
         <h2>공연 등록 의뢰</h2>
         <p>계약한 공연의 기본 정보를 입력해 주세요. 회차와 가격은 별도로 협의한 조건을 따릅니다. 좌석 배치가 확인된 공연장만 선택할 수 있습니다. 관리자가 검토 후 판매 일정을 설정합니다.</p>
         <label>공연명<input required name="title" maxLength={200} defaultValue={edit.title}/></label>
-        {['category','venue'].map(k=><select required key={k} name={k+'Id'} defaultValue={edit[k+'Id']||''}><option value="">{k==='venue'?'공연장':'장르'} 선택</option>{data[k==='venue'?'venues':'categories'].map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select>)}
+        {['category','venue'].map(k=><label key={k}>{k==='venue'?'공연장':'장르'}<select required name={k+'Id'} defaultValue={edit[k+'Id']||''}><option value="">{k==='venue'?'공연장':'장르'} 선택</option>{data[k==='venue'?'venues':'categories'].map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label>)}
         <label>포스터 주소
           <input required={!edit.poster} name="poster" type="url" pattern="https://.+"
             placeholder={edit.poster?'변경할 때만 HTTPS 주소를 입력해 주세요':'https://'} maxLength={1000}/>
         </label>
-        <label>공연 소개<textarea name="description" rows={5} defaultValue={edit.description}/></label>
+        <label>공연 소개<textarea name="description" rows={9} defaultValue={edit.description}/></label>
         <button disabled={busy} className="primary">등록 의뢰하기</button></form>}
     {(tab==='shows' || (admin && tab==='requests')) && <>
       {!visible.length && <p className="panel">조건에 맞는 공연이 없습니다.</p>}
@@ -128,22 +152,25 @@ function Workspace({tab, admin, data, reload, now, focusId}) {
           : <button className="secondary" onClick={()=>{choose(s.id);set('')}}>회차 및 판매 설정</button>)}
         {s.status==='PUBLISHED' && <Link to={'/performances/'+s.id}> 공연 보기</Link>}
         {admin && s.status==='PENDING' && <><p>{s.description}</p><a href={s.poster} target="_blank" rel="noreferrer">포스터 확인</a>
-        <form onSubmit={e=>submit(e,'/admin/shows/'+s.id+'/decision')}><select name="status"><option value="PUBLISHED">승인</option><option value="REJECTED">반려</option></select><input name="reason" placeholder="반려 시 사유 필수" maxLength={500}/><button disabled={busy} className="primary">결정 저장</button></form></>}
+        <form className="ops-decision" onSubmit={e=>submit(e,'/admin/shows/'+s.id+'/decision')}><select name="status"><option value="PUBLISHED">승인</option><option value="REJECTED">반려</option></select><input name="reason" placeholder="반려 시 사유 필수" maxLength={500}/><button disabled={busy} className="primary">결정 저장</button></form></>}
         {!admin && ['DRAFT','REJECTED'].includes(s.status) && <button className="secondary" onClick={()=>{setEdit(s);window.scrollTo(0,0)}}>수정</button>}
       </section>)}
     </>}
     {tab==='sessions' && !rows.length && <p className="panel">등록된 회차가 없습니다.</p>}
     {tab==='sessions' && rows.slice(0,limit).map(s=><section className="panel" key={s.id}>
-      <b>{names.get(s.showId)} · {time(s.start)}</b>
-      <p>{saleStatus(s)} · 판매 {s.sold}매 · 입장 {s.used}명 · 취소 {s.cancelled}매 · {money(s.sales)}</p>
+      <div className="ops-session">
+        <div><small>{time(s.start)}　·　{saleStatus(s)}</small><br/><b>{names.get(s.showId)}</b></div>
+        <span>판매<strong>{s.sold}매</strong></span><span>입장<strong>{s.used}명</strong></span>
+        <span>취소<strong>{s.cancelled}매</strong></span><span>판매액<strong>{money(s.sales)}</strong></span>
+      </div>
       {!admin && canEnter(s,now) && <Link className="primary" to={'/entry?session='+s.id}>현장 QR 확인</Link>}
-      {admin && !['CANCELLED','ENDED','COMPLETED'].includes(s.status) && !s.used && Date.parse(s.end)>now && <details><summary>회차 취소 및 자동 환불</summary>
+      {admin && !['CANCELLED','ENDED','COMPLETED'].includes(s.status) && !s.used && Date.parse(s.start)>now && <details><summary>회차 취소 및 자동 환불</summary>
         <form onSubmit={e=>submit(e,'/admin/sessions/'+s.id+'/cancel')}><select name="reason"><option value="PERFORMANCE_CANCELLED">공연 취소</option><option value="SCHEDULE_CHANGE">일정 변경</option></select><input name="detail" required maxLength={300} placeholder="고객에게 안내할 사유"/><button disabled={busy} className="primary">안내 후 전액 모의 환불</button></form></details>}
     </section>)}
     {(tab==='sessions'?rows.length:['requests','shows'].includes(tab)?visible.length:0)>limit &&
       <button className="secondary" onClick={()=>more(limit+20)}>더 보기</button>}
     {!admin && tab==='entry' && <EntryGate {...{shows,sessions,reload,now}}/>}
     {admin && tab==='analysis' && <section className="panel"><h2>거래 검토</h2><p>완료된 양도 {data.transfers}건 · 정산 대기 {data.pendingSettlements}건</p>AI 모델 연결 전입니다. 자동 제재는 실행하지 않습니다.</section>}
-    {((admin && tab in adminMenus && tab!=='analysis') || (!admin && tab==='profile')) && <ContentManager tab={tab}/>}
+    {((admin && tab in adminMenus && tab!=='analysis') || (!admin && tab==='profile')) && <ContentManager tab={tab} shows={shows}/>}
   </>
 }

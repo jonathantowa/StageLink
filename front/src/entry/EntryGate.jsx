@@ -13,27 +13,30 @@ export default function EntryGate({shows,sessions,reload,now}) {
   const [show, choose] = useState(initial?.showId || '')
   const [session, select] = useState(initial?.id || '')
   const [active, lock] = useState(false)
-  const selected = sessions.find(s=>s.id===session && s.showId===show)
+  const published = new Set(shows.filter(s=>s.status==='PUBLISHED').map(s=>s.id))
+  const available = sessions.filter(s=>published.has(s.showId) && ['OPEN','CLOSED'].includes(s.status) && Date.parse(s.end)>now)
+  const selected = available.find(s=>s.id===session && s.showId===show)
   const title = shows.find(s=>s.id===show)?.title
-  const available = sessions.filter(s=>['OPEN','CLOSED'].includes(s.status) && Date.parse(s.end)>now)
+  const allowed = selected && canEnter(selected, now)
   const ids = new Set(available.map(s=>s.showId))
   return <section className="panel ops-gate">
     <h2>현장 입장 확인</h2>
-    {active && selected ? <>
+    {active && allowed ? <>
       <h3>{title} · {time(selected.start)}</h3>
       <p>입장 {selected.used}명 / 판매 {selected.sold}매</p>
       <Scanner key={session} id={session} reload={reload} exit={()=>lock(false)}/>
     </> : <>
-      <p>공연 시작 1시간 전부터 종료 전까지 입장할 수 있습니다.</p>
-      <label>담당 공연<select value={show} onChange={e=>{choose(e.target.value);select('')}}>
+      {active && <p role="alert">선택한 회차의 입장 처리가 중단되었습니다. 회차와 운영 시간을 확인해 주세요.</p>}
+      <p>{available.length ? '공연 시작 1시간 전부터 종료 전까지 입장할 수 있습니다.' : '현재 운영할 수 있는 공연 회차가 없습니다.'}</p>
+      <label>담당 공연<select value={ids.has(show) ? show : ''} onChange={e=>{lock(false);choose(e.target.value);select('')}}>
         <option value="">공연 선택</option>
         {shows.filter(s=>ids.has(s.id) && s.status==='PUBLISHED').map(s=><option key={s.id} value={s.id}>{s.title}</option>)}
       </select></label>
-      <label>회차<select disabled={!show} value={session} onChange={e=>select(e.target.value)}>
+      <label>회차<select disabled={!ids.has(show)} value={selected?.id || ''} onChange={e=>{lock(false);select(e.target.value)}}>
         <option value="">회차 선택</option>
         {available.filter(s=>s.showId===show).map(s=><option key={s.id} value={s.id}>{time(s.start)} · {canEnter(s,now)?'입장 가능':'입장 전'}</option>)}
       </select></label>
-      <button className="primary" disabled={!selected || !canEnter(selected,now)} onClick={()=>lock(true)}>이 회차에서 입장 시작</button>
+      <button className="primary" disabled={!allowed} onClick={()=>lock(true)}>이 회차에서 입장 시작</button>
       <Link to="/organizer">운영 현황으로 돌아가기</Link>
     </>}
   </section>
@@ -94,7 +97,7 @@ function Scanner({id,reload,exit}) {
       reload()
     } catch (err) {
       const status = err.response?.status
-      set({text:status===409 ? '입장 거부 · '+(err.response.data?.detail || '회차와 QR을 확인해 주세요.')
+      set({text:status===409 ? '입장 거부 · '+(err.response.data?.detail || err.response.data?.message || '회차와 QR을 확인해 주세요.')
         : status===400 ? 'QR 형식을 확인해 주세요.' : [401,403].includes(status) ? '로그인과 담당 권한을 확인해 주세요.'
         : '입장 결과를 확인하지 못했습니다. 입장 현황을 확인해 주세요.'})
     } finally {

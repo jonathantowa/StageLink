@@ -18,9 +18,10 @@ import {
   TrendingUp,
   UsersRound,
 } from 'lucide-react'
-import { categories, formatPerformanceTime, isBookingUpcoming } from '../api/performanceApi'
+import { categories, formatPerformanceTime } from '../api/performanceApi'
 
 import PerformanceCard from '../common/PerformanceCard'
+import { useData } from '../transfer/TransferUI'
 import { Play, Pause, Sparkles, Repeat2 } from 'lucide-react'
 const showUrl = (s) => '/performances/' + s.id
 const genrePictograms = {
@@ -245,15 +246,54 @@ function FeaturedShows({ slides }) {
   )
 }
 
+function Promotion({item, shows}) {
+  const [open, toggle] = useState(false)
+  const {data, error, reload} = useData(open ? '/promotions/' + item.promotionId + '/performances' : null)
+  const ids = new Set(data?.map(link => link.performanceId))
+  const linked = shows.filter(show => ids.has(String(show.id)))
+  return <details className="sl-home-event" onToggle={e => toggle(e.currentTarget.open)}>
+    <summary>
+      {item.imageUrl && <img src={item.imageUrl} loading="lazy" alt="" onError={e => e.currentTarget.hidden = true}/>}
+      <span><small>{item.promotionType === 'BENEFIT' ? '혜택' : '이벤트'} · {formatPerformanceTime(item.endsAt)}까지</small>
+        <strong>{item.title}</strong></span>
+      <ChevronRight size={18} aria-hidden="true"/>
+    </summary>
+    {open && <div>
+      <p>{item.content}</p>
+      {error ? <button className="secondary" onClick={reload}>관련 공연 다시 조회</button>
+        : !data ? <p role="status">관련 공연을 확인하고 있습니다.</p>
+        : linked.length > 0 && <div className="sl-home-rail">
+          {linked.map(show => <PerformanceCard key={show.id} show={show}/>)}
+        </div>}
+    </div>}
+  </details>
+}
+
+function HomeEvents({shows}) {
+  const {data: banners} = useData('/banners')
+  const {data: promotions} = useData('/promotions')
+  if (!banners?.length && !promotions?.length) return null
+  return <section className="sl-home-section sl-home-events">
+    <div className="sl-section-heading"><h2>이벤트 · 혜택</h2></div>
+    {banners?.map(b => {
+      const image = <img src={b.imageUrl} alt="" loading="lazy" onError={e => e.currentTarget.hidden = true}/>
+      return <div key={b.bannerId} className="sl-home-banner">
+        {b.linkPath ? <a href={b.linkPath}>{image}<strong>{b.title}</strong><ChevronRight size={18}/></a>
+          : <div>{image}<strong>{b.title}</strong></div>}
+      </div>
+    })}
+    {promotions?.map(item => <Promotion key={item.promotionId} item={item} shows={shows}/>)}
+  </section>
+}
+
 export default function Main({ shows }) {
   const featured = ['midnight', 'winter', 'picnic', 'forest']
     .map((slug) => shows.find((s) => s.slug === slug))
     .filter(Boolean)
   const ordered = [...featured, ...shows.filter((s) => !featured.includes(s))]
   const slides = ordered.slice(0, 4)
-  const nextOpen = shows.flatMap((show) => show.sessions)
-    .filter(isBookingUpcoming)
-    .sort((a, b) => Date.parse(a.open) - Date.parse(b.open))[0]
+  const {data: notices} = useData('/notices')
+  const latest = notices?.reduce((best, n) => !best || Date.parse(n.publishedAt || n.createdAt) > Date.parse(best.publishedAt || best.createdAt) ? n : best, null)
   return (
     <div className="sl-home">
       {slides.length > 0 && (
@@ -263,13 +303,9 @@ export default function Main({ shows }) {
         />
       )}
       <div className="container">
-        <Link className="sl-home-notice" to={nextOpen ? '/performances?status=upcoming' : '/performances'}>
-          <span className="sl-home-notice-label">공지</span>
-          <span className="sl-home-notice-title">
-            {nextOpen
-              ? formatPerformanceTime(nextOpen.open) + ' 예매 오픈 예정 공연 안내'
-              : '공연별 예매 일정과 취소 마감 시간은 상세 페이지에서 확인해 주세요.'}
-          </span>
+        <Link className="sl-home-notice" to="/?view=notices">
+          <span className="sl-home-notice-label">공지사항</span>
+          <span className="sl-home-notice-title">{latest?.title || 'StageLink 공지사항 전체 보기'}</span>
           <ChevronRight size={16} aria-hidden="true" />
         </Link>
         <div className="sl-home-discovery">
@@ -304,6 +340,7 @@ export default function Main({ shows }) {
             </Link>
           </nav>
         </div>
+        <HomeEvents shows={shows}/>
         {['추천 공연', '전시 · 문화생활'].map((label, i) => (
           <section className="sl-home-section" key={label}>
             <div className="sl-section-heading">
