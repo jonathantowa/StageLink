@@ -137,7 +137,14 @@ public class CommunityService {
         var p = promotionRepository.findById(key).orElseThrow(this::missing);
         if (!admin && (!"PUBLISHED".equals(p.getStatus()) || p.getStartsAt().isAfter(now())
                 || !p.getEndsAt().isAfter(now()))) throw missing();
-        return promotionPerformanceRepository.findByPromotionId(key).stream().map(this::toDTO).toList();
+        var links = promotionPerformanceRepository.findByPromotionId(key);
+        if (admin || links.isEmpty()) return links.stream().map(this::toDTO).toList();
+
+        // 기획전이 게시 중이어도 승인 대기·반려된 공연은 공개하지 않는다.
+        var published = performances.findAllById(links.stream().map(PromotionPerformance::getPerformanceId).toList())
+                .stream().filter(show -> "PUBLISHED".equals(show.getStatus()))
+                .map(show -> show.getPerformanceId()).collect(java.util.stream.Collectors.toSet());
+        return links.stream().filter(link -> published.contains(link.getPerformanceId())).map(this::toDTO).toList();
     }
 
     @Transactional

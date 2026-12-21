@@ -17,6 +17,10 @@ public class TicketDTO {
     private String reservationItemId;
     private String ownerMemberId;
     private boolean transferred;
+    // 현재 소유자가 양도 주문에서 부담한 금액이다. 원예매 금액과 구분한다.
+    private String transferOrderId;
+    private Long transferAmount;
+    private Long transferFeeAmount;
     private String status;
     private LocalDateTime issuedAt;
     private LocalDateTime usedAt;

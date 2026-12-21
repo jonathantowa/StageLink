@@ -55,8 +55,42 @@ public class PerformanceService {
     // 공개된 공연의 기본정보, 카테고리, 공연장 및 회차 정보를 반환한다.
     // 사용 화면: 메인 페이지, 공연 목록 페이지
     public List<PerformanceDTO> selectPerformanceList() {
-        return performanceRepository.findByStatusOrderByPerformanceIdAsc("PUBLISHED")
-                .stream().map(this::toDTO).toList();
+        var performances = performanceRepository.findByStatusOrderByPerformanceIdAsc("PUBLISHED");
+        if (performances.isEmpty()) return List.of();
+
+        // 공연별 반복 조회를 줄이고 회차는 시작 시각순으로 유지한다.
+        var categories = categoryRepository.findAllById(performances.stream().map(Performance::getCategoryId).distinct().toList())
+                .stream().collect(Collectors.toMap(Category::getCategoryId, category -> category));
+        var venues = venueRepository.findAllById(performances.stream().map(Performance::getVenueId).distinct().toList())
+                .stream().collect(Collectors.toMap(Venue::getVenueId, venue -> venue));
+        var byPerformance = performanceSessionRepository.findByPerformanceIdInOrderByStartsAtAsc(
+                        performances.stream().map(Performance::getPerformanceId).toList()).stream()
+                .filter(session -> !"DRAFT".equals(session.getStatus()))
+                .collect(Collectors.groupingBy(PerformanceSession::getPerformanceId,
+                        Collectors.mapping(this::toSessionDTO, Collectors.toList())));
+        var shows = performances.stream().map(show -> toDTO(show, categories.get(show.getCategoryId()),
+                venues.get(show.getVenueId()), byPerformance.getOrDefault(show.getPerformanceId(), List.of()))).toList();
+        applyMinimumPrices(shows);
+        return shows;
+    }
+
+    private void applyMinimumPrices(List<PerformanceDTO> shows) {
+        // 회차마다 가격을 요청하지 않고 활성 등급의 최저 기본가를 함께 반환한다.
+        var sessions = shows.stream().flatMap(show -> show.getSessions().stream())
+                .filter(session -> "OPEN".equals(session.getStatus()))
+                .collect(Collectors.toMap(session -> Long.valueOf(session.getSessionId()), session -> session));
+        if (sessions.isEmpty()) return;
+
+        var prices = sessionPriceRepository.findBySessionIdIn(List.copyOf(sessions.keySet()));
+        var grades = seatGradeRepository.findAllById(prices.stream().map(SessionPrice::getGradeId).distinct().toList())
+                .stream().filter(grade -> "ACTIVE".equals(grade.getStatus()))
+                .collect(Collectors.toMap(SeatGrade::getGradeId, grade -> grade.getPerformanceId().toString()));
+        for (var price : prices) {
+            var session = sessions.get(price.getSessionId());
+            if (!session.getPerformanceId().equals(grades.get(price.getGradeId()))) continue;
+            Long lowest = session.getMinBaseAmount();
+            if (lowest == null || price.getBaseAmount() < lowest) session.setMinBaseAmount(price.getBaseAmount());
+        }
     }
 
     // 공개 공연 상세 조회
@@ -64,7 +98,9 @@ public class PerformanceService {
     // 사용자가 선택한 공연의 상세정보를 반환한다.
     // 사용 화면: 공연 상세 페이지
     public PerformanceDTO selectPerformance(Long performanceId) {
-        var dto = toDTO(findPublishedPerformance(performanceId));
+        var performance = findPublishedPerformance(performanceId);
+        var dto = toDTO(performance, categoryRepository.findById(performance.getCategoryId()).orElseThrow(),
+                venueRepository.findById(performance.getVenueId()).orElseThrow(), findSessions(performanceId));
         // 상세 화면에서만 현재 예매에 적용되는 수수료 구간을 조회한다.
         var now = LocalDateTime.now(ZoneOffset.UTC);
         policies.findFirstByPerformanceIdAndStatusAndEffectiveFromLessThanEqualOrderByPolicyVersionDesc(
@@ -220,9 +256,8 @@ public class PerformanceService {
     // Performance Entity에 category, venue, performance_session 테이블의 관련 정보를 결합한다.
     // 공연 기본정보, 카테고리, 공연장 및 회차 목록을 하나의 DTO로 구성한다.
     // 사용 기능: 공연 목록 및 공연 상세 조회
-    private PerformanceDTO toDTO(Performance performance) {
-        Category category = categoryRepository.findById(performance.getCategoryId()).orElseThrow();
-        Venue venue = venueRepository.findById(performance.getVenueId()).orElseThrow();
+    private PerformanceDTO toDTO(Performance performance, Category category, Venue venue,
+                                 List<PerformanceSessionDTO> sessions) {
 
         PerformanceDTO dto = new PerformanceDTO();
         dto.setPerformanceId(performance.getPerformanceId().toString());
@@ -241,7 +276,7 @@ public class PerformanceService {
         dto.setDescription(performance.getDescription());
         dto.setStatus(performance.getStatus());
         dto.setVenue(toVenueDTO(venue));
-        dto.setSessions(findSessions(performance.getPerformanceId()));
+        dto.setSessions(sessions);
         return dto;
     }
 

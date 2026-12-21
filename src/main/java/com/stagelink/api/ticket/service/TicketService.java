@@ -21,6 +21,8 @@ import com.stagelink.api.reservation.repository.SessionSeatRepository;
 import com.stagelink.api.ticket.dto.TicketDTO;
 import com.stagelink.api.ticket.entity.Ticket;
 import com.stagelink.api.ticket.repository.TicketRepository;
+import com.stagelink.api.transfer.repository.TicketTransferHistoryRepository;
+import com.stagelink.api.transfer.repository.TransferOrderRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -44,6 +46,8 @@ import java.util.stream.Stream;
 public class TicketService {
 
     private final TicketRepository ticketRepository;
+    private final TicketTransferHistoryRepository transferHistory;
+    private final TransferOrderRepository transferOrders;
     private final MemberRepository memberRepository;
     private final ReservationRepository reservationRepository;
     private final ReservationItemRepository reservationItemRepository;
@@ -243,7 +247,6 @@ public class TicketService {
         // ticket 기본 정보
         dto.setTicketId(ticket.getTicketId().toString());
         dto.setTicketNo(ticket.getTicketNo());
-        dto.setReservationItemId(ticket.getReservationItemId().toString());
         dto.setOwnerMemberId(ticket.getOwnerMemberId().toString());
         // 티켓당 1회 양도이므로 원예매자와 현재 소유자가 다르면 양도받은 티켓이다.
         dto.setTransferred(!reservation.getMemberId().equals(ticket.getOwnerMemberId()));
@@ -252,9 +255,14 @@ public class TicketService {
         dto.setUsedAt(ticket.getUsedAt());
         dto.setUpdatedAt(ticket.getUpdatedAt());
 
-        // reservation 및 reservation_item 정보
-        dto.setReservationId(reservation.getReservationId().toString());
-        dto.setReservationNo(reservation.getReservationNo());
+        // 원예매 번호와 할인 내역은 예매자 본인에게만 제공한다.
+        if (!dto.isTransferred()) {
+            dto.setReservationItemId(ticket.getReservationItemId().toString());
+            dto.setReservationId(reservation.getReservationId().toString());
+            dto.setReservationNo(reservation.getReservationNo());
+            dto.setDiscountAmount(item.getDiscountAmount());
+            dto.setBookingFeeAmount(item.getBookingFeeAmount());
+        }
         dto.setSessionSeatId(sessionSeat.getSessionSeatId().toString());
 
         // performance 및 performance_session 정보
@@ -273,10 +281,21 @@ public class TicketService {
         dto.setSeatLabel(createSeatLabel(seat));
         dto.setGradeName(grade.getGradeName());
 
-        // 최초 예매 상세 금액이며, 향후 양도 거래 금액과 구분한다.
+        // 양수인에게는 현재 소유권을 취득한 주문의 금액만 함께 제공한다.
+        if (dto.isTransferred()) {
+            transferHistory.findByTicketIdOrderByOccurredAtDescEventIdDesc(ticket.getTicketId()).stream()
+                    .findFirst().filter(event -> ticket.getOwnerMemberId().equals(event.getToMemberId()))
+                    .flatMap(event -> transferOrders.findById(event.getTransferOrderId()))
+                    .filter(order -> ticket.getOwnerMemberId().equals(order.getBuyerId())
+                            && "COMPLETED".equals(order.getStatus()))
+                    .ifPresent(order -> {
+                        dto.setTransferOrderId(order.getTransferOrderId().toString());
+                        dto.setTransferAmount(order.getSaleAmount());
+                        dto.setTransferFeeAmount(order.getBuyerFeeAmount() + order.getReissueFeeAmount());
+                    });
+        }
+
         dto.setFaceAmount(item.getFaceAmount());
-        dto.setDiscountAmount(item.getDiscountAmount());
-        dto.setBookingFeeAmount(item.getBookingFeeAmount());
 
         return dto;
     }

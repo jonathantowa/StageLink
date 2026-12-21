@@ -11,4 +11,7 @@ public interface SessionPriceRepository extends JpaRepository<SessionPrice, Long
     // 사용 기능: PerformanceService.selectSessionPriceList(), ReservationService.selectSessionSeatList()
     // session_price 테이블에서 session_id가 일치하는 가격 정보를 grade_id 오름차순으로 조회한다.
     List<SessionPrice> findBySessionIdOrderByGradeIdAsc(Long sessionId);
+
+    // 공연 목록에서 표시할 회차별 기본가를 일괄 조회한다.
+    List<SessionPrice> findBySessionIdIn(List<Long> sessionIds);
 }

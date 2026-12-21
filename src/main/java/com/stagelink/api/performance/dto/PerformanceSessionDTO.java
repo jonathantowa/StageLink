@@ -18,4 +18,5 @@ public class PerformanceSessionDTO {
     private String cancelClosesAt;
     private String status;
     private Integer maxTicketsPerMember;
+    private Long minBaseAmount;
 }
