@@ -17,7 +17,7 @@ export default function PerformanceList({ shows, genres = [] }) {
   const q = params.get('q')?.trim() || ''
   const category = params.get('category') || '전체'
   const region = params.get('region') || ''
-  const status = params.get('status') || ''
+  const status = ['open','upcoming','ranking'].includes(params.get('status')) ? params.get('status') : ''
   const upcoming = status === 'upcoming'
   const ranking = status === 'ranking'
   const order = params.get('sort')
@@ -40,12 +40,20 @@ export default function PerformanceList({ shows, genres = [] }) {
         .toLowerCase()
         .includes(q.toLowerCase()),
   )
+  // 무료 공연과 가격 미등록을 구분하고 현재 탭에 해당하는 회차만 비교한다.
+  const amounts = new Map(results.map(show => {
+    const prices = show.sessions
+      .filter(t => upcoming ? isBookingUpcoming(t) : isBookingOpen(t) || (!status && isBookingUpcoming(t)))
+      .map(t => t.minBaseAmount).filter(Number.isFinite)
+    return [show.id, prices.length ? Math.min(...prices) : null]
+  }))
   if (upcoming && !order) results.sort((a, b) => nextOpen(a) - nextOpen(b))
   if (order === 'date')
     results.sort((a, b) =>
       (a.dates[0] || '9999').localeCompare(b.dates[0] || '9999'),
     )
-  if (order === 'price') results.sort((a, b) => a.demoPrice - b.demoPrice)
+  if (order === 'price') results.sort((a, b) =>
+    (amounts.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (amounts.get(b.id) ?? Number.MAX_SAFE_INTEGER))
   return (
     <div className="page bk">
       <h1>{q ? '“' + q + '” 검색 결과' : '공연 둘러보기'}</h1>
@@ -93,7 +101,7 @@ export default function PerformanceList({ shows, genres = [] }) {
                 options={[
                   ['', upcoming ? '오픈순' : '추천순'],
                   ['date', '공연일순'],
-                  ['price', '낮은 가격순 (시연)'],
+                  ['price', '낮은 가격순'],
                 ]} />
               <div className="bk-view" role="group" aria-label="목록 표시 방식">
                 <button type="button" aria-label="격자형 보기" title="격자형 보기"
@@ -107,10 +115,10 @@ export default function PerformanceList({ shows, genres = [] }) {
               </div>
             </div>
           </div>
-          <p className="bk-caption">시연용 공연 목록입니다. 일정과 장소는 실제 행사와 다를 수 있습니다.</p>
+          <p className="bk-caption">예매 중이거나 오픈 예정인 회차의 할인 전 최저 기본가입니다. 잔여 좌석은 회차별로 확인해 주세요.</p>
           <div className={listView ? 'bk-list' : 'bk-grid'}>
             {results.map((show) => (
-              <PerformanceCard key={show.id} show={show} compact listView={listView}
+              <PerformanceCard key={show.id} show={show} compact listView={listView} minPrice={amounts.get(show.id)}
                 label={upcoming ? formatPerformanceTime(nextOpen(show)).slice(5) + ' 오픈' : undefined} />
             ))}
           </div>

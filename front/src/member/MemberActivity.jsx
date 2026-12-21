@@ -32,7 +32,7 @@ function Inquiry({row={},save,busy}) {
   </form>
 }
 
-export default function MemberActivity({path,title,shows}) {
+export default function MemberActivity({path,title,catalog}) {
   const menu = path.split('/').at(-1)
   const query = useData(paths[menu])
   const tickets = useData(menu==='reviews'?'/tickets':null)
@@ -75,9 +75,10 @@ export default function MemberActivity({path,title,shows}) {
       : !rows.length ? <section className="panel">{menu==='reviews'?'입장한 티켓이 있으면 후기를 작성할 수 있습니다.':'아직 표시할 내역이 없습니다.'}</section>
       : rows.map(row=>{
         if (menu==='favorites') {
-          const show = shows.find(s=>s.id===row.performanceId)
+          const show = catalog.shows.find(s=>s.id===row.performanceId)
           return <section className="panel sl-choice" key={row.performanceId}>
-            {show?<Link to={'/performances/'+row.performanceId}>{show.title}<small>{show.venue} · {show.period}</small></Link>:'공연 정보 확인 중'}
+            {show ? <Link to={'/performances/'+row.performanceId}>{show.title}<small>{show.venue} · {show.period}</small></Link>
+              : <span>{catalog.loading ? '공연 정보 확인 중' : catalog.error || '현재 공개되지 않은 공연입니다.'}</span>}
             <button className="secondary" disabled={busy} onClick={()=>save('/wishlists/'+row.performanceId,null,'찜 해제')}>찜 해제</button>
           </section>
         }

@@ -9,6 +9,10 @@
 .sl-account .panel button {margin:10px 8px 0 0}
 .sl-account [role=alert] {color:#a2253a}
 .sl-activity summary {cursor:pointer;font-weight:700}
+.sl-activity .panel {overflow-wrap:anywhere}
+.sl-activity .sl-choice small {display:block;color:#526080;margin-top:4px}
+.sl-activity form {margin-block:12px;grid-template-columns:minmax(0,1fr)}
+.sl-activity textarea {resize:vertical;min-height:100px}
 .sl-activity p,.sl-activity blockquote {white-space:pre-wrap;line-height:1.75}
 .sl-activity blockquote {margin:16px 0;padding:18px;background:#f5f7fc;border-radius:10px}
 .sl-activity form,.sl-activity label {display:grid;gap:10px}

@@ -363,6 +363,7 @@ function toPerformance(data) {
     close: t.bookingClosesAt,
     cancel: t.cancelClosesAt,
     limit: t.maxTicketsPerMember,
+    minBaseAmount: t.minBaseAmount,
     status: t.status,
   }))
 

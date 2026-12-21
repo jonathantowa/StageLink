@@ -15,7 +15,9 @@ export function seatName(label) {
 }
 
 export function TicketCard({ ticket: t, detail = false, children }) {
-  const total = t.faceAmount - t.discountAmount + t.bookingFeeAmount
+  const total = t.transferred
+    ? (t.transferAmount == null || t.transferFeeAmount == null ? null : t.transferAmount + t.transferFeeAmount)
+    : t.faceAmount - t.discountAmount + t.bookingFeeAmount
   return <article className="mobile-pass">
     <div className="pass-head">
       <span className={'pass-state ' + t.status}>{states[t.status] ?? '상태 확인 필요'}</span>
@@ -25,14 +27,25 @@ export function TicketCard({ ticket: t, detail = false, children }) {
     </div>
     <div className="pass-seat">
       <div><small>{t.gradeName}</small><strong>{seatName(t.seatLabel)}</strong></div>
-      <strong>{money(total)}</strong>
+      <div><small>{t.transferred ? '양도 구매금액' : '예매금액'}</small>
+        <strong>{total == null ? '금액 미확인' : money(total)}</strong>
+      </div>
     </div>
     {children}
     {detail ? <dl>
       <dt>티켓 번호</dt><dd>{t.ticketNo}</dd>
       <dt>정가</dt><dd>{money(t.faceAmount)}</dd>
-      <dt>할인 금액</dt><dd>{money(t.discountAmount)}</dd>
-      <dt>예매 수수료</dt><dd>{money(t.bookingFeeAmount)}</dd>
+      {t.transferred ? <>
+        {total != null && <>
+          <dt>양도 금액</dt><dd>{money(t.transferAmount)}</dd>
+          <dt>구매 수수료</dt><dd>{money(t.transferFeeAmount)}</dd>
+        </>}
+        <dt>양도 내역</dt><dd><Link to={t.transferOrderId ? '/transfer/orders/' + t.transferOrderId : '/transfer/history'}>
+          {t.transferOrderId ? '주문 #' + t.transferOrderId : '거래 내역 확인'}</Link></dd>
+      </> : <>
+        <dt>할인 금액</dt><dd>{money(t.discountAmount)}</dd>
+        <dt>예매 수수료</dt><dd>{money(t.bookingFeeAmount)}</dd>
+      </>}
       <dt>발급 일시</dt><dd>{time(t.issuedAt)}</dd>
       {t.usedAt && <><dt>사용 일시</dt><dd>{time(t.usedAt)}</dd></>}
     </dl> : <Link className="primary" to={'/tickets/' + t.ticketId}
