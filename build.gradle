@@ -58,5 +58,7 @@ tasks.withType(JavaCompile) {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // 전체 공연과 회차별 좌석을 적재하는 H2 통합 테스트에 적용한다.
+    maxHeapSize = '1536m'
 }
 

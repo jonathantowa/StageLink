@@ -12,8 +12,6 @@ import com.stagelink.api.transfer.service.TransferService;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -25,14 +23,8 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-// 통합 테스트 서버와 분리된 H2에서 각 검증이 끝나면 변경을 롤백한다.
-@SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:h2:mem:transfer_regression;MODE=Oracle;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE",
-        "transfer.mail.enabled=false"
-})
-@ActiveProfiles("h2")
 @Transactional
-class TransferRegressionTests {
+class TransferRegressionTests extends H2IntegrationTest {
 
     @Autowired private TransferService transfers;
     @Autowired private TicketAccessCodeService codes;
