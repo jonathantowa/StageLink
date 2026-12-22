@@ -5,7 +5,7 @@
 -- Identity sequences start at 10000 so new generated IDs do not collide with fixtures.
 -- Development member password: password (raw BCrypt). No login endpoint is implemented.
 -- BCrypt sample source: https://docs.spring.io/spring-security/reference/features/authentication/password-storage.html
--- /dev-assets URLs are illustrative paths; no image files are supplied.
+-- Poster and banner files are bundled from front/public/images/performance.
 SET @seed_now = CAST(FORMATDATETIME(CURRENT_TIMESTAMP, 'yyyy-MM-dd HH:mm:ss.SSSSSS', 'en', 'UTC') AS TIMESTAMP);
 
 -- member: 회원
@@ -78,13 +78,13 @@ INSERT INTO venue (
 INSERT INTO banner (
     banner_id, title, image_path, link_path, sort_order, starts_at, ends_at, status, created_at, updated_at
 ) VALUES (
-    1, '미드나잇 인 서울', '/react/images/performance/poster/musical/midnight.png', '/performances/3', 1, DATEADD('SECOND', -864000, @seed_now), DATEADD('SECOND', 1728000, @seed_now), 'PUBLISHED', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
+    1, '사이먼 도미닉 〈SIMON SAYS〉', '/react/images/performance/banner/concert.png', '/performances/1200', 1, DATEADD('SECOND', -864000, @seed_now), DATEADD('SECOND', 1728000, @seed_now), 'PUBLISHED', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
 ),
-(    2, '윈터 심포니', '/react/images/performance/poster/classic/winter.svg', '/performances/4', 2, DATEADD('SECOND', -864000, @seed_now), DATEADD('SECOND', 1728000, @seed_now), 'PUBLISHED', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
+(    2, '풍월주', '/react/images/performance/banner/musical.png', '/performances/1100', 2, DATEADD('SECOND', -864000, @seed_now), DATEADD('SECOND', 1728000, @seed_now), 'PUBLISHED', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
 ),
-(    3, '가든 뮤직 페스티벌', '/react/images/performance/poster/festival/picnic.svg', '/performances/5', 3, DATEADD('SECOND', -864000, @seed_now), DATEADD('SECOND', 1728000, @seed_now), 'PUBLISHED', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
+(    3, '헌토피아 헌트 슬로넴', '/react/images/performance/banner/exhibition.png', '/performances/1600', 3, DATEADD('SECOND', -864000, @seed_now), DATEADD('SECOND', 1728000, @seed_now), 'PUBLISHED', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
 ),
-(    4, '반짝이는 숲의 우체국', '/react/images/performance/poster/family/forest.svg', '/performances/6', 4, DATEADD('SECOND', -864000, @seed_now), DATEADD('SECOND', 1728000, @seed_now), 'PUBLISHED', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
+(    4, '반짝이는 숲의 우체국', '/react/images/performance/banner/forest.svg', '/performances/6', 4, DATEADD('SECOND', -864000, @seed_now), DATEADD('SECOND', 1728000, @seed_now), 'ARCHIVED', DATEADD('SECOND', -5184000, @seed_now), DATEADD('SECOND', -5184000, @seed_now)
 );
 
 -- faq: 자주 묻는 질문

@@ -15,9 +15,9 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @Import(SecurityConfig.class)
 public class StageLinkApplication {
 
-    // H2 초기 데이터가 적재된 후 시연 티켓의 입장 인증정보를 발급한다.
+    // H2 및 Oracle 개발 환경에서 시연용 미발급 입장 인증정보를 초기화한다.
     @Bean
-    @Profile("h2")
+    @Profile({"h2", "oracle"})
     ApplicationRunner initializeDemoTickets(TicketAccessCodeService codes) {
         return args -> codes.initializeDemoCodes();
     }

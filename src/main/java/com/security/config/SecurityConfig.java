@@ -7,7 +7,8 @@ import org.springframework.boot.h2console.autoconfigure.H2ConsoleProperties;
 import org.springframework.boot.security.autoconfigure.web.servlet.PathRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Profile;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -31,11 +32,14 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    // H2 개발 환경의 Spring Security 필터 체인 설정
+    // H2 및 Oracle 환경의 공통 Spring Security 필터 체인 설정
     // 사용자 역할 및 요청 경로에 따른 접근 권한, 로그인, 로그아웃, CSRF 보호를 설정한다.
     @Bean
-    @Profile("h2")
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http, Environment environment) throws Exception {
+
+        // H2 개발 환경에서만 H2 콘솔 관련 보안 예외를 적용한다.
+        boolean h2Profile = environment.acceptsProfiles(Profiles.of("h2"));
 
         http
                 // ==================================================
@@ -47,8 +51,15 @@ public class SecurityConfig {
                         // 오류 응답을 처리하기 위한 내부 ERROR 디스패치 허용
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 
-                        // H2 콘솔은 ADMIN 권한을 가진 사용자만 접근 허용
-                        .requestMatchers(PathRequest.toH2Console()).hasRole("ADMIN")
+                                // H2 콘솔은 H2 환경의 관리자만 접근할 수 있다.
+// Oracle 환경에서는 모든 사용자의 H2 콘솔 접근을 차단한다.
+                                .requestMatchers(PathRequest.toH2Console())
+                                .access((authentication, context) ->
+                                        new org.springframework.security.authorization.AuthorizationDecision(
+                                                h2Profile && authentication.get().getAuthorities().stream()
+                                                        .anyMatch(authority ->
+                                                                authority.getAuthority().equals("ROLE_ADMIN"))
+                                        ))
 
                         // 메인, 로그인, 회원가입 페이지 및 React 정적 리소스 공개
                         .requestMatchers("/", "/login", "/signup", "/react/**").permitAll()
@@ -121,14 +132,21 @@ public class SecurityConfig {
                 // ==================================================
 
                 // CSRF 보호를 유지하고 H2 콘솔 요청만 검사 대상에서 제외한다.
-                .csrf(csrf -> csrf
-                        .ignoringRequestMatchers(PathRequest.toH2Console())
-                )
+                // H2 개발 환경에서만 H2 콘솔을 CSRF 검사 대상에서 제외한다.
+                .csrf(csrf -> {
+                    if (h2Profile) {
+                        csrf.ignoringRequestMatchers(PathRequest.toH2Console());
+                    }
+                })
 
                 // H2 콘솔의 프레임 출력을 위해 동일 출처의 프레임 사용을 허용한다.
-                .headers(headers -> headers
-                        .frameOptions(frame -> frame.sameOrigin())
-                )
+                // H2 개발 환경에서만 동일 출처의 프레임 사용을 허용한다.
+// Oracle 환경에서는 Spring Security의 기본 프레임 보호 정책을 유지한다.
+                .headers(headers -> {
+                    if (h2Profile) {
+                        headers.frameOptions(frame -> frame.sameOrigin());
+                    }
+                })
 
                 // ==================================================
                 // 3. 로그인 및 세션 인증 설정

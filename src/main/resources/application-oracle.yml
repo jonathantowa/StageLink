@@ -1,13 +1,21 @@
 spring:
   datasource:
-    url: "jdbc:oracle:thin:@//localhost:1521/FREEPDB1"
+    url: "jdbc:oracle:thin:@//HYEON-LG:1522/FREEPDB1"
     driver-class-name: oracle.jdbc.OracleDriver
     username: "${ORACLE_USERNAME}"
     password: "${ORACLE_PASSWORD}"
 
   jpa:
     database-platform: org.hibernate.dialect.OracleDialect
+    hibernate:
+      ddl-auto: none
 
+  # Oracle 환경에서는 H2 콘솔을 사용하지 않는다.
+  h2:
+    console:
+      enabled: false
+
+  # 기존 Oracle 데이터베이스의 스키마 및 데이터를 유지한다.
   sql:
     init:
       mode: never
