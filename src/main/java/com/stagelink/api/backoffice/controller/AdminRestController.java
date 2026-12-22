@@ -19,19 +19,29 @@ public class AdminRestController {
         return service.dashboard(principal.getName(), true);
     }
 
+    @GetMapping("/api/admin/members")
+    public List<BackofficeService.AccountRow> accounts(Principal principal) {
+        return service.accounts(principal.getName());
+    }
+
+    @PostMapping("/api/admin/members/restrictions")
+    public void restrict(Principal principal, @RequestBody BackofficeService.RestrictionChange request) {
+        service.changeRestriction(principal.getName(), request);
+    }
+
+    @GetMapping("/api/admin/members/restrictions")
+    public List<MemberRestrictionDTO> history(Principal principal, @org.springframework.web.bind.annotation.RequestParam String account) {
+        return service.accountHistory(principal.getName(), account);
+    }
+
     @GetMapping("/api/admin/members/{id}/restrictions")
     public List<MemberRestrictionDTO> restrictions(Principal principal, @PathVariable Long id) {
         return service.restrictionHistory(principal.getName(), id);
     }
 
-    @GetMapping("/api/admin/shows/{id}/sections")
-    public java.util.Map<String, Long> sections(Principal principal, @PathVariable Long id) {
-        return service.sections(principal.getName(), id);
-    }
-
-    @PostMapping("/api/admin/shows/{id}/sessions")
-    public String open(Principal principal, @PathVariable Long id, @RequestBody BackofficeService.Sale sale) {
-        return service.open(principal.getName(), id, sale);
+    @GetMapping("/api/admin/shows/{id}/proposal")
+    public List<BackofficeService.Sale> proposal(Principal principal, @PathVariable Long id) {
+        return service.proposedSales(principal.getName(), id, true);
     }
 
     public record Decision(String status, String reason, String expectedStatus) {}

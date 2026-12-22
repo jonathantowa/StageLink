@@ -26,12 +26,12 @@ public class ImageStorage {
     }
 
     private ResponseStatusException invalid() {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "5MB 이하, 1,600만 화소 이하의 JPG 또는 PNG 이미지를 선택해 주세요.");
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "25MB 이하, 3,600만 화소 이하의 JPG 또는 PNG 이미지를 선택해 주세요.");
     }
 
     // 원본 파일명과 확장자를 신뢰하지 않고 실제 이미지 형식과 크기를 확인한다.
     String save(String folder, MultipartFile file) {
-        if (file.isEmpty() || file.getSize() > 5L * 1024 * 1024) throw invalid();
+        if (file.isEmpty() || file.getSize() > 25L * 1024 * 1024) throw invalid();
         try (var stream = file.getInputStream(); var input = new MemoryCacheImageInputStream(stream)) {
             var readers = ImageIO.getImageReaders(input);
             if (!readers.hasNext()) throw invalid();
@@ -40,8 +40,8 @@ public class ImageStorage {
                 reader.setInput(input);
                 String format = reader.getFormatName();
                 if (!"JPEG".equalsIgnoreCase(format) && !"PNG".equalsIgnoreCase(format)) throw invalid();
-                if ((long) reader.getWidth(0) * reader.getHeight(0) > 16_000_000) throw invalid();
-                var image = reader.read(0);
+                if ((long) reader.getWidth(0) * reader.getHeight(0) > 36_000_000) throw invalid();
+                reader.read(0).flush();
                 String name = UUID.randomUUID() + ("PNG".equalsIgnoreCase(format) ? ".png" : ".jpg");
                 Path target = root.resolve(folder).resolve(name);
                 // 공연 또는 배너 저장이 취소되면 이번 요청에서 만든 파일만 삭제한다.
@@ -58,9 +58,8 @@ public class ImageStorage {
                     }
                 });
                 Files.createDirectories(target.getParent());
-                try (var output = Files.newOutputStream(target)) {
-                    if (!ImageIO.write(image, format, output)) throw invalid();
-                }
+                // 인쇄용 원본의 해상도와 색상 정보를 보존한다.
+                file.transferTo(target);
                 return "/uploads/" + folder + "/" + name;
             } finally {
                 reader.dispose();

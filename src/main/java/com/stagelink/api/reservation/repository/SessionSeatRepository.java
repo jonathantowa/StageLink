@@ -31,4 +31,8 @@ public interface SessionSeatRepository extends JpaRepository<SessionSeat, Long> 
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     java.util.Optional<SessionSeat> findLockedBySessionSeatId(Long id);
+
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true)
+    @org.springframework.data.jpa.repository.Query("delete from SessionSeat r where r.sessionId = ?1")
+    void deleteBySessionId(Long sessionId);
 }

@@ -14,4 +14,8 @@ public interface SessionPriceRepository extends JpaRepository<SessionPrice, Long
 
     // 공연 목록에서 표시할 회차별 기본가를 일괄 조회한다.
     List<SessionPrice> findBySessionIdIn(List<Long> sessionIds);
+
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true)
+    @org.springframework.data.jpa.repository.Query("delete from SessionPrice r where r.sessionId = ?1")
+    void deleteBySessionId(Long sessionId);
 }

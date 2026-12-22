@@ -5,6 +5,7 @@ import com.stagelink.api.performance.service.DiscountService;
 import com.stagelink.api.member.dto.OrganizerDTO;
 import com.stagelink.api.member.dto.MemberRestrictionDTO;
 import com.stagelink.api.member.entity.Member;
+import com.stagelink.api.member.entity.MemberRestriction;
 import com.stagelink.api.performance.entity.*;
 import com.stagelink.api.reservation.entity.SessionSeat;
 import com.stagelink.api.cancellation.entity.CancellationPolicy;
@@ -92,6 +93,82 @@ public class BackofficeService {
                 o.getCreatedAt().toInstant(ZoneOffset.UTC), o.getUpdatedAt().toInstant(ZoneOffset.UTC));
     }
 
+    public record RestrictionChange(String account, Long restrictionId, String type, Integer days, String reason) {}
+
+    @Transactional
+    public void changeRestriction(String login, RestrictionChange request) {
+        Long admin = operator(login, "ADMIN").getMemberId();
+        Member target = members.findMemberByLoginId(request.account())
+                .filter(m -> "ACTIVE".equals(m.getStatus()) && !"ADMIN".equals(m.getRole()))
+                .orElseThrow(this::denied);
+        String reason = Objects.toString(request.reason(), "").strip();
+        String type = Objects.toString(request.type(), "");
+        boolean release = "RELEASE".equals(type);
+        if (reason.isBlank() || reason.length() > 500 || (release && request.restrictionId() == null)
+                || (!release && (!Set.of("BOOKING", "TRANSFER", "ALL").contains(type)
+                || request.days() == null || request.days() < 1 || request.days() > 365)))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "제한 유형, 기간과 사유를 확인해 주세요.");
+
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        var rows = restrictions.findByMemberIdOrderByStartsAtDesc(target.getMemberId());
+        if (request.restrictionId() != null) {
+            var old = rows.stream().filter(r -> request.restrictionId().equals(r.getRestrictionId())
+                    && r.getReleasedAt() == null && !r.getStartsAt().isAfter(now)
+                    && (r.getEndsAt() == null || r.getEndsAt().isAfter(now))).findFirst()
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "현재 적용 중인 제한이 아닙니다."));
+            old.setReleasedAt(now);
+            old.setReleasedBy(admin);
+            old.setReleaseReason(reason);
+            old.setUpdatedAt(now);
+            if (release) return;
+        }
+        LocalDateTime end = now.plusDays(request.days());
+        if (rows.stream().anyMatch(r -> r.getReleasedAt() == null && r.getStartsAt().isBefore(end)
+                && (r.getEndsAt() == null || r.getEndsAt().isAfter(now))
+                && ("ALL".equals(type) || "ALL".equals(r.getRestrictionType()) || type.equals(r.getRestrictionType()))))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "같은 기간에 적용되는 제한이 있습니다.");
+        MemberRestriction row = new MemberRestriction();
+        row.setMemberId(target.getMemberId());
+        row.setRestrictedBy(admin);
+        row.setRestrictionType(type);
+        row.setReason(reason);
+        row.setStartsAt(now);
+        row.setEndsAt(end);
+        row.setCreatedAt(now);
+        row.setUpdatedAt(now);
+        restrictions.save(row);
+    }
+
+    public record AccountRow(String loginId, String role, String status, Instant joined, long restrictions) {}
+
+    @Transactional(readOnly = true)
+    public List<AccountRow> accounts(String login) {
+        operator(login, "ADMIN");
+        var counts = restrictions.findAll().stream().collect(java.util.stream.Collectors.groupingBy(
+                r -> r.getMemberId(), java.util.stream.Collectors.counting()));
+        return members.findAll().stream().map(m -> new AccountRow(m.getLoginId(), m.getRole(), m.getStatus(),
+                instant(m.getCreatedAt()), counts.getOrDefault(m.getMemberId(), 0L))).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<MemberRestrictionDTO> accountHistory(String login, String account) {
+        operator(login, "ADMIN");
+        return restrictionHistory(login, members.findByLoginId(account).orElseThrow(this::denied).getMemberId());
+    }
+
+    public record Contact(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Email
+                          @jakarta.validation.constraints.Size(max=254) String email,
+                          @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Pattern(regexp="[0-9+ ()-]{7,20}") String phone) {}
+
+    @Transactional
+    public OrganizerDTO updateContact(String login, Contact contact) {
+        var organizer = organizers.findById(organizerId(login)).orElseThrow(this::denied);
+        organizer.setContactEmail(contact.email().trim());
+        organizer.setContactPhone(contact.phone().trim());
+        organizer.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
+        return selectOrganizer(login);
+    }
+
     private Instant instant(LocalDateTime time) {
         return time == null ? null : time.toInstant(ZoneOffset.UTC);
     }
@@ -123,7 +200,8 @@ public class BackofficeService {
         var shows = visible.stream().map(p -> new Show(p.getPerformanceId().toString(), p.getTitle(), p.getPosterPath(),
                 p.getStatus(), p.getRejectionReason(), p.getCategoryId().toString(), p.getVenueId().toString(), p.getDescription(), partners.get(p.getOrganizerId()),
                 halls.get(p.getVenueId()))).toList();
-        var times = sessions.findByPerformanceIdInOrderByStartsAtAsc(visible.stream().map(Performance::getPerformanceId).toList());
+        var times = sessions.findByPerformanceIdInOrderByStartsAtAsc(visible.stream().map(Performance::getPerformanceId).toList())
+                .stream().filter(s -> !"DRAFT".equals(s.getStatus())).toList();
         var reservations = bookings.findBySessionIdIn(times.stream().map(s -> s.getSessionId()).toList());
         var byBooking = reservations.stream().collect(Collectors.toMap(r -> r.getReservationId(), r -> r.getSessionId()));
         var details = items.findByReservationIdIn(new ArrayList<>(byBooking.keySet()));
@@ -149,7 +227,7 @@ public class BackofficeService {
     }
 
     public record Submission(String title, String categoryId, String venueId, String description,
-                             List<DiscountService.Selection> discounts) {}
+                             List<DiscountService.Selection> discounts, List<Sale> sales) {}
     public record Price(String grade, Long amount) {}
     public record Sale(Instant start, Instant end, Instant opens, Instant closes, Instant cancel,
                        Integer limit, Map<String, Price> sections) {}
@@ -158,20 +236,82 @@ public class BackofficeService {
         return seat.getFloorLabel() + "층 · " + seat.getSectionName();
     }
 
-    public Map<String, Long> sections(String login, Long id) {
-        operator(login, "ADMIN");
-        var show = performances.findByPerformanceIdAndStatus(id, "PUBLISHED").orElseThrow(this::denied);
-        if (!MAPPED_VENUES.contains(show.getVenueId())) throw denied();
-        return seats.findByVenueIdAndStatusOrderBySeatIdAsc(show.getVenueId(), "ACTIVE").stream()
+    // 주최자는 선택한 공연장의 실제 좌석 구역을 조회한다.
+    public Map<String, Long> organizerSections(String login, Long venueId) {
+        organizerId(login);
+        venues.findById(venueId).filter(this::available).orElseThrow(this::denied);
+        return seats.findByVenueIdAndStatusOrderBySeatIdAsc(venueId, "ACTIVE").stream()
                 .collect(Collectors.groupingBy(this::section, TreeMap::new, Collectors.counting()));
     }
 
-    // 같은 공연장의 다른 공연도 겹치지 않도록 공연장 잠금 후 회차를 확인한다.
-    @Transactional
-    public String open(String login, Long id, Sale sale) {
-        operator(login, "ADMIN");
-        var show = performances.findLockedByPerformanceId(id)
-                .filter(p -> "PUBLISHED".equals(p.getStatus())).orElseThrow(this::denied);
+    // 제출된 판매 조건을 변경 없이 검토할 수 있도록 반환한다.
+    public List<Sale> proposedSales(String login, Long id, boolean admin) {
+        Long owner = admin ? null : organizerId(login);
+        if (admin) operator(login, "ADMIN");
+        var show = performances.findById(id).filter(p -> admin || owner.equals(p.getOrganizerId()))
+                .orElseThrow(this::denied);
+        return readSales(show);
+    }
+
+    private List<PerformanceSession> drafts(Long id) {
+        var rows = sessions.findByPerformanceIdInOrderByStartsAtAsc(List.of(id));
+        if (rows.stream().anyMatch(s -> !"DRAFT".equals(s.getStatus()))) throw denied();
+        return rows;
+    }
+
+    private List<Sale> readSales(Performance show) {
+        Long id = show.getPerformanceId();
+        var rows = drafts(id);
+        if (rows.isEmpty()) return List.of();
+        var zones = seats.findByVenueIdAndStatusOrderBySeatIdAsc(show.getVenueId(), "ACTIVE").stream()
+                .collect(Collectors.toMap(Seat::getSeatId, this::section));
+        var names = grades.findByPerformanceIdAndStatusOrderBySortOrderAsc(id, "ACTIVE").stream()
+                .collect(Collectors.toMap(SeatGrade::getGradeId, SeatGrade::getGradeName));
+        var result = new ArrayList<Sale>();
+        for (var row : rows) {
+            var amounts = prices.findBySessionIdOrderByGradeIdAsc(row.getSessionId()).stream()
+                    .collect(Collectors.toMap(SessionPrice::getGradeId, SessionPrice::getBaseAmount));
+            var sections = new TreeMap<String, Price>();
+            var assigned = sessionSeats.findBySessionIdOrderBySessionSeatIdAsc(row.getSessionId());
+            if (assigned.size() != zones.size()) throw changedSeats();
+            for (var seat : assigned) {
+                String zone = zones.get(seat.getSeatId());
+                if (zone == null || !"BLOCKED".equals(seat.getStatus())) throw changedSeats();
+                var price = new Price(names.get(seat.getGradeId()), amounts.get(seat.getGradeId()));
+                if (!price.equals(sections.getOrDefault(zone, price))) throw changedSeats();
+                sections.put(zone, price);
+            }
+            result.add(new Sale(row.getStartsAt().toInstant(ZoneOffset.UTC), row.getEndsAt().toInstant(ZoneOffset.UTC),
+                    row.getBookingOpensAt().toInstant(ZoneOffset.UTC), row.getBookingClosesAt().toInstant(ZoneOffset.UTC),
+                    row.getCancelClosesAt().toInstant(ZoneOffset.UTC), row.getMaxTicketsPerMember(), sections));
+        }
+        return result;
+    }
+
+    private ResponseStatusException changedSeats() {
+        return new ResponseStatusException(HttpStatus.CONFLICT, "공연장 좌석 구성을 다시 확인해 주세요.");
+    }
+
+    // 반려 건의 미판매 회차만 교체한다. 거래가 연결된 회차는 수정하지 않는다.
+    private void removeDrafts(Long id) {
+        var rows = drafts(id);
+        if (rows.isEmpty()) return;
+        if (!bookings.findBySessionIdIn(rows.stream().map(PerformanceSession::getSessionId).toList()).isEmpty())
+            throw denied();
+        for (var row : rows) {
+            var assigned = sessionSeats.findBySessionIdOrderBySessionSeatIdAsc(row.getSessionId());
+            if (assigned.stream().anyMatch(s -> !"BLOCKED".equals(s.getStatus()))) throw denied();
+            sessionSeats.deleteBySessionId(row.getSessionId());
+            prices.deleteBySessionId(row.getSessionId());
+        }
+        sessions.deleteAll(rows);
+        sessions.flush();
+        grades.deleteAll(grades.findByPerformanceIdAndStatusOrderBySortOrderAsc(id, "ACTIVE"));
+        grades.flush();
+    }
+
+    private void validateSale(Performance show, Sale sale) {
+        Long id = show.getPerformanceId();
         venues.findLockedByVenueId(show.getVenueId()).filter(this::available).orElseThrow(this::denied);
         var now = LocalDateTime.now(ZoneOffset.UTC);
         if (sale.start() == null || sale.end() == null || sale.opens() == null || sale.closes() == null
@@ -183,8 +323,9 @@ public class BackofficeService {
         var start = LocalDateTime.ofInstant(sale.start(), ZoneOffset.UTC);
         var end = LocalDateTime.ofInstant(sale.end(), ZoneOffset.UTC);
         var ids = performances.findByVenueId(show.getVenueId()).stream().map(Performance::getPerformanceId).toList();
-        var times = sessions.findByPerformanceIdInOrderByStartsAtAsc(ids);
-        if (times.stream().anyMatch(s -> (id.equals(s.getPerformanceId()) && start.equals(s.getStartsAt()))
+        var times = sessions.findByPerformanceIdInOrderByStartsAtAsc(ids).stream()
+                .filter(s -> !"DRAFT".equals(s.getStatus())).toList();
+        if (times.stream().anyMatch(s -> (Objects.equals(id, s.getPerformanceId()) && start.equals(s.getStartsAt()))
                 || (!"CANCELLED".equals(s.getStatus()) && start.isBefore(s.getEndsAt()) && end.isAfter(s.getStartsAt()))))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "해당 시간에 이미 등록된 회차가 있습니다.");
 
@@ -201,6 +342,17 @@ public class BackofficeService {
             amounts.put(price.grade().strip(), price.amount());
         }
 
+    }
+
+    private void saveDraft(Performance show, Sale sale) {
+        var id = show.getPerformanceId();
+        var now = LocalDateTime.now(ZoneOffset.UTC);
+        var start = LocalDateTime.ofInstant(sale.start(), ZoneOffset.UTC);
+        var end = LocalDateTime.ofInstant(sale.end(), ZoneOffset.UTC);
+        var active = seats.findByVenueIdAndStatusOrderBySeatIdAsc(show.getVenueId(), "ACTIVE");
+        var amounts = new LinkedHashMap<String, Long>();
+        sale.sections().values().forEach(p -> amounts.put(p.grade().strip(), p.amount()));
+
         var session = new PerformanceSession();
         session.setPerformanceId(id);
         session.setStartsAt(start);
@@ -209,7 +361,7 @@ public class BackofficeService {
         session.setBookingClosesAt(LocalDateTime.ofInstant(sale.closes(), ZoneOffset.UTC));
         session.setCancelClosesAt(LocalDateTime.ofInstant(sale.cancel(), ZoneOffset.UTC));
         session.setMaxTicketsPerMember(sale.limit());
-        session.setStatus("OPEN");
+        session.setStatus("DRAFT");
         session.setCreatedAt(now);
         session.setUpdatedAt(now);
         Long sessionId = sessions.save(session).getSessionId();
@@ -241,28 +393,32 @@ public class BackofficeService {
             row.setSessionId(sessionId);
             row.setSeatId(seat.getSeatId());
             row.setGradeId(gradeIds.get(sale.sections().get(section(seat)).grade().strip()));
-            row.setStatus("AVAILABLE");
+            row.setStatus("BLOCKED");
             row.setCreatedAt(now);
             row.setUpdatedAt(now);
             sessionSeats.save(row);
         }
-        if (times.stream().noneMatch(s -> id.equals(s.getPerformanceId()))) {
-            createPolicies(id, now, start);
-        } else {
-            // 마지막 회차에 맞춘 기본 마감만 연장하고 별도 약정한 마감은 유지한다.
-            var last = times.stream().filter(s -> id.equals(s.getPerformanceId()))
-                    .map(PerformanceSession::getStartsAt).max(LocalDateTime::compareTo).orElseThrow();
-            transfers.findByPerformanceIdAndStatus(id, "ACTIVE").ifPresent(policy -> {
-                if (last.equals(policy.getClosesAt()) && start.isAfter(last)) {
-                    policy.setClosesAt(start);
-                    policy.setUpdatedAt(now);
-                }
-            });
-        }
-        return sessionId.toString();
     }
 
-    // 신규 공연의 첫 회차에만 기존 기본 정책을 등록한다.
+    private void approveSales(Performance show) {
+        venues.findLockedByVenueId(show.getVenueId()).filter(this::available).orElseThrow(this::denied);
+        var submitted = readSales(show);
+        if (submitted.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "판매 조건이 없는 기존 의뢰입니다. 반려 후 주최자가 다시 제출해야 합니다.");
+        for (Sale sale : submitted) validateSale(show, sale);
+        var rows = drafts(show.getPerformanceId());
+        var now = LocalDateTime.now(ZoneOffset.UTC);
+        for (var row : rows) {
+            row.setStatus("OPEN");
+            row.setUpdatedAt(now);
+            for (var seat : sessionSeats.findBySessionIdOrderBySessionSeatIdAsc(row.getSessionId())) {
+                seat.setStatus("AVAILABLE");
+                seat.setUpdatedAt(now);
+            }
+        }
+        createPolicies(show.getPerformanceId(), now, rows.get(rows.size()-1).getStartsAt());
+    }
+
     private void createPolicies(Long id, LocalDateTime now, LocalDateTime start) {
         var policy = new CancellationPolicy();
         policy.setPerformanceId(id);
@@ -330,12 +486,28 @@ public class BackofficeService {
         if (!venues.findById(row.getVenueId()).filter(this::available).isPresent()
                 || categories.findById(row.getCategoryId()).filter(c -> "ACTIVE".equals(c.getStatus())).isEmpty()) throw denied();
         row.setDescription(request.description());
-        if (file != null) row.setPosterPath(images.save("poster", file));
         row.setStatus("PENDING");
         row.setRejectionReason(null);
         row.setUpdatedAt(now);
-        Long id = performances.save(row).getPerformanceId();
-        if (request.discounts() != null) discounts.replace(id, request.discounts());
+        Long id = row.getPerformanceId();
+        // 승인 전에는 실제 판매 회차를 만들지 않고 제출 조건만 보존한다.
+        if (request.sales() == null || request.sales().isEmpty() || request.sales().size() > 30)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "회차를 1~30개 입력해 주세요.");
+        for (int i = 0; i < request.sales().size(); i++) {
+            Sale sale = request.sales().get(i);
+            if (sale == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "회차를 확인해 주세요.");
+            validateSale(row, sale);
+            for (int j = 0; j < i; j++) {
+                Sale other = request.sales().get(j);
+                if (sale.start().isBefore(other.end()) && sale.end().isAfter(other.start()))
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "제출 회차의 시간이 겹칩니다.");
+            }
+        }
+        if (id != null) removeDrafts(id);
+        if (file != null) row.setPosterPath(images.save("poster", file));
+        id = performances.save(row).getPerformanceId();
+        for (Sale sale : request.sales()) saveDraft(row, sale);
+        discounts.replace(id, request.discounts() == null ? List.of() : request.discounts());
         return id.toString();
     }
 
@@ -371,7 +543,10 @@ public class BackofficeService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "반려 사유를 확인해 주세요.");
         if ("PUBLISHED".equals(result) && venues.findById(row.getVenueId()).filter(this::available).isEmpty())
             throw new ResponseStatusException(HttpStatus.CONFLICT, "공연장 좌석 정보를 확인해 주세요.");
-        if ("PUBLISHED".equals(result)) row.setRejectionReason(null);
+        if ("PUBLISHED".equals(result)) {
+            approveSales(row);
+            row.setRejectionReason(null);
+        }
         row.setStatus(result);
         row.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
     }

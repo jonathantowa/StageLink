@@ -30,11 +30,12 @@ public class DiscountService {
     public record Option(String code, String name, int rate, boolean proof, int limit, boolean basic, boolean sessionOnly) {}
     public record Selection(String code, String sessionId, Instant start, Instant end) {}
 
-    // 요율과 증빙 기준은 서버에서 관리한다. 기본 항목도 주최자가 적용 여부를 선택한다.
+    // 요율과 증빙 기준은 서버에서 관리한다. 기본 항목은 공연 전체에 고정한다.
     public static final List<Option> OPTIONS = List.of(
             new Option("DISABILITY", "장애인", 50, true, 2, true, false),
             new Option("VETERAN", "국가유공자", 50, true, 2, true, false),
             new Option("SENIOR", "경로", 30, true, 1, true, false),
+            new Option("BASIC_LIVING", "기초생활수급자", 30, true, 1, true, false),
             new Option("EARLY", "조기예매", 20, false, 2, false, false),
             new Option("MATINEE", "마티네", 25, false, 2, false, true),
             new Option("PREVIEW", "프리뷰", 20, false, 2, false, true),
@@ -64,9 +65,21 @@ public class DiscountService {
     public void replace(Long id, List<Selection> choices) {
         if (choices == null || choices.size() > 100) throw invalid();
         var now = LocalDateTime.now(ZoneOffset.UTC);
+        var required = new HashSet<String>();
+        var selections = new ArrayList<Selection>();
+        for (var option : OPTIONS) {
+            if (!option.basic()) continue;
+            required.add(option.code());
+            selections.add(new Selection(option.code(), null, Instant.parse("2000-01-01T00:00:00Z"),
+                    Instant.parse("2099-12-31T00:00:00Z")));
+        }
+        for (var choice : choices) {
+            if (choice == null) throw invalid();
+            if (!required.contains(choice.code())) selections.add(choice);
+        }
         var existing = new ArrayList<>(managed(id));
         var seen = new HashSet<String>();
-        for (var choice : choices) {
+        for (var choice : selections) {
             if (choice == null || choice.start() == null || choice.end() == null || !choice.start().isBefore(choice.end()))
                 throw invalid();
             var option = OPTIONS.stream().filter(o -> o.code().equals(choice.code())).findFirst().orElseThrow(this::invalid);

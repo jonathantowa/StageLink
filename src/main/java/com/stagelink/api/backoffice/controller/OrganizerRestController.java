@@ -20,6 +20,11 @@ public class OrganizerRestController {
         return service.dashboard(principal.getName(), false);
     }
 
+    @PutMapping("/api/organizer/me")
+    public OrganizerDTO updateContact(Principal principal, @jakarta.validation.Valid @RequestBody BackofficeService.Contact contact) {
+        return service.updateContact(principal.getName(), contact);
+    }
+
     @GetMapping("/api/organizer/me")
     public OrganizerDTO profile(Principal principal) {
         return service.selectOrganizer(principal.getName());
@@ -30,6 +35,16 @@ public class OrganizerRestController {
                          @RequestPart("data") BackofficeService.Submission dto,
                          @RequestPart(value = "file", required = false) MultipartFile file) {
         return service.submit(principal.getName(), id, dto, file);
+    }
+
+    @GetMapping("/api/organizer/venues/{id}/sections")
+    public java.util.Map<String, Long> sections(Principal principal, @PathVariable Long id) {
+        return service.organizerSections(principal.getName(), id);
+    }
+
+    @GetMapping("/api/organizer/shows/{id}/proposal")
+    public List<BackofficeService.Sale> proposal(Principal principal, @PathVariable Long id) {
+        return service.proposedSales(principal.getName(), id, false);
     }
 
     @GetMapping("/api/organizer/shows/{id}/discounts")
