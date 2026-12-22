@@ -1,11 +1,32 @@
-{% extends "base.html" %}
-{% block content %}
-<section class="agent" aria-label="AI 에이전트">
-  <header><h1>AI 에이전트</h1><small>개인정보와 입장 QR은 입력하지 마세요.</small></header>
-  <div id="messages" role="log" aria-label="대화 내용" tabindex="0"></div>
-  <form hidden>
-    <textarea aria-label="질문" rows="1" maxlength="400" required placeholder="직접 질문해 보세요"></textarea>
-    <button type="submit">전송</button>
-  </form>
-</section>
-{% endblock %}
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 에이전트 | StageLink</title>
+  <link rel="stylesheet" href="../static/css/ai.css?v=6">
+  <script defer src="../static/js/ai.js?v=6"></script>
+</head>
+<body>
+  <div class="top"><b>stage<span>LINK.</span></b><span>관객 서비스</span></div>
+  <main>
+    <aside>
+      <b>이용 메뉴</b>
+      <a href="ai-agent.html" aria-current="page">이용 안내</a>
+      <a href="recommend.html" >AI 공연 추천</a>
+      <small>개인정보와 입장 QR은 입력하지 마세요.</small>
+    </aside>
+    <section class="agent">
+      <header><h1>StageLink 이용 안내</h1><small>예매부터 공연장 입장까지 궁금한 점을 물어보세요.</small></header>
+      <div id="messages" role="log" aria-label="대화 내용"></div>
+      <form>
+        <textarea rows="1" aria-label="질문" placeholder="질문을 입력하세요" maxlength="400" required></textarea>
+        <button type="submit" aria-label="질문 전송" title="전송">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7"/></svg>
+        </button>
+      </form>
+      <small>개인정보와 입장 QR은 입력하지 마세요.</small>
+    </section>
+  </main>
+</body>
+</html>

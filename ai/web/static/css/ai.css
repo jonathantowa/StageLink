@@ -1,7 +1,5 @@
 * { box-sizing: border-box; }
 body { margin: 0; color: #101d40; font: 15px/1.6 "Malgun Gothic", sans-serif; }
-main { max-width: 640px; margin: auto; padding: 16px; }
-main:has(.agent) { height: 100dvh; display: flex; flex-direction: column; }
 strong { font-size: 20px; }
 span { color: #ad2037; }
 h1 { font-size: 20px; margin: 0; }
@@ -24,3 +22,95 @@ textarea { flex: 1; min-width: 0; resize: vertical; max-height: 20dvh; font-size
 form button { background: #a52137; color: white; border: none; }
 button:disabled { opacity: .6; cursor: wait; }
 @media (max-width: 440px) { main, #messages { padding: 10px; } }
+@font-face {font-family:SUIT;src:url('/fonts/SUIT-Variable.woff2') format('woff2');font-weight:100 900;font-display:swap}
+body {font-family:SUIT,"Malgun Gothic",sans-serif;background:white}
+button,input,select,textarea {font:inherit;color:inherit}
+button,#messages button {font-family:inherit;font-weight:650;font-size:14px;border-radius:10px;padding:10px 14px;line-height:1.45;cursor:pointer}
+#messages button,#results button {background:white;color:#182745;border:1px solid #dbe1ef;text-align:left}
+#messages button:hover,#results button:hover {color:#982336;background:#fff3f5;border-color:#efbcc5}
+body {background:#f4f6fa}
+.top {height:68px;display:flex;align-items:center;justify-content:space-between;padding:0 max(5%,(100% - 1080px)/2);background:white;border-bottom:1px solid #dee4ef}
+.top b {font-size:24px;letter-spacing:-1px}
+.top>span {font-size:14px;color:#53617d}
+main {max-width:1120px;margin:auto;padding:32px 20px;display:grid;grid-template-columns:210px minmax(0,1fr);gap:24px}
+aside,section {background:white;border:1px solid #dfe4ef;border-radius:18px;padding:24px;min-width:0}
+aside {align-self:start;display:grid;gap:8px;padding:18px}
+aside b,aside small {padding:8px}
+a {text-decoration:none;color:#253655}
+aside a {font-weight:650;padding:11px;border-radius:10px}
+aside a:hover,aside [aria-current] {background:#fff1f3;color:#a52137}
+.agent {height:calc(100dvh - 132px);min-height:400px}
+header {padding:0 0 18px}
+h1 {font-size:23px;letter-spacing:-.6px}
+h2 {font-size:18px;margin-top:28px}
+.agent form:not([hidden]) {
+  align-items:center; gap:8px; margin:10px 0 6px; padding:5px 6px 5px 14px;
+  background:white; border:1px solid #d8ddea; border-radius:22px;
+}
+.agent form:focus-within {border-color:#7565ab;box-shadow:0 0 0 3px #51418612}
+.agent textarea {resize:none;border:0;outline:0;padding:0;font:inherit;font-size:14px;line-height:22px;border-radius:0}
+.agent form button[type=submit] {
+  display:grid;place-items:center;flex:0 0 36px;height:36px;border-radius:50%;padding:0;background:#392969;
+}
+.agent form button[type=submit]:hover {background:#513d91}
+.agent form button:disabled {opacity:.45;cursor:wait}
+.agent > small {text-align:center;font-size:12px;color:#646d80}
+.agent header {padding:2px 3px 12px}
+.agent h1 {font-size:18px;font-weight:800}
+.agent header small {font-size:13px}
+.agent #messages {padding:14px;background:#f5f6fa;scrollbar-width:thin;overscroll-behavior:contain}
+.agent #messages p {font-size:14px;line-height:1.55;padding:10px 12px}
+.agent #messages .mine p {background:#392969;color:white}
+.agent .reply:has(.options) {width:100%;max-width:100%}
+.agent .reply p {width:fit-content;max-width:95%}
+.agent .reply::before {color:#594783;font-weight:750}
+.agent #messages .options button {font:inherit;font-weight:650;font-size:13px;line-height:1.4;min-height:40px;padding:9px 11px;word-break:keep-all}
+.agent #messages .options button:hover {background:#f0ecff;color:#392969;border-color:#c0b6e0}
+@media(min-width:340px) {
+  .agent .topics {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .agent .topics button:last-child:nth-child(odd) {grid-column:1/-1}
+}
+
+.agent form button {background:#a52137;color:white}
+#preferences,#results,.suggestions {display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+#preferences :is(input,select) {min-width:0;padding:10px;border:1px solid #dbe1ef;border-radius:9px;background:white}
+#preferences input {flex:1 1 200px}
+#preferences button {background:#982336;color:white}
+.suggestions button {border-radius:22px;min-height:34px;background:#f5f7fb;color:#394967;padding:6px 12px;border:1px solid #e3e8f1;font-size:13px}
+#results {color:#53617d;font-size:14px}
+#results a,#messages a {display:grid;width:100%;padding:14px 18px;border:1px solid #dbe1ef;border-radius:12px;background:white;overflow-wrap:anywhere}
+#results b {font-size:16px}
+#results a:hover,.suggestions button:hover {background:#fff3f5;border-color:#efbcc5;color:#982336}
+.embedded .top,.embedded aside {display:none}
+.embedded main {display:block;padding:0}
+.embedded section {border:0}
+.embedded .agent {height:100dvh;min-height:0;padding:14px}
+@media(max-width:720px) {
+  .top {height:52px}
+  main {display:block;padding:10px}
+  aside {display:flex;gap:4px;padding:4px;margin-bottom:10px}
+  aside a {flex:1;text-align:center;font-size:14px;padding:8px}
+  aside :is(b,small) {display:none}
+  section {padding:16px}
+  .agent {height:calc(100dvh - 132px)}
+  #preferences input {flex-basis:100%;order:-1}
+  #preferences select {flex:1}
+  .suggestions {gap:5px}
+}
+
+.suggestions {align-items:center;font-size:14px;font-weight:700}
+.suggestions button[aria-pressed=true] {background:#fff2f4;color:#982336;border-color:#efbcc5}
+.embedded main:has(.recommend) {max-width:1200px}
+.recommend #results {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px}
+#results > small {grid-column:1/-1}
+.recommend #results a {padding:0;border:0;align-content:start;gap:5px;color:#101d40;text-decoration:none;background:transparent}
+.recommend #results a:hover b {color:#982336;text-decoration:underline}
+#results img {width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:13px;background:#eef0f6;margin-bottom:6px}
+#results span {font-weight:700}
+#results small {font-size:13px}
+@media(max-width:900px){.recommend #results {grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.recommend #results {grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}}
+#messages .show-links {display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#messages .show-links b {width:100%;font-size:13px}
+#messages .show-links a {width:auto;padding:7px 12px;font-size:13px;border-radius:9px}
+#messages .show-links a + a {background:#392969;color:white}

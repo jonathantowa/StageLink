@@ -3,7 +3,7 @@ import httpx
 from settings import settings
 
 
-async def chat(messages: list[dict[str, str]]) -> str:
+async def chat(messages: list[dict[str, str]], *, schema: dict | None = None) -> str:
     # GPU 배분은 Ollama에 맡기고 CPU 스레드와 문맥 길이를 제한한다.
     payload = {
         "model": settings.ollama_model,
@@ -18,6 +18,9 @@ async def chat(messages: list[dict[str, str]]) -> str:
             "temperature": settings.ai_temperature,
         },
     }
+    if schema is not None:
+        payload["format"] = schema
+        payload["options"]["temperature"] = 0
     async with httpx.AsyncClient(base_url=settings.ollama_base_url,
                                  timeout=settings.ollama_timeout, trust_env=False) as client:
         response = await client.post("/api/chat", json=payload)

@@ -1,5 +1,32 @@
-{% extends "base.html" %}
-{% block content %}
-<h1>맞춤 공연 추천</h1>
-<p>서비스 준비 중입니다.</p>
-{% endblock %}
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 공연 추천 | StageLink</title>
+  <link rel="stylesheet" href="../static/css/ai.css?v=5">
+  <script defer src="../static/js/recommend.js?v=6"></script>
+</head>
+<body>
+  <div class="top"><b>stage<span>LINK.</span></b><span>관객 서비스</span></div>
+  <main>
+    <aside>
+      <b>이용 메뉴</b>
+      <a href="ai-agent.html" >이용 안내</a>
+      <a href="recommend.html" aria-current="page">AI 공연 추천</a>
+      <small>개인정보와 입장 QR은 입력하지 마세요.</small>
+    </aside>
+    <section class="recommend">
+      <header><h1>맞춤 공연 추천</h1><small>원하는 장르와 분위기를 알려주세요. 예매 기간 중인 공연을 찾아드려요.</small></header>
+      <form id="preferences">
+        <select aria-label="장르"><option value="">모든 장르</option></select>
+        <input aria-label="취향 검색" placeholder="예: 가족과 볼 따뜻한 공연" maxlength="80">
+        <button>추천 받기</button>
+      </form>
+      <div class="suggestions" aria-label="추천 검색어"></div>
+      <h2>추천 공연</h2>
+      <div id="results" aria-live="polite">공연 목록을 불러오고 있습니다.</div>
+    </section>
+  </main>
+</body>
+</html>

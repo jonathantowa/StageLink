@@ -1,3 +1,4 @@
+if (window.self !== window.top) document.body.classList.add('embedded')
 const messages = document.querySelector('#messages')
 if (messages) startConversation()
 
@@ -73,10 +74,10 @@ function startConversation() {
   }
 
   function show(text, options) {
-    form.hidden = true
+    form.hidden = false
     const row = bubble(text)
     choices = document.createElement('div')
-    choices.className = 'options'
+    choices.className = topic ? 'options' : 'options topics'
     for (const [label, action] of Object.entries(options)) {
       const button = document.createElement('button')
       button.type = 'button'
@@ -139,6 +140,11 @@ function startConversation() {
     }
   }
 
+  function resizeInput() {
+    input.style.height = 'auto'
+    input.style.height = Math.min(input.scrollHeight, 96) + 'px'
+  }
+  input.oninput = resizeInput
   input.onkeydown = event => {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
       event.preventDefault()
@@ -149,10 +155,20 @@ function startConversation() {
     event.preventDefault()
     const question = input.value.trim()
     if (!question || send.disabled || form.hidden) return
+    if (location.protocol === 'file:') {
+      bubble('직접 질문은 FastAPI에서 이용할 수 있어요. 아래 링크로 이동해 주세요.')
+      const link = document.createElement('a')
+      link.href = 'http://127.0.0.1:8000/ai-agent'
+      link.textContent = 'AI 에이전트 열기'
+      messages.append(link)
+      messages.scrollTop = messages.scrollHeight
+      return
+    }
     choices.remove()
     bubble(question, true)
     input.value = ''
-    form.hidden = true
+    resizeInput()
+    form.hidden = false
     send.disabled = true
     const pending = bubble('답변을 준비하고 있어요…')
     const context = [topic, previous.slice(0, 100)].filter(Boolean).join(' / ')
@@ -166,6 +182,24 @@ function startConversation() {
       if (!response.ok || !data.answer) throw new Error(typeof data.detail === 'string' ? data.detail : '')
       previous = question
       show(data.answer, followUp())
+      for (const item of data.shows || []) {
+        const group = document.createElement('div')
+        group.className = 'show-links'
+        const title = document.createElement('b')
+        title.textContent = item.title
+        group.append(title)
+        const id = encodeURIComponent(item.id)
+        const add = (label, path) => {
+          const link = document.createElement('a')
+          link.textContent = label
+          link.href = new URL(path, data.base)
+          link.target = '_top'
+          group.append(link)
+        }
+        add('상세보기', '/performances/' + id)
+        if (item.session) add('예매하기', '/seats/' + id + '?session=' + encodeURIComponent(item.session))
+        choices.before(group)
+      }
     } catch (error) {
       show(error.message && /[가-힣]/.test(error.message) ? error.message : 'AI 서버에 연결할 수 없어요. 질문 목록을 이용해 주세요.', {
         '다시 입력하기': () => { direct(); input.value = question },
