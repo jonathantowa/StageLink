@@ -21,8 +21,8 @@ export default function PerformanceManagement({data, tab, focusId, actions}) {
         <div className="ops-feature"><Cover show={s}/><div><small>{labels[s.status]||s.status}</small>
           <h3>{s.title}</h3><p>{[s.organizer,category(s),s.venueName].filter(Boolean).join(' · ')}</p>
           {s.reason && <p>반려 사유 · {s.reason}</p>}</div></div>
-        {actions(s)}
-        {s.status==='PUBLISHED' && <Link to={'/performances/'+s.id}> 공연 보기</Link>}
+        <div className="ops-show-actions">{actions(s)}
+        {s.status==='PUBLISHED' && <Link className="secondary" to={'/performances/'+s.id}> 공연 보기</Link>}</div>
       </section>)}
     {visible.length>limit && <button className="secondary" onClick={()=>more(limit+20)}>더 보기</button>}
   </>

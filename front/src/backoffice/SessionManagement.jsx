@@ -1,3 +1,4 @@
+import { Cover } from './DashboardOverview'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { canEnter } from '../entry/EntryGate'
@@ -10,6 +11,7 @@ export default function SessionManagement({data, focusId, now, actions}) {
   const [limit, more] = useState(20)
   const {shows,sessions} = data
   const matches = title => title?.toLowerCase().includes(search.trim().toLowerCase())
+  const byId = new Map(shows.map(s=>[s.id,s]))
   const names = new Map(shows.map(s=>[s.id,s.title]))
 
   const rows = sessions.filter(s=>(!focusId || focusId===s.showId) && matches(names.get(s.showId))).sort((a,b)=>
@@ -32,11 +34,11 @@ export default function SessionManagement({data, focusId, now, actions}) {
     {!rows.length && <p className="panel">등록된 회차가 없습니다.</p>}
     {rows.slice(0,limit).map(s=><section className="panel" key={s.id}>
       <div className="ops-session">
-        <div><small>{time(s.start)}　·　{saleStatus(s)}</small><br/><b>{names.get(s.showId)}</b></div>
+        <div className="ops-feature">{byId.has(s.showId) && <Cover show={byId.get(s.showId)}/>}<div><small>{time(s.start)}　·　{saleStatus(s)}</small><br/><b>{names.get(s.showId)}</b><p>{byId.get(s.showId)?.venueName}</p></div></div>
         <span>판매<strong>{s.sold}매</strong></span><span>입장<strong>{s.used}명</strong></span>
         <span>취소<strong>{s.cancelled}매</strong></span><span>판매액<strong>{money(s.sales)}</strong></span>
       </div>
-      {actions(s)}
+      <div className="ops-session-actions">{actions(s)}</div>
     </section>)}
     {rows.length>limit && <button className="secondary" onClick={()=>more(limit+20)}>더 보기</button>}
   </>

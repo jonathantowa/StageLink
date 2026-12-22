@@ -81,10 +81,10 @@ function BannerFields({edit,shows}) {
     <label>배너 제목<input required name="title" maxLength={200} value={title} onChange={e=>setTitle(e.target.value)}/></label>
     <input type="hidden" name="imagePath" value={image}/>
     <ImageField key={link+image} current={image} banner/>
-    {show && <div>
+    {show && <div className="ops-banner-info">
       <strong>{show.title}</strong><p>{show.venueName}</p>
       <p>전용 이미지가 없으면 공연 포스터를 사용합니다.</p>
-      {image.startsWith('/uploads/banner/') && <button type="button" className="secondary"
+      {image.includes('/banner/') && <button type="button" className="secondary"
         onClick={()=>setImage(show.poster || '')}>공연 포스터로 변경</button>}
     </div>}
   </>
@@ -92,7 +92,6 @@ function BannerFields({edit,shows}) {
 
 export default function ContentManager({tab, shows}) {
   const showMessage = useMessage()
-  const [member,setMember] = useState('')
   const [opened, open] = useState(null)
   const [edit,setEdit] = useState({})
   const [writing, compose] = useState(false)
@@ -101,9 +100,9 @@ export default function ContentManager({tab, shows}) {
   const [status,filter] = useState('')
   const [page,move] = useState(1)
   const restrictions = tab==='restrictions'
-  const path = restrictions ? member && '/admin/members/'+member+'/restrictions' : '/admin/'+tab
+  const path = restrictions ? '/admin/members' : '/admin/'+tab
   const {data,error,reload} = useData(path)
-  const key = restrictions ? 'restrictionId' : tab === 'inquiries' ? 'inquiryId' : tab.slice(0,-1)+'Id'
+  const key = restrictions ? 'loginId' : tab === 'inquiries' ? 'inquiryId' : tab.slice(0,-1)+'Id'
 
   async function save(e) {
     e.preventDefault()
@@ -163,35 +162,127 @@ export default function ContentManager({tab, shows}) {
         open={(id,write=false)=>{open(id);setEdit({});compose(write);window.scrollTo(0,0)}}/>}
     </section>
   }
+  if (feedback) return feedback
+  if (restrictions || tab==='inquiries') {
+    const labels = {ACTIVE:'활동 중',WITHDRAWN:'탈퇴',OPEN:'접수',ANSWERED:'답변 완료',CLOSED:'종료'}
+    const roles = {ADMIN:'관리자',USER:'일반 회원',ORGANIZER:'주최자'}
+    const current = data.find(row=>row[key]===opened)
+    const filtered = data.filter(row=>(!status || status===row.status) &&
+      (restrictions ? row.loginId : row.title+' '+row.content).toLowerCase().includes(search.trim().toLowerCase()))
+    const pages = Math.ceil(filtered.length/10)
+    const index = Math.max(1,Math.min(page,pages))
+    if (current) return <section className="notice-board"><article className="notice-paper">
+      <button className="secondary" onClick={()=>open(null)}>목록</button>
+      <h2>{current.loginId || current.title}</h2>
+      {restrictions ? <History member={current} onSaved={reload}/> : <>
+        <div className="notice-copy">{current.content}</div>
+        <Replies id={current.inquiryId} onSaved={reload}/>
+      </>}
+    </article></section>
+    return <section className="notice-board">
+      <div className="notice-tools"><strong>전체 {filtered.length}건</strong>
+        <select aria-label="상태" value={status} onChange={e=>{filter(e.target.value);move(1)}}>
+          <option value="">모든 상태</option>
+          {[...new Set(data.map(row=>row.status))].map(code=><option key={code} value={code}>{labels[code]||code}</option>)}
+        </select>
+        <input type="search" value={search} placeholder={restrictions?'아이디 검색':'제목·내용 검색'}
+          onChange={e=>{setSearch(e.target.value);move(1)}}/>
+      </div>
+      <div className="notice-table">
+        <div><span>상태</span><span>{restrictions?'아이디 · 계정 분류 · 제한 이력':'제목'}</span><span>{restrictions?'가입일':'접수일'}</span></div>
+        {filtered.slice((index-1)*10,index*10).map(row=><button key={row[key]} onClick={()=>open(row[key])}>
+          <span>{labels[row.status]||row.status}</span>
+          <b>{restrictions ? row.loginId+' · '+roles[row.role]+' · '+row.restrictions+'건 · 관리' : row.title}</b>
+          <time>{formatPerformanceTime(row.joined || row.createdAt).slice(0,10)}</time>
+        </button>)}
+        {!filtered.length && <p>표시할 내역이 없습니다.</p>}
+      </div>
+      {pages>1 && <div className="notice-pages"><button className="secondary" disabled={index===1} onClick={()=>move(index-1)}>이전</button>
+        {index} / {pages}<button className="secondary" disabled={index===pages} onClick={()=>move(index+1)}>다음</button></div>}
+    </section>
+  }
   return <>
-    {restrictions && <form className="panel" onSubmit={e=>{e.preventDefault();setMember(e.currentTarget.elements.member.value)}}>
-      <input name="member" placeholder="회원 번호" pattern="[1-9][0-9]{0,17}" required/><button className="primary">조회</button></form>}
     {fields[tab] && !writing && <div className="ops-toolbar"><strong>전체 {data?.length || 0}건</strong>
       <button className="primary" onClick={()=>compose(true)}>배너 등록</button></div>}
-    {fields[tab] && writing && <form key={edit[key] || 'new'} className="panel ops-editor" onSubmit={save}>
+    {fields[tab] && writing && <form key={edit[key] || 'new'} className="panel ops-editor ops-banner-editor" onSubmit={save}>
       {tab==='banners' && <BannerFields {...{edit,shows}}/>}
-      {[...fields[tab],'status'].map(name=><Field key={name} name={name} tab={tab} value={edit[name]}/>)}
-      <button className="primary" disabled={busy}>{edit[key]?'수정 저장':'등록'}</button>
-      <button type="button" className="secondary" disabled={busy} onClick={()=>{setEdit({});compose(false)}}>취소</button>
+      {['sortOrder','status','startsAt','endsAt'].map(name=><Field key={name} name={name} tab={tab} value={edit[name]}/>)}
+      <div className="ops-form-actions"><button className="primary" disabled={busy}>{edit[key]?'수정 저장':'등록'}</button>
+      <button type="button" className="secondary" disabled={busy} onClick={()=>{setEdit({});compose(false)}}>취소</button></div>
     </form>}
-    {feedback || (data?.length===0 && <p className="panel">조회된 내역이 없습니다.</p>)}
-    {!writing && rows?.map(row=><section className="panel" key={row[key]}>
-      <b>{row.title || row.question || row.restrictionType}</b> {options.status[row.status] || ({OPEN:'접수',ANSWERED:'답변 완료',CLOSED:'종료',ACTIVE:'적용 중',EXPIRED:'만료'})[row.status] || row.status}
-      <p>{row.content || row.answer || row.reason}</p>
-      {tab==='inquiries' && <>
-        <button className="secondary" aria-expanded={opened===row.inquiryId}
-          onClick={()=>open(opened===row.inquiryId ? null : row.inquiryId)}>
-          {opened===row.inquiryId ? '답변 접기' : '답변 확인 및 작성'}
-        </button>
-        {opened===row.inquiryId && <Replies id={row.inquiryId} onSaved={reload}/>}
+    {!writing && <div className="ops-banner-grid">
+      {!rows.length && <p>등록된 배너가 없습니다.</p>}
+      {rows.map(row=><article className="panel" key={row.bannerId}>
+        <img src={row.imagePath} alt={row.title}/>
+        <small>순서 {row.sortOrder} · {options.status[row.status]}</small>
+        <h3>{row.title}</h3>
+        <p>{formatPerformanceTime(row.startsAt)} ~ {formatPerformanceTime(row.endsAt)}</p>
+        <button className="secondary" onClick={()=>{setEdit(row);compose(true);window.scrollTo(0,0)}}>순서 · 게시 설정</button>
+      </article>)}
+    </div>}
+  </>
+}
+
+function History({member,onSaved}) {
+  const path = '/admin/members/restrictions'
+  const {data,error,reload,offset} = useData(path+'?account='+encodeURIComponent(member.loginId))
+  const [target,select] = useState(null)
+  const [busy,lock] = useState(false)
+  const showMessage = useMessage()
+  const types = {BOOKING:'예매',TRANSFER:'양도',ALL:'예매 및 양도'}
+  const allowed = member.status==='ACTIVE' && member.role!=='ADMIN'
+  const action = target?.release?'제한 해제':target?.restrictionId?'제한 변경':'제한 등록'
+  async function save(e) {
+    e.preventDefault()
+    if (busy) return
+    const body = Object.fromEntries(new FormData(e.currentTarget))
+    body.account = member.loginId
+    body.restrictionId = target.restrictionId
+    if (target.release) body.type = 'RELEASE'
+    else body.days = Number(body.days)
+    const summary = target.release ? types[target.restrictionType] : types[body.type]+' · 지금부터 '+body.days+'일'
+    lock(true)
+    try {
+      if (!await showMessage(summary+' · '+body.reason,action,member.loginId+' 회원의 '+action+'을 진행할까요?')) return
+      await api.post(path,body)
+      select(null)
+      reload()
+      onSaved()
+    } catch(e) { showMessage(errorText(e)) }
+    finally { lock(false) }
+  }
+  if (!data) return <p>{error || '이력을 불러오고 있습니다.'}</p>
+  const now = Date.now()+offset
+  return <>
+    {allowed && !target && <button className="primary" onClick={()=>select({})}>제한 등록</button>}
+    {target && <form className="ops-restrict" onSubmit={save}>
+      <strong>{action} · {member.loginId} {types[target.restrictionType]}</strong>
+      {!target.release && <>
+        <label>제한 범위<select name="type" defaultValue={target.restrictionType}>
+          {Object.entries(types).map(([key,value])=><option key={key} value={key}>{value}</option>)}
+        </select></label>
+        <label>지금부터 적용할 기간 (1~365일)<input name="days" type="number" required min="1" max="365"/></label>
       </>}
-      {tab==='banners' && <div className="ops-feature">
-        <img className="ops-cover" key={row.imagePath} src={row.imagePath} alt="" onError={e=>e.currentTarget.hidden=true}/>
-        <div><strong>{shows.find(s=>'/performances/'+s.id===row.linkPath)?.title || '연결 공연을 다시 선택해 주세요'}</strong>
-          <p>노출 순서 {row.sortOrder} · {formatPerformanceTime(row.startsAt)} ~ {formatPerformanceTime(row.endsAt)}</p>
-        </div>
-      </div>}
-      {fields[tab] && <button className="secondary" onClick={()=>{setEdit(row);compose(true);window.scrollTo(0,0)}}>수정 · 보관</button>}
-    </section>)}
+      <label>{action} 사유<input required name="reason" maxLength={500} pattern=".*\S.*"/></label>
+      <div className="ops-form-actions">
+        <button type="button" className="secondary" disabled={busy} onClick={()=>select(null)}>취소</button>
+        <button className="primary" disabled={busy}>{action}</button>
+      </div>
+    </form>}
+    <h3>제한 이력</h3>
+    {!data.length && <p>회원 제한 이력이 없습니다.</p>}
+    {data.map(row=>{
+      const state = row.releasedAt?'해제':Date.parse(row.startsAt)>now?'예정':Date.parse(row.endsAt)<=now?'만료':'적용 중'
+      return <div className="ops-history" key={row.restrictionId}>
+        <b>{types[row.restrictionType]} · {state}</b>
+        <p>{formatPerformanceTime(row.startsAt)} ~ {row.releasedAt || row.endsAt ? formatPerformanceTime(row.releasedAt || row.endsAt) : '기한 없음'}</p>
+        <p>제한 사유 · {row.reason}</p>
+        {row.releaseReason && <p>해제 사유 · {row.releaseReason}</p>}
+        {allowed && !target && state==='적용 중' && <div className="ops-form-actions">
+          <button className="secondary" onClick={()=>select(row)}>변경</button>
+          <button className="secondary" onClick={()=>select({...row,release:true})}>해제</button>
+        </div>}
+      </div>
+    })}
   </>
 }

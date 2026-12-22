@@ -6,7 +6,10 @@ import { money } from '../utils/format'
 import FilterMenu from '../common/FilterMenu'
 import { Cover, TransferNav, useData } from './TransferUI'
 
-const day = value => new Date(new Date(value).getTime() + 9 * 3600000).toISOString().slice(0,10)
+const day = value => {
+  const date = new Date(new Date(value).getTime() + 9 * 3600000)
+  return value && Number.isFinite(date.getTime()) ? date.toISOString().slice(0,10) : ''
+}
 const daysLeft = value => (Date.parse(day(value)) - Date.parse(day(Date.now()))) / 86400000
 const price = n => n === 0 ? '무료' : money(n)
 const region = r => regionNames[r.regionCode] || r.regionCode

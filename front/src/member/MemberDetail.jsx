@@ -38,7 +38,7 @@ export default function MemberDetail({ user }) {
         </Link>
         <Link to="/ai">
           <Sparkles size={21} />
-          <span>AI 추천<small>취소와 양도 중 유리한 방법 비교</small></span>
+          <span>AI 공연 추천<small>취향에 맞는 공연 찾기</small></span>
         </Link>
       </div>
 

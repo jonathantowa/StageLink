@@ -31,8 +31,8 @@ function Selection({ id }) {
 
   async function submit() {
     if (busy || !selected.length) return
-    if (quote && !await confirm('선택한 티켓은 사용할 수 없으며 취소를 되돌릴 수 없습니다.',
-      '티켓 취소 확정', selected.length + '매를 취소하고 ' + money(quote.amount) + '을 환불받으시겠어요?')) return
+    if (quote && !await confirm('환불 처리된 티켓은 사용할 수 없으며 예매를 복구할 수 없습니다.',
+        '선택한 티켓 취소 및 환불', selected.length + '매의 예매를 취소하고 ' + money(quote.amount) + '을 환불받으시겠어요?')) return
     lock(true)
     setError('')
     try {

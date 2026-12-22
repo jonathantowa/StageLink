@@ -62,6 +62,8 @@ function BannerArtwork({ show }) {
   )
 }
 
+const campaign = show => show.bannerImage?.match(/\/banner\/(concert|musical|exhibition)\.png$/)?.[1]
+
 function BannerPreview({ show, previous = false, onClick }) {
   const Arrow = previous ? ArrowLeft : ArrowRight
   return (
@@ -72,7 +74,7 @@ function BannerPreview({ show, previous = false, onClick }) {
       style={{ '--show-light': show.colors[0], '--show-dark': show.colors[1] }}
       onClick={onClick}
     >
-      <BannerArtwork show={show} />
+      {campaign(show) ? <img className="sl-campaign-preview" src={show.bannerImage} alt=""/> : <BannerArtwork show={show} />}
       <Arrow size={17} aria-hidden="true" />
       <span className="sl-hero-preview-title">{show.title}</span>
     </button>
@@ -81,7 +83,17 @@ function BannerPreview({ show, previous = false, onClick }) {
 
 function SlideContent({show}) {
   const [failed,setFailed] = useState('')
-  if (show.bannerImage?.startsWith('/uploads/banner/') && failed !== show.bannerImage) {
+  if (show.bannerImage?.includes('/banner/') && failed !== show.bannerImage) {
+    const theme = campaign(show)
+    if (theme) return <div className={'sl-campaign sl-campaign--' + theme}>
+      <img src={show.bannerImage} alt="" onError={()=>setFailed(show.bannerImage)}/>
+      <div>
+        <span>{show.category}</span>
+        <h2>{show.title}</h2>
+        <p>{show.dates[0]} · {show.venue}</p>
+        <strong>예매하기 →</strong>
+      </div>
+    </div>
     return <img className="sl-wide-banner" src={show.bannerImage} alt={show.title+' 예매하기'}
       onError={()=>setFailed(show.bannerImage)}/>
   }
@@ -271,7 +283,7 @@ export default function Main({ shows }) {
     const show = shows.find(s => showUrl(s) === b.linkPath?.replace(/^\/performance\//,'/performances/'))
     return show ? [{...show, bannerId:b.bannerId, title:b.title, bannerImage:b.imagePath}] : []
   })
-  const slides = advertised.length ? advertised : ordered.slice(0, 4)
+  const slides = advertised
   const {data: notices} = useData('/notices')
   const latest = notices?.reduce((best, n) => !best || Date.parse(n.publishedAt || n.createdAt) > Date.parse(best.publishedAt || best.createdAt) ? n : best, null)
   return (
@@ -283,7 +295,7 @@ export default function Main({ shows }) {
         />
       )}
       <div className="container">
-        <Link className="sl-home-notice" to="/?view=notices">
+        <Link className="sl-home-notice" to={latest ? "/?view=notices&notice="+latest.noticeId : "/?view=notices"}>
           <span className="sl-home-notice-label">공지사항</span>
           <span className="sl-home-notice-title">{latest?.title || 'StageLink 공지사항 전체 보기'}</span>
           <ChevronRight size={16} aria-hidden="true" />
@@ -315,7 +327,7 @@ export default function Main({ shows }) {
             </Link>
             <Link to="/ai">
               <Sparkles />
-              AI 추천
+              AI 공연 추천
               <ChevronRight />
             </Link>
           </nav>

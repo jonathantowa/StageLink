@@ -41,7 +41,7 @@ function OrganizerPage({tab,data,reload,now,focusId}) {
       reload={reload} cancel={edit ? ()=>setEdit(null) : null} onSaved={msg=>{setEdit(null);set(msg)}}/>}
     {tab==='shows' && <PerformanceManagement {...{data,tab,focusId}} actions={s=>
       s.status==='PUBLISHED' ? <DiscountPanel data={data} id={s.id}/> : ['DRAFT','REJECTED'].includes(s.status) && <button className="secondary"
-        onClick={()=>{set('');setEdit(s);window.scrollTo(0,0)}}>수정</button>}/>}
+        onClick={()=>{set('');setEdit(s);window.scrollTo(0,0)}}>공연 수정</button>}/>}
   </>
 }
 

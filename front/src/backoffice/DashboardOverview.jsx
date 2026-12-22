@@ -5,7 +5,7 @@ import { money } from '../utils/format'
 
 export function Cover({show}) {
   const [failed, set] = useState('')
-  return <span className="ops-cover">{show.poster && failed!==show.poster && !show.poster.startsWith('/dev-assets/')
+  return <span className="ops-cover">{show.poster && failed!==show.poster
     ? <img src={show.poster} alt="" loading="lazy" referrerPolicy="no-referrer" onError={()=>set(show.poster)}/>
     : <Ticket size={26}/>}</span>
 }

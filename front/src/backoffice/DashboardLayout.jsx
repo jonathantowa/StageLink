@@ -1,4 +1,4 @@
-import { LayoutDashboard, Ticket, CalendarDays, ClipboardList, ScanLine, Building2, Megaphone, CircleHelp, Image, MessagesSquare, ShieldCheck, ChartColumn } from 'lucide-react'
+import { LayoutDashboard, Ticket, CalendarDays, ClipboardList, ScanLine, Building2, Megaphone, CircleHelp, Image, MessagesSquare, ShieldCheck } from 'lucide-react'
 import { useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useData } from '../transfer/TransferUI'
@@ -6,7 +6,7 @@ import './Backoffice.css'
 
 const icons = {overview:LayoutDashboard, shows:Ticket, sessions:CalendarDays, requests:ClipboardList, request:ClipboardList,
   entry:ScanLine, profile:Building2, notices:Megaphone, faqs:CircleHelp, banners:Image,
-  inquiries:MessagesSquare, restrictions:ShieldCheck, analysis:ChartColumn}
+  inquiries:MessagesSquare, restrictions:ShieldCheck}
 const menus = {overview:'한눈에 보기', shows:'공연 관리', sessions:'회차 · 입장 현황'}
 
 export default function DashboardLayout({admin=false, entry=false, menus:extra, page:Page}) {

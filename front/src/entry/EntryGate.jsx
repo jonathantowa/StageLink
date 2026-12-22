@@ -27,7 +27,7 @@ export default function EntryGate({shows,sessions,reload,now,Cover}) {
     <h2>현장 입장 확인</h2>
     {active && allowed ? <>
       <h3>{title} · {time(selected.start)}</h3>
-      <p>입장 {selected.used}명 / 판매 {selected.sold}매</p>
+      <p>{byId.get(selected.showId)?.venueName} · 입장 {selected.used}명 / 판매 {selected.sold}매</p>
       <Scanner key={session} id={session} reload={reload} exit={()=>lock(false)}/>
     </> : <>
       {active && <p role="alert">선택한 회차의 입장 처리가 중단되었습니다. 회차와 운영 시간을 확인해 주세요.</p>}
@@ -43,7 +43,7 @@ export default function EntryGate({shows,sessions,reload,now,Cover}) {
               onClick={()=>{select(row.id);lock(true)}}>
               <Cover show={performance}/>
               <span className="gate-info">
-                <strong>{time(row.start).slice(11)} – {time(row.end).slice(11)}</strong>
+                <strong>{time(row.start)} – {time(row.end).slice(11)}</strong>
                 <b>{performance.title}</b>
                 <small>{performance.venueName}</small>
                 <small>입장 {row.used}명 / 판매 {row.sold}매</small>

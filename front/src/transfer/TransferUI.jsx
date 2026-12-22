@@ -13,7 +13,7 @@ export function requestKey() {
 
 export function Cover({ row }) {
   return <Poster show={{
-    poster: row.posterPath?.startsWith('/dev-assets/') ? null : row.posterPath,
+    poster: row.posterPath,
     title: row.performanceTitle, category: row.categoryName, artwork: 'STAGE',
     colors: ['#354a74', '#161d39']
   }} />

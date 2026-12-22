@@ -1,3 +1,4 @@
+import AiFrame from './ai/AiFrame'
 import NoticeBoard from './community/NoticeBoard'
 import { useState, useEffect, useMemo } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router'
@@ -47,7 +48,6 @@ import TransferHistory from './transfer/TransferHistory'
 import CancellationInsert from './cancellation/CancellationInsert'
 import CancellationList from './cancellation/CancellationList'
 import CancellationDetail from './cancellation/CancellationDetail'
-const AiAnalysis = lazy(() => import('./ai/AiAnalysis'))
 const AdminDashboard = lazy(() => import("./backoffice/admin/AdminDashboard"))
 const OrganizerDashboard = lazy(() => import("./backoffice/organizer/OrganizerDashboard"))
 
@@ -126,9 +126,10 @@ export default function App() {
   const { pathname: p, search, hash } = useLocation()
   const operatorPage = /^\/(admin|organizer|entry)(\/|$)/i.test(p)
   // 운영 화면에서 승인하거나 판매 일정을 변경한 뒤 공개 목록을 다시 조회한다.
+  const skipCatalog = operatorPage || /^\/ai\/?$/i.test(p)
   const [performanceData, setPerformanceData] = useState({ shows: [], categories: [], loading: true, error: '' })
   useEffect(() => {
-    if (operatorPage) return
+    if (skipCatalog) return
     let active = true
     Promise.all([selectPerformanceList(), selectCategoryList().catch(() => [])])
         .then(([shows, categories]) => {
@@ -138,7 +139,7 @@ export default function App() {
           if (active) setPerformanceData({ shows: [], categories: [], loading: false, error: '공연 정보를 불러오지 못했습니다.' })
         })
     return () => { active = false }
-  }, [operatorPage])
+  }, [skipCatalog])
   useEffect(() => {
     function expire() {
       saveBookings(expireHolds)
@@ -200,7 +201,6 @@ export default function App() {
   const paymentReturn = p === '/payment/success' || p === '/payment/fail'
   const orderId = query.get('reservation')
   const performanceListPage = view !== 'notices' && (p.startsWith('/seats/') || (p === '/' && !orderPage) || /^\/performances\/?$/.test(p))
-  const demoPage = /^\/ai\/?$/i.test(p)
   const scrollKey = p === '/transfer/new' || p === '/transfer' ? p : p + search
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -283,7 +283,6 @@ export default function App() {
               </section>
           ) : (
               <Suspense fallback={<Loading />}>
-                {demoPage && <p className="text-center small text-secondary">시연 화면 · 실제 예매, 결제 및 권리 이전은 이루어지지 않습니다.</p>}
                 <Routes key={user?.id}>
                   <Route path="/organizer/*" element={<OrganizerDashboard key={user?.id} />} />
                   <Route path="/payment/success" element={<PaymentResult />} />
@@ -351,7 +350,7 @@ export default function App() {
                   <Route path="/cancel/:id" element={<CancellationInsert {...props} />} />
                   <Route path="/cancellations" element={<CancellationList {...props} />} />
                   <Route path="/cancellations/:id" element={<CancellationDetail {...props} />} />
-                  <Route path="/ai" element={<AiAnalysis {...props} bookings={bookings.filter((b) => b.status === '예약완료')} />} />
+                  <Route path="/ai" element={<AiFrame/>} />
                   <Route
                       path="/admin/*"
                       element={<AdminDashboard key={user?.id}/>}
@@ -380,7 +379,7 @@ export default function App() {
 
               {!operatorPage && <Navigation />}
 
-              {!p.includes('/seats') && !p.endsWith('/payment') && (
+              {!operatorPage && !p.includes('/seats') && !p.endsWith('/payment') && (
                   <AiChatbot />
               )}
             </>

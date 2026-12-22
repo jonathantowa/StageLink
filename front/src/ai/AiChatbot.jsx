@@ -39,7 +39,7 @@ export default function AiChatbot() {
       {open && (
         <section className="chat" id="agent-panel" aria-label="이용 안내">
           <div className="chat-bar">
-            <Link to="/ai" onClick={close}>취소·양도 비교</Link>
+            <Link to="/ai" onClick={close}>AI 공연 추천</Link>
             <button type="button" aria-label="이용 안내 닫기" onClick={close}><X size={20} /></button>
           </div>
           {status !== 'error' && (

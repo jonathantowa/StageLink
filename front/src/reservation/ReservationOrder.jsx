@@ -245,12 +245,14 @@ export default function ReservationOrder({ shows, id, checkout = false, seats, h
                 {options.map(r=>{
                   const value = saving(item.faceAmount,r)
                   return value>0 && value<item.faceAmount && <option key={r.discountId} value={r.discountId}>
-                    {r.discountName} · {money(value)} 할인 · 최대 {r.maxQuantity}매{r.proofRequired?' (증빙 필수)':''}
+                    {r.discountName} · {money(value)} 할인 · 최대 {r.maxQuantity}매{r.proofRequired?' (증빙 필수 · 양도 불가)':''}
                   </option>
                 })}
               </select>
               {item.discountId && <small>정가 {money(item.faceAmount)} · 할인 {money(item.discountAmount)}
-                {options.find(r=>r.discountId===item.discountId)?.proofRequired && ' · 현장 증빙 필수 · 양도 불가'}</small>}
+              </small>}
+              {item.discountId && options.find(r=>r.discountId===item.discountId)?.proofRequired &&
+                <small role="status">현장 증빙이 필요하며 이 티켓은 양도할 수 없습니다. 취소·환불은 공연별 규정에 따라 가능합니다.</small>}
             </div>}
             {!checkout && <small>{ended ? labels.EXPIRED : labels[item.status] ?? item.status}
               {' · 정가 '}{money(item.faceAmount)} · 할인 {money(item.discountAmount)} · 수수료 {money(item.bookingFeeAmount)}

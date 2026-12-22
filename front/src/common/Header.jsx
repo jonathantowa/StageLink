@@ -91,7 +91,7 @@ export default function Header({ user, setUser, onTickets }) {
             '/': '홈',
             '/performances': '예매',
             '/transfer': '양도',
-            '/ai': 'AI 추천',
+            '/ai': 'AI 공연 추천',
           }).map(([to, label]) => orders && to === '/' ? (
             <Link key={to} to={to}>{label}</Link>
           ) : (

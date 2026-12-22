@@ -70,8 +70,7 @@ button:disabled {
   font-size: 18px;
   font-weight: 700;
 }
-.panel,
-.compare {
+.panel {
   background: white;
   border: 1px solid #e4e5ef;
   border-radius: 18px;
@@ -163,14 +162,6 @@ footer {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 18px;
-}
-.compare {
-  background: linear-gradient(120deg, #f5f1ff, #edf2ff);
-  padding: 30px;
-  color: #503597;
-}
-.compare strong {
-  font-size: 26px;
 }
 .page .sl-poster {
   max-width: 290px;

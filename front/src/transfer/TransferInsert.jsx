@@ -9,7 +9,9 @@ import { formatPerformanceTime } from '../api/performanceApi'
 import { Page, Consent, terms, requiredItems, useData, errorText } from './TransferUI'
 
 function deadline(value) {
-  return new Date(Date.parse(value) + 9 * 3600000).toISOString().slice(0, 16)
+  const time = typeof value === 'number' ? value : Date.parse(value)
+  const date = new Date(time + 9 * 3600000)
+  return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 16) : ''
 }
 
 function ListingForm({ ticketId, preview, direct, ticket }) {
@@ -24,7 +26,7 @@ function ListingForm({ ticketId, preview, direct, ticket }) {
   const rate = Math.round(policy.buyerFeeRatePct * 100)
   const buyerFee = Number.isSafeInteger(Number(price)) && Number(price) >= 0 && Number.isInteger(rate)
     ? Number(BigInt(Number(price)) * BigInt(rate) / 10000n) : null
-  const [until, setUntil] = useState(() => preview.transferable ? deadline(preview.recommendedExpiresAt || preview.latestExpiresAt) : '')
+  const [until, setUntil] = useState(() => preview.transferable ? deadline(preview.recommendedExpiresAt) || deadline(preview.latestExpiresAt) : '')
   const [checks, agree] = useState([])
   const agreed = requiredItems.every(item => checks.includes(item))
   const [busy, setBusy] = useState(false)
@@ -33,13 +35,17 @@ function ListingForm({ ticketId, preview, direct, ticket }) {
   async function submit(e) {
     e.preventDefault()
     if (busy || !agreed) return
+    const expires = Date.parse(until + ':00+09:00')
+    if (!Number.isFinite(expires) || expires <= Date.now() || expires > Date.parse(preview.latestExpiresAt))
+      return setError('현재 시각 이후부터 최종 마감까지의 시간을 선택해 주세요.')
     setBusy(true)
     try {
       await api.post('/transfers', { ticketId, matchingType: mode, designatedLoginId: mode === 'DESIGNATED' ? recipient.trim() : null,
-        askingPrice: Number(price), expiresAt: new Date(until + ':00+09:00').toISOString(), agreed, agreedItems: checks, termsVersion: terms })
+        askingPrice: Number(price), expiresAt: new Date(expires).toISOString(), agreed, agreedItems: checks, termsVersion: terms })
       navigate('/transfer/history?tab=sales', {replace: true})
     } catch (e) { setError(errorText(e)); setBusy(false) }
   }
+  if (!deadline(preview.latestExpiresAt)) return <p role="alert">양도 마감 정보를 확인할 수 없습니다. 티켓을 다시 선택해 주세요.</p>
   return <form className="panel tx-form" onSubmit={submit}>
     <div><h2>{ticket.performanceTitle}</h2><p>{ticket.gradeName} · {ticket.seatLabel}</p></div>
     {!direct && <div className="tx-modes" role="group" aria-label="양도 방식">
